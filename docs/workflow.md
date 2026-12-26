@@ -29,14 +29,27 @@ No agent pushes to main or develop, or merges a PR.
 - Failed tests or review findings move the ticket back to En curso. After two failed attempts, stop and ask the human.
 - Only doc-writer moves a ticket to Finalizada, after confirming the PR is merged into develop. Finalizada means integrated in develop, not released.
 
+## Conventions
+This is the only place these rules are defined; other files link here.
+
+| Item | Rule | Example |
+|---|---|---|
+| Branch name | `feature/CVRA-<n>-short-name`, lowercase words joined by hyphens | `feature/CVRA-10-repository-structure` |
+| Base branch | An up-to-date `develop` | `develop` -> `feature/CVRA-10-repository-structure` |
+| Target branch | `develop`, one PR per story | `feature/CVRA-10-repository-structure` -> `develop` |
+| Commit message | `CVRA-<n>: Summary`, starting with a verb in the imperative | `CVRA-10: Add editor and Git formatting rules` |
+| PR title | `CVRA-<n>: Summary` of the whole story | `CVRA-10: Set up the repository structure and standards` |
+
+Merge commits created by GitHub keep their default message.
+
 ## Git
 | Branch | Purpose | Created from | Merges into |
 |---|---|---|---|
 | main | Latest release | - | - |
 | develop | Finished stories, integrated for the next release | main | main, through a release PR |
-| feature/KEY-short-name | One story | develop | develop |
+| Story branch | One story | See Conventions | See Conventions |
 
-The story branch is created before the spec is written. One PR per story, against develop, titled `KEY: summary`, linked in a Jira comment.
+The story branch is created before the spec is written. Link the story's PR in a Jira comment.
 
 To release, the human decides when, and merges a PR from develop into main. Use a merge commit for that PR, not squash or rebase, so the two branches keep a shared history.
 

@@ -5,7 +5,7 @@ Inventory CRUD app: React + Vite + TypeScript (frontend/), .NET 10 API (backend/
 - Jira: erwingutbrod.atlassian.net, project CVRA
 - Confluence: space "Convra"
 - Workflow: docs/workflow.md. Run it with `/deliver-story CVRA-<n>`
-- Branches: `main` is the latest release; `develop` is where finished stories are integrated. Create `feature/CVRA-<n>-short-name` from `develop` and target its PR at `develop`. Commits and PR titles start with `CVRA-<n>:`
+- Branches: `main` is the latest release; `develop` is where finished stories are integrated. Before creating a branch, commit or PR, read the rules in [Conventions](docs/workflow.md#conventions).
 - Never commit secrets. Never push to main or develop, or merge a PR; the human merges.
 
 ## Definition of done
