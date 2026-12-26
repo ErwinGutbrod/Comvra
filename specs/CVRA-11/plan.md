@@ -1,0 +1,303 @@
+# CVRA-11: plan
+
+## Approach
+One small Web API project, two test projects and shared build settings, written by hand instead of from the template, so there is no sample code to remove. Where contents are given in a code block below, use them exactly.
+
+The plan was tried in a throwaway copy on SDK 10.0.116: build without warnings, 4 tests passing, and every command below run, including the failing cases of AC11. Visual Studio (AC2) could not be tried.
+
+Approving this plan lets backend-dev, for this story only, also change `docs/workflow.md` and the root `README.md` as described in tasks 9 and 10. `.gitignore` and `.editorconfig` need no change.
+
+## API contract and data changes
+| Request | Response |
+|---|---|
+| `GET /health` | 200, JSON `{"status":"Healthy"}`. No database claim; CVRA-13 extends it. |
+| `GET /openapi/v1.json` | Development: 200, OpenAPI document titled "Convra API", with no paths yet. Any other environment: 404. |
+
+Local address: `http://localhost:5080`. No HTTPS, so no development certificate is needed. No data changes.
+
+Settings, all overridable with environment variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `URLS` | `http://localhost:5080` | Listening address |
+| `Logging__LogLevel__Default` | `Information` | Log level |
+| `ASPNETCORE_ENVIRONMENT` | `Development` with the start command and in Visual Studio, `Production` otherwise | Environment |
+
+Two behaviors the README must state:
+- Use `URLS`, not `ASPNETCORE_URLS`. `appsettings.json` has priority over `ASPNETCORE_` variables, so `ASPNETCORE_URLS` has no effect here. CVRA-22 must use `URLS` in the container.
+- The start command always sets Development. To run as Production, add `--no-launch-profile`.
+
+## Backend / deploy tasks
+All tasks go to backend-dev. Save every file as UTF-8 without BOM, with LF and a final newline.
+
+| # | File | Action | For |
+|---|---|---|---|
+| 1 | `backend/Directory.Build.props` | Create | AC12 |
+| 2 | `backend/Convra.slnx` | Create | AC2, AC8, AC11 |
+| 3 | `backend/src/Convra.Api/Convra.Api.csproj` | Create | AC1 |
+| 4 | `backend/src/Convra.Api/Program.cs` | Create | AC3, AC4, AC5 |
+| 5 | `backend/src/Convra.Api/appsettings.json`, `Properties/launchSettings.json` | Create | AC1, AC2, AC6 |
+| 6 | `backend/tests/Directory.Build.props` | Create | AC10 |
+| 7 | `backend/tests/` projects and `ApiTests.cs` | Create | AC8, AC9 |
+| 8 | `backend/README.md` | Replace | AC1, AC2, AC6, AC8, AC10, AC11 |
+| 9 | `docs/workflow.md` | Add a Testing section | AC14 |
+| 10 | `README.md` | Edit one paragraph | AC1 |
+
+### 1. `backend/Directory.Build.props`
+Settings shared by every project.
+
+```xml
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>
+```
+
+### 2. `backend/Convra.slnx`
+The current solution format, which Visual Studio 2026 opens.
+
+```xml
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Convra.Api/Convra.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Convra.Api.IntegrationTests/Convra.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Convra.Api.UnitTests/Convra.Api.UnitTests.csproj" />
+  </Folder>
+</Solution>
+```
+
+### 3. `Convra.Api.csproj`
+```xml
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+  </ItemGroup>
+</Project>
+```
+
+### 4. `Program.cs`
+```csharp
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddHealthChecks();
+builder.Services.AddOpenApi(options =>
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "Convra API";
+        return Task.CompletedTask;
+    }));
+
+var app = builder.Build();
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = (context, report) =>
+        context.Response.WriteAsJsonAsync(new { status = report.Status.ToString() }),
+});
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.Run();
+```
+
+### 5. Settings
+The address is in `appsettings.json` and not in `launchSettings.json`, because the launch profile would override the environment variable and break AC6.
+
+`appsettings.json`
+
+```json
+{
+  "Urls": "http://localhost:5080",
+  "AllowedHosts": "*",
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+```
+
+`Properties/launchSettings.json`
+
+```json
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "Convra.Api": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
+```
+
+### 6. `backend/tests/Directory.Build.props`
+Coverage goes to `TestResults/`, which Git already ignores. Without `ExcludeByFile`, code generated by the OpenAPI package counts as ours and coverage reads 7% instead of 100%.
+
+```xml
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <CoverletOutput>TestResults/</CoverletOutput>
+    <ExcludeByFile>**/obj/**/*.cs</ExcludeByFile>
+  </PropertyGroup>
+</Project>
+```
+
+### 7. Test projects
+`Convra.Api.UnitTests.csproj` has no tests yet. `Convra.Api.IntegrationTests.csproj` is the same plus `<PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />`.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="coverlet.msbuild" Version="10.1.1" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Convra.Api/Convra.Api.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+`xunit.v3.mtp-off` is xUnit v3 without Microsoft.Testing.Platform. The plain `xunit.v3` package fails with `dotnet test` on .NET 10 unless the repository switches to that platform.
+
+`Convra.Api.IntegrationTests/ApiTests.cs`
+
+```csharp
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace Convra.Api.IntegrationTests;
+
+public class ApiTests
+{
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Health_ReturnsHealthyJson()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var response = await client.GetAsync("/health", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+        Assert.Equal("Healthy", body.GetProperty("status").GetString());
+    }
+
+    [Theory]
+    [InlineData("Development", HttpStatusCode.OK)]
+    [InlineData("Production", HttpStatusCode.NotFound)]
+    public async Task OpenApi_IsServedOnlyInDevelopment(string environment, HttpStatusCode expected)
+    {
+        using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(b => b.UseEnvironment(environment));
+        using var client = factory.CreateClient();
+        var response = await client.GetAsync("/openapi/v1.json", Cancellation);
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.OK)
+        {
+            Assert.Contains("Convra API", await response.Content.ReadAsStringAsync(Cancellation));
+        }
+    }
+
+    [Fact]
+    public async Task ListeningAddress_ComesFromTheEnvironment()
+    {
+        Environment.SetEnvironmentVariable("URLS", "http://127.0.0.1:0");
+        try
+        {
+            using var factory = new WebApplicationFactory<Program>();
+            factory.UseKestrel();
+            factory.StartServer();
+            using var client = factory.CreateClient();
+            Assert.Equal("127.0.0.1", client.BaseAddress!.Host);
+            Assert.NotEqual(5080, client.BaseAddress.Port);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health", Cancellation)).StatusCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("URLS", null);
+        }
+    }
+}
+```
+
+### 8. `backend/README.md`
+Replace it with: what the folder holds; the requirement (.NET 10 SDK); the commands below, run from the repository root; how to run it in Visual Studio (open `backend/Convra.slnx`, press Run); the endpoints; and the settings table with its two notes.
+
+| Task | Command |
+|---|---|
+| Start | `dotnet run --project backend/src/Convra.Api` |
+| Test | `dotnet test backend` |
+| Test with coverage | `dotnet test backend -p:CollectCoverage=true` |
+| Check lint and format | `dotnet format backend/Convra.slnx --verify-no-changes` |
+| Fix format | `dotnet format backend/Convra.slnx` |
+
+It must also say that "No test is available" and 0% coverage for `Convra.Api.UnitTests` are expected until the first business rule.
+
+### 9. `docs/workflow.md`
+Insert immediately before `## Git`:
+
+```markdown
+## Testing
+| Area | Tool | Location | Covers |
+|---|---|---|---|
+| Backend unit | xUnit | `backend/tests/Convra.Api.UnitTests` | Business rules and validation |
+| Backend integration | xUnit | `backend/tests/Convra.Api.IntegrationTests` | Endpoints, and the database from CVRA-13 on |
+| Frontend, from CVRA-12 | Vitest with React Testing Library | Next to the component, as `Name.test.tsx` | Components |
+| Full flows | Defined in CVRA-21 | Defined in CVRA-21 | User flows from end to end |
+
+The API is in `backend/src/`.
+
+- Every acceptance criterion about application behavior that can be automated gets a test. The tester checks the rest and records the evidence in the test report.
+- Every bug fix gets a test that would have caught the bug.
+- Coverage is reported, with no minimum for now.
+```
+
+### 10. `README.md`
+Replace the paragraph that starts "The repository currently contains" with:
+
+```markdown
+The API runs locally; see [backend/README.md](backend/README.md) for the commands. The web app is added in a later story.
+```
+
+## Frontend tasks
+None. frontend-dev is not needed.
+
+## Test strategy
+| Criteria | Check |
+|---|---|
+| AC1, AC3, AC4, AC5 | In a fresh clone, run the start command and request `/health`, `/openapi/v1.json` and `/weatherforecast` (404). Repeat the OpenAPI request with `--no-launch-profile` (404). |
+| AC2 | The human opens `backend/Convra.slnx` in Visual Studio and presses Run. |
+| AC6 | Start with `URLS` and `Logging__LogLevel__Default` set, and confirm the new address and fewer log lines. |
+| AC7, AC13 | Rerun the secret search and the file check from CVRA-10's plan (AC5 and AC8). |
+| AC8, AC9, AC10 | Run the test commands. Break one assertion and confirm a non-zero exit code. Confirm `git status` shows no coverage files. |
+| AC11, AC12 | Run the lint command on the clean code, then with a spacing error, CRLF, a BOM and a naming violation. Build with the naming violations and confirm IDE1006. |
+| AC14 | Read the Testing section against the spec. |
+| Edge case | Start the API twice: the second must fail with "address already in use". |
+
+## Risks
+- **AC2 depends on the human's PC.** Only the presence of Visual Studio 18 and the SDK was checked, not the web workload.
+- **The address test changes an environment variable of the test process.** It is safe while all integration tests are in one class, because xUnit runs those one at a time. A second test class must share a collection with it.
+- **The lint command doesn't cover JSON, XML or Markdown.** AC13 is checked by the tester now, and could be automated in CVRA-15.
+- **Package versions are fixed**, so updates are manual.
