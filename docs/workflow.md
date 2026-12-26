@@ -19,7 +19,7 @@
 | backend-dev | Changes only backend/ and deploy/. Stops and reports if the plan is wrong. |
 | frontend-dev | Changes only frontend/. Stops and reports if the plan is wrong. |
 | tester | May add tests. Doesn't change application code. |
-| reviewer | Doesn't edit files or merge. |
+| reviewer | Doesn't edit files or merge. In the Jira description, changes only the acceptance criteria checkboxes. |
 | doc-writer | Doesn't edit source code or delete pages. After the merge, writes only to Confluence and Jira. |
 
 No agent pushes to main or develop, or merges a PR.
@@ -27,6 +27,7 @@ No agent pushes to main or develop, or merges a PR.
 ## Ticket rules
 - Each agent sets the status above when it starts (if not already set) and adds a Jira comment when it finishes: what it did, where the output is, what comes next.
 - Failed tests or review findings move the ticket back to En curso. After two failed attempts, stop and ask the human.
+- The reviewer ticks each acceptance criterion in the Jira story once the test report shows it passed and the review confirms the PR meets it. A criterion that isn't met stays unticked, with the reason in the review.
 - Only doc-writer moves a ticket to Finalizada, after confirming the PR is merged into develop. Finalizada means integrated in develop, not released.
 
 ## Conventions
