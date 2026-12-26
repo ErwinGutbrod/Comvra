@@ -43,6 +43,20 @@ This is the only place these rules are defined; other files link here.
 
 Merge commits created by GitHub keep their default message.
 
+## Testing
+| Area | Tool | Location | Covers |
+|---|---|---|---|
+| Backend unit | xUnit | `backend/tests/Convra.Api.UnitTests` | Business rules and validation |
+| Backend integration | xUnit | `backend/tests/Convra.Api.IntegrationTests` | Endpoints, and the database from CVRA-13 on |
+| Frontend, from CVRA-12 | Vitest with React Testing Library | Next to the component, as `Name.test.tsx` | Components |
+| Full flows | Defined in CVRA-21 | Defined in CVRA-21 | User flows from end to end |
+
+The API is in `backend/src/`.
+
+- Every acceptance criterion about application behavior that can be automated gets a test. The tester checks the rest and records the evidence in the test report.
+- Every bug fix gets a test that would have caught the bug.
+- Coverage is reported, with no minimum for now.
+
 ## Git
 | Branch | Purpose | Created from | Merges into |
 |---|---|---|---|

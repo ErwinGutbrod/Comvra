@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <CoverletOutput>TestResults/</CoverletOutput>
+    <ExcludeByFile>**/obj/**/*.cs</ExcludeByFile>
+  </PropertyGroup>
+</Project>
