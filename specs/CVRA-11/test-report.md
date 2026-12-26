@@ -1,13 +1,13 @@
 # CVRA-11: test report
 
-Run on 2026-12-26 in fresh clones of the story branch, on Ubuntu 24.04 with .NET SDK 10.0.116.
+Run on 2026-12-26, except AC2, in fresh clones of the story branch, on Ubuntu 24.04 with .NET SDK 10.0.116.
 
-Result: 13 of 14 criteria passed. AC2 is pending, because it needs Visual Studio on the human's PC.
+Result: all 14 criteria passed. AC2 was checked by the human on their PC, the rest by the tester.
 
 | Criterion | Result | Evidence |
 |---|---|---|
 | AC1 | Pass | `dotnet run --project backend/src/Convra.Api` restored, built and started the API at `http://localhost:5080` with no other step |
-| AC2 | Pending | To be checked by the human: open `backend/Convra.slnx` in Visual Studio and press Run |
+| AC2 | Pass | On 2026-12-26 the human was asked to open `backend/Convra.slnx` in Visual Studio, press Run and check `/health`, and confirmed that everything works as expected |
 | AC3 | Pass | `GET /health` returned 200 and `{"status":"Healthy"}`. Automated in `ApiTests` |
 | AC4 | Pass | `/openapi/v1.json` returned 200, OpenAPI 3.1.1, titled "Convra API", in Development; 404 in Production. Automated in `ApiTests` |
 | AC5 | Pass | `Program.cs` maps only the two endpoints; `/weatherforecast` returned 404 |
