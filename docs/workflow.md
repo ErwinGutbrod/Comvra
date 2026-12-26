@@ -1,0 +1,36 @@
+# Convra development workflow
+
+| Phase | Agent | Jira status while working | Input | Output | Human gate |
+|---|---|---|---|---|---|
+| 1 Specify | spec-writer | Selected for Dev | Jira story | specs/KEY/spec.md | Approve spec |
+| 2 Plan | architect | Selected for Dev | spec.md, code | specs/KEY/plan.md | Approve plan |
+| 3 Implement | backend-dev, frontend-dev | En curso | plan.md | Code and unit tests | - |
+| 4 Verify | tester | En curso | spec.md, branch | specs/KEY/test-report.md | - |
+| 5 Review | reviewer | En revisión | PR diff | Findings on the PR | - |
+| 6 Document (draft) | doc-writer | En revisión | spec, plan, diff | specs/KEY/docs.md | Merge the PR |
+| 7 Publish | doc-writer | En revisión, then Finalizada | merged PR | Confluence pages | - |
+
+## Agent limits
+
+| Agent | Limits |
+|---|---|
+| spec-writer | Writes only under specs/. Lists open questions instead of guessing. |
+| architect | Writes only under specs/. Starts only from an approved spec. |
+| backend-dev | Changes only backend/ and deploy/. Stops and reports if the plan is wrong. |
+| frontend-dev | Changes only frontend/. Stops and reports if the plan is wrong. |
+| tester | May add tests. Doesn't change application code. |
+| reviewer | Doesn't edit files or merge. |
+| doc-writer | Doesn't edit source code or delete pages. After the merge, writes only to Confluence and Jira. |
+
+No agent pushes to main or merges a PR.
+
+## Ticket rules
+- Each agent sets the status above when it starts (if not already set) and adds a Jira comment when it finishes: what it did, where the output is, what comes next.
+- Failed tests or review findings move the ticket back to En curso. After two failed attempts, stop and ask the human.
+- Only doc-writer moves a ticket to Finalizada, after confirming the PR is merged.
+
+## Git
+Branch `feature/KEY-short-name` from main, created before the spec is written. One PR per story, titled `KEY: summary`, linked in a Jira comment.
+
+## State
+specs/KEY/status.md records the current phase and approvals, so a story can be resumed. Its last value in the PR is "ready to publish"; completion after the merge is recorded only in Jira.
