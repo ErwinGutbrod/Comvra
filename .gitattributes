@@ -1,0 +1,18 @@
+# Text files use LF in Git and in working copies.
+* text=auto eol=lf
+
+# Windows command files need CRLF in working copies.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never convert these.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.zip binary

@@ -1,0 +1,43 @@
+# Secrets. Commit only .env.example, with placeholder values.
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.crt
+*.cer
+id_rsa
+id_ed25519
+kubeconfig
+
+# .NET
+/backend/**/[Bb]in/
+/backend/**/[Oo]bj/
+[Tt]est[Rr]esults/
+
+# Node and Vite
+node_modules/
+/frontend/dist/
+/frontend/coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Visual Studio and VS Code
+.vs/
+*.user
+*.suo
+.vscode/
+
+# Windows
+[Tt]humbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# Personal Claude Code settings
+.claude/settings.local.json
