@@ -32,5 +32,12 @@ No agent pushes to main or merges a PR.
 ## Git
 Branch `feature/KEY-short-name` from main, created before the spec is written. One PR per story, titled `KEY: summary`, linked in a Jira comment.
 
+Agents commit in the local folder. The local shell can't sign in to GitHub, so pushes, pull requests, PR comments and updates to the local main go through a Claude Desktop chat that has the GitHub repository attached:
+1. Copy the new commits from the local folder to the chat's clone, keeping the same commit ids.
+2. Push the branch from the clone, and open the PR if there isn't one.
+3. After the human merges, bring the updated main back to the local folder.
+
+If the current session doesn't have the repository attached, stop and ask the human to attach it. Never ask for a token or password.
+
 ## State
 specs/KEY/status.md records the current phase and approvals, so a story can be resumed. Its last value in the PR is "ready to publish"; completion after the merge is recorded only in Jira.

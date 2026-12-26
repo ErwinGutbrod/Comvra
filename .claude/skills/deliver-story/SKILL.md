@@ -11,7 +11,7 @@ You are the orchestrator. Follow docs/workflow.md and delegate each phase to its
 3. architect. STOP and ask the human to approve the plan.
 4. Run backend-dev and frontend-dev (in parallel when both have tasks). If either reports that the plan is wrong, return to step 3.
 5. tester. On failure return to step 4 (max two attempts, then STOP and ask the human).
-6. Commit, push, open the PR with `gh pr create`, then run reviewer. On findings return to step 4 (max two attempts, then STOP and ask the human).
-7. doc-writer in draft mode. Set status.md to "ready to publish", then commit and push it with docs.md. STOP and ask the human to merge.
+6. Commit locally. Push the branch and open the PR as described under Git in docs/workflow.md, then run reviewer. On findings return to step 4 (max two attempts, then STOP and ask the human).
+7. doc-writer in draft mode. Set status.md to "ready to publish", commit it with docs.md, and push the same way as in step 6. STOP and ask the human to merge.
 8. When run again after the merge, doc-writer in publish mode. Record completion only in Jira; don't change or commit repository files.
 Update specs/KEY/status.md after every phase up to step 7. If a subagent can't update Jira, do it yourself.
