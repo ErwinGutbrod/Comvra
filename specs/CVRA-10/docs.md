@@ -38,13 +38,13 @@ C# rules:
 - Namespaces are file-scoped. `using` directives go outside the namespace, with `System` first.
 - Accessibility modifiers are required, except on interface members.
 - `var` is suggested when the type is apparent.
-- Interfaces start with `I`. Constants and private static readonly fields use PascalCase; other private fields use `_camelCase`.
+- Interfaces start with `I`. Constants and private static readonly fields use PascalCase; other private fields use `_camelCase`. Violations are set to be reported as warnings in the build, once the project turns on code style in builds (see Known limits).
 
 ### Ignore rules
 
 | Group | Ignored |
 |---|---|
-| Secrets | `.env`, `.env.*` and `*.env`, except `.env.example`; `*.pem`, `*.key`, `*.p8`, `*.p12`, `*.pfx`, `*.crt`, `*.cer`; `id_rsa`, `id_ed25519`, `kubeconfig` |
+| Secrets | `.env`, `.env.*` and `*.env`, except `.env.example`; `*.pem`, `*.key`, `*.p8`, `*.p12`, `*.pfx`, `*.crt`, `*.cer`; `*.ppk`, `*.jks`; `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa`; `kubeconfig`, `kubeconfig.yaml`, `kubeconfig.yml`, `*.kubeconfig` |
 | .NET | `bin/` and `obj/` inside `backend/`; `TestResults/` |
 | Node and Vite | `node_modules/`, `frontend/dist/`, `frontend/coverage/`, `*.tsbuildinfo` |
 | Logs and editors | `*.log`, `.vs/`, `.vscode/`, `*.user`, `*.suo` |
@@ -97,10 +97,10 @@ In Markdown, use a blank line or `<br>` for a line break. Two trailing spaces ar
 
 ## Known limits
 
-- **C# rules are not confirmed in a project.** The settings resolve correctly, but there is no .NET project to run them on yet. The naming rules are not expected to show up in a plain `dotnet build`; they need `dotnet format` or a diagnostic severity setting. CVRA-11 should confirm this.
+- **C# rules are not confirmed in a project.** The settings resolve correctly, but there is no .NET project to run them on yet. Reporting code style in the build, including naming violations, also needs `EnforceCodeStyleInBuild` set to `true` in the project, which CVRA-11 must do. With that setting, a sample project on .NET SDK 10.0.116 reported naming violations. CVRA-11 should confirm it in Convra's own code.
 - **TypeScript rules are not confirmed in the project.** CVRA-12 should confirm them with its formatter.
 - **Git for Windows and real editors were not tested.** Line endings were tested in a Linux shell with `core.autocrlf` set to true, false and input.
-- **Some secret files are not ignored:** `id_ecdsa`, `id_dsa`, `*.der`, `*.jks`, `*.p7b`, `*.ppk`, `*.snk` and `kubeconfig.yaml`.
+- **Some key and certificate files are not ignored, on purpose:** `*.der` and `*.p7b` normally hold public certificates, and `*.snk` is sometimes committed deliberately. Check that such a file holds nothing private before committing it.
 - **Uppercase names** such as `TLS.KEY` are ignored only when Git's `core.ignorecase` is true, which is not the default on Linux.
 - **Some tool output is not ignored:** `.eslintcache`, `dist-ssr/`, `*.binlog`, and coverage files outside `TestResults/` and `frontend/coverage/`. CVRA-11 and CVRA-12 should add what their tools produce.
 

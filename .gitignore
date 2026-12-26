@@ -12,7 +12,14 @@
 *.cer
 id_rsa
 id_ed25519
+id_ecdsa
+id_dsa
+*.ppk
+*.jks
 kubeconfig
+kubeconfig.yaml
+kubeconfig.yml
+*.kubeconfig
 
 # .NET
 /backend/**/[Bb]in/

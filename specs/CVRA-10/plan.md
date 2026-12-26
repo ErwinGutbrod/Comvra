@@ -384,3 +384,11 @@ The reviewer also confirms from that diff that no gate, agent limit or "never" r
 - **`.vscode/` is ignored completely.** Sharing recommended extensions later would need a rule change.
 - **Agents see the commit format less directly.** It is no longer in `CLAUDE.md`, which is always loaded, so agents must open `docs/workflow.md`. The new bullet tells them to, and every agent file already requires it.
 - **Release PR titles stay undefined.** The current rules don't cover them, and this story doesn't add a rule.
+
+## Amendment 1
+Approved by the human on 2026-12-26, after the review of PR #2. It changes the contents given in tasks 2 and 3; everything else stands.
+
+- `.gitignore`: directly after `id_ed25519`, add `id_ecdsa`, `id_dsa`, `*.ppk` and `*.jks`. Directly after `kubeconfig`, add `kubeconfig.yaml`, `kubeconfig.yml` and `*.kubeconfig`. One pattern per line.
+- `.editorconfig`: at the end of the `[*.cs]` section, after a blank line, add the comment `# Report naming violations in the build too` and the line `dotnet_diagnostic.IDE1006.severity = warning`.
+
+Checks: rerun AC3 to AC8. The new names must be ignored at the root and in each top-level folder, `deploy/kubeconfig-notes.md` and `deploy/app.yaml` must not be, and the new key must resolve for `.cs` files only.
