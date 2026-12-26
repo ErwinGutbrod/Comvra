@@ -22,20 +22,28 @@
 | reviewer | Doesn't edit files or merge. |
 | doc-writer | Doesn't edit source code or delete pages. After the merge, writes only to Confluence and Jira. |
 
-No agent pushes to main or merges a PR.
+No agent pushes to main or develop, or merges a PR.
 
 ## Ticket rules
 - Each agent sets the status above when it starts (if not already set) and adds a Jira comment when it finishes: what it did, where the output is, what comes next.
 - Failed tests or review findings move the ticket back to En curso. After two failed attempts, stop and ask the human.
-- Only doc-writer moves a ticket to Finalizada, after confirming the PR is merged.
+- Only doc-writer moves a ticket to Finalizada, after confirming the PR is merged into develop. Finalizada means integrated in develop, not released.
 
 ## Git
-Branch `feature/KEY-short-name` from main, created before the spec is written. One PR per story, titled `KEY: summary`, linked in a Jira comment.
+| Branch | Purpose | Created from | Merges into |
+|---|---|---|---|
+| main | Latest release | - | - |
+| develop | Finished stories, integrated for the next release | main | main, through a release PR |
+| feature/KEY-short-name | One story | develop | develop |
 
-Agents commit in the local folder. The local shell can't sign in to GitHub, so pushes, pull requests, PR comments and updates to the local main go through a Claude Desktop chat that has the GitHub repository attached:
+The story branch is created before the spec is written. One PR per story, against develop, titled `KEY: summary`, linked in a Jira comment.
+
+To release, the human decides when, and merges a PR from develop into main. Use a merge commit for that PR, not squash or rebase, so the two branches keep a shared history.
+
+Agents commit in the local folder. The local shell can't sign in to GitHub, so pushes, pull requests, PR comments and updates to the local main and develop go through a Claude Desktop chat that has the GitHub repository attached:
 1. Copy the new commits from the local folder to the chat's clone, keeping the same commit ids.
-2. Push the branch from the clone, and open the PR if there isn't one.
-3. After the human merges, bring the updated main back to the local folder.
+2. Push the branch from the clone, and open the PR against develop if there isn't one.
+3. After the human merges, bring the updated develop (or main, after a release) back to the local folder.
 
 If the current session doesn't have the repository attached, stop and ask the human to attach it. Never ask for a token or password.
 
