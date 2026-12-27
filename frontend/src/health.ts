@@ -1,6 +1,6 @@
 export type Health = 'Healthy' | 'Unhealthy' | 'Unavailable';
 
-const timeoutMs = 5000;
+const timeoutMs = 4000;
 
 export async function getHealth(signal: AbortSignal): Promise<Health> {
   const timeout = new AbortController();
