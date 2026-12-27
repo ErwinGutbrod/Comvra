@@ -689,6 +689,245 @@ describe('adding a product', () => {
   });
 });
 
+describe('editing a product', () => {
+  const drill = product(5, { name: 'Drill', description: 'Big' });
+  const hammer = product(6, { name: 'Hammer' });
+  const productUrl = (id: number) => `/api/products/${id}`;
+  const findUrl = (id: number, page = 1) => `${productsUrl(page)}&pageOf=${id}`;
+  const gone = () => json({ title: 'Product not found' }, 404);
+  const sku = () => screen.getByLabelText<HTMLInputElement>(/^SKU/);
+  const name = () => screen.getByLabelText<HTMLInputElement>(/^Name/);
+  const type = (field: HTMLElement, value: string) =>
+    act(async () => fireEvent.change(field, { target: { value } }));
+  const has = (text: string) => screen.queryByRole('button', { name: text }) !== null;
+  const newRows = () => [...document.querySelectorAll('tr.new')];
+
+  async function openForm(text = 'Drill') {
+    await findButton(text);
+    await click(text);
+    await click(`Edit “${text}”`);
+  }
+
+  it('shows "Edit" only in an open product, between its description and entries', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [entriesUrl(5)]: [() => list([entry(1)])],
+    });
+    render(<App />);
+    await findButton('Drill');
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+
+    await click('Drill');
+    const edit = button('Edit “Drill”');
+    expect(edit.textContent).toBe('Edit');
+    expect(edit.previousElementSibling!.textContent).toBe('Big');
+    expect(edit.nextElementSibling).toBe(screen.getByRole('region', { name: 'Entries of Drill' }));
+    expect(screen.queryByRole('button', { name: 'Edit “Hammer”' })).toBeNull();
+  });
+
+  it('saves the changes, goes to the page of the product and highlights it', async () => {
+    const read = pending();
+    const saved = pending();
+    const page2 = pending();
+    const changed = { ...drill, name: 'Zinc drill' };
+    answerWith({
+      [productsUrl()]: [() => list([drill, ...twentyFrom(10).slice(1)], 45)],
+      [entriesUrl(5)]: [() => list([entry(1)])],
+      [productUrl(5)]: [() => read.promise, () => saved.promise],
+      [findUrl(5)]: [() => page2.promise],
+    });
+    render(<App />);
+    await findButton('Drill');
+    await click('Drill');
+    const statuses: (string | null)[] = [];
+    const observer = new MutationObserver(() => {
+      if (announced() !== statuses.at(-1)) {
+        statuses.push(announced());
+      }
+    });
+    observer.observe(screen.getByRole('status'), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+
+    await click('Edit “Drill”');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Edit “Drill”' }));
+    expect([has('Edit “Drill”'), has('Add product')]).toEqual([false, false]);
+    screen.getByText('Shelf 1');
+
+    await read.answer(json(drill));
+    expect(document.activeElement).toBe(sku());
+    expect([has('Edit “Drill”'), has('Add product')]).toEqual([false, false]);
+    await type(name(), 'Zinc drill');
+    await click('Save');
+    await saved.answer(json(changed));
+
+    const confirmation = '“Zinc drill” was saved.';
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(screen.getAllByText(confirmation)).toHaveLength(2);
+
+    await page2.answer(json({ items: [product(30), changed], totalCount: 45, page: 2 }));
+    screen.getByText('Page 2 of 3');
+    expect(newRows()).toEqual([button('Zinc drill').closest('tr')]);
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(statuses).toEqual(['Loading product…', '', 'Saving…', confirmation]);
+    expect(requests().slice(-3)).toEqual([productUrl(5), productUrl(5), findUrl(5)]);
+
+    // Opening a form removes the confirmation for good.
+    await click('Zinc drill');
+    await click('Edit “Zinc drill”');
+    await click('Cancel');
+    expect(screen.queryByText(confirmation)).toBeNull();
+  });
+
+  it('highlights a product that stays in its place', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [productUrl(5)]: [() => json(drill), () => json(drill)],
+      [findUrl(5)]: [() => json({ items: [drill, hammer], totalCount: 2, page: 1 })],
+    });
+    render(<App />);
+    await openForm();
+    await click('Save');
+    expect(newRows()).toEqual([button('Drill').closest('tr')]);
+  });
+
+  it('returns to the "Edit" button on "Cancel", without loading the list', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [entriesUrl(5)]: [() => list([])],
+      [productUrl(5)]: [() => json(drill)],
+    });
+    render(<App />);
+    await openForm();
+    await click('Cancel');
+    expect(document.activeElement).toBe(button('Edit “Drill”'));
+    expect(requests()).toEqual([productsUrl(), entriesUrl(5), productUrl(5)]);
+  });
+
+  it('keeps the form and what was typed while the list is used', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list([drill, ...twentyFrom(10).slice(1)], 21)],
+      [productsUrl(2)]: [() => list([hammer], 21)],
+      [productUrl(5)]: [() => json(drill)],
+    });
+    render(<App />);
+    await openForm();
+    await type(name(), 'Typed');
+
+    await click('Next');
+    await click('Hammer');
+    expect(isOpen('Hammer')).toBe(true);
+    expect([has('Edit “Hammer”'), has('Add product')]).toEqual([false, false]);
+    expect(name().value).toBe('Typed');
+    screen.getByRole('heading', { name: 'Edit “Drill”' });
+
+    // Its "Edit" button is no longer on the page.
+    await click('Cancel');
+    expect(document.activeElement).toBe(button('Add product'));
+    button('Edit “Hammer”');
+  });
+
+  it('goes to "Add product" on "Cancel" when the product was closed', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill])],
+      [productUrl(5)]: [() => json(drill)],
+    });
+    render(<App />);
+    await openForm();
+    await click('Drill');
+    await click('Cancel');
+    expect(document.activeElement).toBe(button('Add product'));
+  });
+
+  it('hides "Edit" while a product is added', async () => {
+    answerWith({ [productsUrl()]: [() => list([drill])] });
+    render(<App />);
+    await findButton('Drill');
+    await click('Drill');
+    await click('Add product');
+    expect(has('Edit “Drill”')).toBe(false);
+    await click('Cancel');
+    expect(has('Edit “Drill”')).toBe(true);
+  });
+
+  it('ignores a late answer after "Cancel", also with another form open', async () => {
+    const late = pending();
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [productUrl(5)]: [() => late.promise],
+      [productUrl(6)]: [() => json(hammer)],
+    });
+    render(<App />);
+    await openForm();
+    await click('Cancel');
+    await openForm('Hammer');
+
+    await late.answer(json(drill));
+    screen.getByRole('form', { name: 'Edit “Hammer”' });
+    expect(name().value).toBe('Hammer');
+  });
+
+  it.each<[string, (() => Reply)[], string[]]>([
+    ['was deleted before "Edit"', [gone], []],
+    ['was deleted before "Save"', [() => json(drill), gone], ['Save']],
+    ['may have been saved', [() => json(drill), () => json({}, 500)], ['Save']],
+  ])('loads the list again on "Cancel" when the product %s', async (_, answers, clicks) => {
+    const second = pending();
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer]), () => second.promise],
+      [productUrl(5)]: answers,
+    });
+    render(<App />);
+    await openForm();
+    for (const text of clicks) {
+      await click(text);
+    }
+    await click('Cancel');
+    expect(document.activeElement).toBe(button('Add product'));
+
+    await second.answer(list([hammer]));
+    button('Hammer');
+    expect(has('Drill')).toBe(false);
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(requests().filter((url) => url === productsUrl())).toHaveLength(2);
+  });
+
+  it('keeps the confirmation when the list fails after saving', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill])],
+      [productUrl(5)]: [() => json(drill), () => json(drill)],
+      [findUrl(5)]: [() => json({}, 500), () => json({ items: [drill], totalCount: 1, page: 1 })],
+    });
+    render(<App />);
+    await openForm();
+    await click('Save');
+    screen.getByText('“Drill” was saved.');
+    expect(announced()).toBe('The products could not be loaded.');
+
+    await click('Try again');
+    expect(newRows()).toHaveLength(1);
+  });
+
+  it('shows what exists when the product was deleted after saving', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [productUrl(5)]: [() => json(drill), () => json(drill)],
+      [findUrl(5)]: [() => json({ items: [hammer], totalCount: 1, page: 1 })],
+    });
+    render(<App />);
+    await openForm();
+    await click('Save');
+    expect(screen.getAllByText('“Drill” was saved.')).toHaveLength(2);
+    button('Hammer');
+    expect(has('Drill')).toBe(false);
+    expect(newRows()).toEqual([]);
+  });
+});
+
 describe('StrictMode', () => {
   const renderStrict = () =>
     render(

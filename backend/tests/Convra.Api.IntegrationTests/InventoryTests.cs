@@ -380,30 +380,11 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
             .GetProperty("paths");
         Assert.Equal(["200", "400"], GetResponses("/products", "get"));
         Assert.Equal(["201", "400", "409"], GetResponses("/products", "post"));
+        Assert.Equal(["200", "404"], GetResponses("/products/{productId}", "get"));
+        Assert.Equal(["200", "400", "404", "409"], GetResponses("/products/{productId}", "put"));
         Assert.Equal(["200", "400", "404"], GetResponses("/products/{productId}/entries", "get"));
 
         IEnumerable<string> GetResponses(string path, string method) =>
             GetNames(paths.GetProperty(path).GetProperty(method).GetProperty("responses"));
-    }
-
-    private static InventoryEntry CreateEntry(int quantity, DateOnly? expiryDate = null) =>
-        new() { Quantity = quantity, Cost = 1, Price = 2, ExpiryDate = expiryDate };
-
-    private static async Task<(List<JsonElement> Items, int TotalCount, int Page)> GetPageAsync(ApiFactory api, string path)
-    {
-        using var client = api.CreateClient();
-        var page = await client.GetFromJsonAsync<JsonElement>(path, Cancellation);
-        Assert.Equal(["items", "totalCount", "page"], GetNames(page));
-        return (
-            [.. page.GetProperty("items").EnumerateArray()],
-            page.GetProperty("totalCount").GetInt32(),
-            page.GetProperty("page").GetInt32());
-    }
-
-    private static async Task<JsonElement> GetProblemAsync(ApiFactory api, string path, HttpStatusCode status)
-    {
-        using var client = api.CreateClient();
-        using var response = await client.GetAsync(path, Cancellation);
-        return await ReadProblemAsync(response, status);
     }
 }

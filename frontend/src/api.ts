@@ -25,9 +25,14 @@ export type ProductValues = { sku: string; name: string; description: string | n
 
 export type FieldErrors = Partial<Record<keyof ProductValues, string>>;
 
+export type ProductAnswer =
+  { kind: 'ready'; product: Product } | { kind: 'notFound' } | { kind: 'error' };
+
 export type SaveResult =
   | { kind: 'saved'; product: Product }
   | { kind: 'rejected'; errors: FieldErrors; isConflict: boolean }
+  // The product to change doesn't exist.
+  | { kind: 'notFound' }
   // The product may or may not have been saved.
   | { kind: 'unknown' };
 
@@ -80,12 +85,47 @@ export async function getPage<T>(
   }
 }
 
-export async function createProduct(values: ProductValues): Promise<SaveResult> {
+// Doesn't throw. Only a missing product is `notFound`.
+export async function getProduct(id: number, signal: AbortSignal): Promise<ProductAnswer> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
   try {
-    const response = await fetch('/api/products', {
-      method: 'POST',
+    const response = await fetch(`/api/products/${id}`, {
+      signal: AbortSignal.any([signal, timeout.signal]),
+    });
+    const body: unknown = await response.json();
+    if (isProductNotFound(response, body)) {
+      return { kind: 'notFound' };
+    }
+    return response.status === 200 && isProduct(body)
+      ? { kind: 'ready', product: body }
+      : { kind: 'error' };
+  } catch {
+    return { kind: 'error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function createProduct(values: ProductValues) {
+  return saveProduct('POST', '/api/products', 201, values);
+}
+
+export function updateProduct(id: number, values: ProductValues) {
+  return saveProduct('PUT', `/api/products/${id}`, 200, values);
+}
+
+async function saveProduct(
+  method: string,
+  url: string,
+  savedStatus: number,
+  values: ProductValues,
+): Promise<SaveResult> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(values),
       signal: timeout.signal,
@@ -93,13 +133,16 @@ export async function createProduct(values: ProductValues): Promise<SaveResult> 
     if (response.status >= 400 && response.status < 500) {
       // The status is enough to know that nothing was saved, even if the body can't be read.
       const body: unknown = await response.json().catch(() => undefined);
+      if (isProductNotFound(response, body)) {
+        return { kind: 'notFound' };
+      }
       return {
         kind: 'rejected',
         errors: readFieldErrors(body),
         isConflict: response.status === 409,
       };
     }
-    if (response.status !== 201) {
+    if (response.status !== savedStatus) {
       return { kind: 'unknown' };
     }
     const product: unknown = await response.json();
@@ -149,6 +192,11 @@ function isPageBody<T>(
 
 function isPageNumber(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= 1;
+}
+
+// The title tells a missing product from any other 404, such as an unknown address or a proxy.
+function isProductNotFound(response: Response, body: unknown) {
+  return response.status === 404 && isObject(body) && body.title === 'Product not found';
 }
 
 // The first text of each known field. Everything else is ignored.

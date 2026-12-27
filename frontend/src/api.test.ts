@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProduct, getPage, isEntry, isProduct } from './api.ts';
+import { createProduct, getPage, getProduct, isEntry, isProduct, updateProduct } from './api.ts';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -157,6 +157,79 @@ describe('createProduct', () => {
     expect(done).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(done).toHaveBeenCalledExactlyOnceWith(unknown);
+  });
+});
+
+describe('getProduct', () => {
+  const get = (body: string | object, status: number) => {
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    fetchMock.mockResolvedValue(new Response(text, { status }));
+    return getProduct(1, new AbortController().signal);
+  };
+
+  it('returns the product', async () => {
+    expect(await get(product, 200)).toEqual({ kind: 'ready', product });
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/products/1', expect.anything());
+  });
+
+  it('returns notFound only for 404 with the title', async () => {
+    expect(await get({ title: 'Product not found' }, 404)).toEqual({ kind: 'notFound' });
+  });
+
+  it.each<[string, string | object, number]>([
+    ['404 with another title', { title: 'Not Found' }, 404],
+    ['404 with HTML', '<!doctype html>', 404],
+    ['404 without a body', '', 404],
+    ['500 with the title', { title: 'Product not found' }, 500],
+    ['201', product, 201],
+    ['200 with a wrong body', { ...product, id: null }, 200],
+    ['200 with HTML', '<!doctype html>', 200],
+  ])('returns error for %s', async (_, body, status) => {
+    expect(await get(body, status)).toEqual({ kind: 'error' });
+  });
+
+  it('returns error without a connection', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await getProduct(1, new AbortController().signal)).toEqual({ kind: 'error' });
+  });
+});
+
+describe('updateProduct', () => {
+  const update = (body: string | object, status: number) => {
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    fetchMock.mockResolvedValue(new Response(text, { status }));
+    return updateProduct(1, { sku: 'AB-1', name: 'Drill', description: null });
+  };
+
+  it('sends the values to the address of the product', async () => {
+    expect(await update(product, 200)).toEqual({ kind: 'saved', product });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/products/1');
+    expect(init).toMatchObject({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"sku":"AB-1","name":"Drill","description":null}',
+    });
+  });
+
+  it('returns notFound only for 404 with the title', async () => {
+    expect(await update({ title: 'Product not found' }, 404)).toEqual({ kind: 'notFound' });
+  });
+
+  it.each<[string, string | object, number]>([
+    ['404 with another title', { title: 'Not Found' }, 404],
+    ['404 with HTML', '<!doctype html>', 404],
+    ['404 without a body', '', 404],
+    ['400 with the title', { title: 'Product not found' }, 400],
+  ])('returns rejected without fields for %s', async (_, body, status) => {
+    const rejected = { kind: 'rejected', errors: {}, isConflict: false };
+    expect(await update(body, status)).toEqual(rejected);
+  });
+
+  it('returns unknown for 201', async () => {
+    expect(await update(product, 201)).toEqual({ kind: 'unknown' });
   });
 });
 

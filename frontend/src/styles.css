@@ -34,6 +34,12 @@ h1 {
   font-size: 1.5rem;
 }
 
+h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -233,11 +239,12 @@ td.date {
   background: var(--shade);
 }
 
+/* The product that was added or changed. */
 .new > td {
   background: var(--highlight);
 }
 
-/* The bar, so that a new product doesn't depend only on color. */
+/* The bar, so that the product doesn't depend only on color. */
 .new > td:first-child {
   box-shadow: inset 0.25rem 0 var(--accent);
 }
@@ -250,6 +257,10 @@ td.date {
 .details > td > p {
   margin: 0 0 0.75rem;
   white-space: pre-line;
+}
+
+.edit {
+  margin-bottom: 0.75rem;
 }
 
 .scrolls {

@@ -87,6 +87,12 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | `POST http://localhost:5080/products` | 201 with the saved product |
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 409 when a product has the same SKU, ignoring case |
+| `http://localhost:5080/products/{productId}` | 200 with the product and its total quantity |
+| | 404 when the product doesn't exist |
+| `PUT http://localhost:5080/products/{productId}` | 200 with the saved product |
+| | 400 when a value breaks a rule, or the request can't be read |
+| | 404 when the product doesn't exist |
+| | 409 when another product has the same SKU, ignoring case |
 | `http://localhost:5080/products/{productId}/entries` | 200 with a page of the product's entries, the soonest expiry date first |
 | | 404 when the product doesn't exist |
 | `http://localhost:5080/openapi/v1.json` | The OpenAPI document, in Development only |
@@ -104,9 +110,9 @@ The two lists accept these parameters, for example `/products?page=2&pageSize=50
 
 Both lists answer with `items`, `totalCount`, which counts the items of all the pages, and `page`, the page of the answer. A page past the end has no items and isn't an error. An invalid parameter gives 400.
 
-### Add a product
+### Add or change a product
 
-Send `POST /products` with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null}`:
+Send `POST /products` to add a product, or `PUT /products/{productId}` to change one, with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null}`:
 
 | Field | Required | Limits |
 |---|---|---|
@@ -116,13 +122,15 @@ Send `POST /products` with the content type `application/json`, for example `{"s
 
 White space at both ends is removed before checking. Blank text is the same as a missing field. Most emoji count as 2 characters. Unknown fields are ignored.
 
+`PUT` replaces the three values, so a missing description is saved as null. The entries don't change. The last change wins, without a warning. The values are checked first: wrong values for a product that doesn't exist give 400, not 404.
+
 ### Errors
 
 Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
 
 When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. A request that can't be read, such as malformed JSON, a number as the SKU, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
 
-A duplicate SKU leaves two `fail:` entries in the log. This is expected: the database is what detects it.
+A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. This is expected: the database is what detects it.
 
 ## Settings
 

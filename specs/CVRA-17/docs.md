@@ -125,7 +125,7 @@ To leave without saving, press "Cancel". What you typed is lost. To add another 
 
 A product can't be changed or deleted from the screen yet, so check the SKU and the name before you save.
 
-For developers, the messages are explained in [frontend/README.md](../../frontend/README.md#add-a-product), and the endpoint in [backend/README.md](../../backend/README.md#add-a-product).
+For developers, the messages are explained in [frontend/README.md](../../frontend/README.md#add-a-product), and the endpoint in [backend/README.md](../../backend/README.md#add-or-change-a-product).
 
 ## Known limits
 

@@ -26,7 +26,7 @@ If PowerShell blocks `npm`, use `npm.cmd` instead, for example `npm.cmd start`.
 
 ## Inventory list
 
-The page shows the products with their total quantity, 20 per page. Select a product's name to see its description and entries below it, and select it again to close them. Numbers and dates use the format of the browser's language. The page doesn't update by itself; reload it to see new data.
+The page shows the products with their total quantity, 20 per page. Select a product's name to see its description, its "Edit" button and its entries below it, and select it again to close them. Numbers and dates use the format of the browser's language. The page doesn't update by itself; reload it to see new data.
 
 | Situation               | Products                          | Entries                          |
 | ----------------------- | --------------------------------- | -------------------------------- |
@@ -64,6 +64,21 @@ An error in a field is shown below it. The other messages are:
 | The product may or may not have been saved. You can save again: a SKU can't be repeated, so it won't be added twice. | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and save again, or press "Cancel" to load the list again. |
 | A product with this SKU already exists. Your earlier attempt may have saved it.                                      | It follows the previous message. Press "Cancel" and look for the product in the list.                                                                                     |
 | The product was not saved. Check the values and try again.                                                           | The API rejected the product without naming a field. If the values are right, look at the API's answer in the browser's developer tools.                                  |
+
+## Edit a product
+
+Select the product's name and press "Edit", below its description. The form opens above the list with the values that are saved now, which can be newer than the ones in the list. The fields, their rules and "Save" and "Cancel" work as in [Add a product](#add-a-product). The total quantity can't be changed here. While a form is open, the "Edit" and "Add product" buttons are hidden.
+
+The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their SKU, name and description.
+
+| Message                                                              | Meaning and what to do                                                                                                                   |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| The product could not be loaded.                                     | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Try again".   |
+| This product no longer exists.                                       | It was deleted. Press "Cancel" to load the list again.                                                                                   |
+| “Drill” was saved.                                                   | The changes were saved. If the list can't be loaded, only the list failed: press "Try again".                                            |
+| The changes may or may not have been saved. You can save them again. | The API failed, or gave no valid answer within 5 seconds. Check the API and save again, or press "Cancel" to load the list again.        |
+| This product no longer exists, so the changes can't be saved.        | It was deleted while the form was open. Copy what you need, and press "Cancel" to load the list again.                                   |
+| The changes were not saved. Check the values and try again.          | The API rejected the changes without naming a field. If the values are right, look at the API's answer in the browser's developer tools. |
 
 ## Settings
 
