@@ -16,6 +16,7 @@ The database, the API and the web app run locally. Start them in that order: see
 | `.claude/` | Agents and skills used by the workflow |
 | `compose.yaml` | Local PostgreSQL database |
 | `.env.example` | Template for the local database settings |
+| `dotnet-tools.json` | Version of the database migration tool |
 
 ## Contributing
 

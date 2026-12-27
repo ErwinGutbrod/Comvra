@@ -5,8 +5,9 @@ The Convra API: .NET 10 projects, their tests, and database access and migration
 | Path | Contents |
 |---|---|
 | `src/Convra.Api` | The API |
+| `src/Convra.Api/Data` | Tables, rules and migrations |
 | `tests/Convra.Api.UnitTests` | Tests of business rules and validation |
-| `tests/Convra.Api.IntegrationTests` | Tests of the endpoints |
+| `tests/Convra.Api.IntegrationTests` | Tests of the endpoints and the database |
 | `Directory.Build.props` | Build settings shared by every project |
 
 ## Requirements
@@ -36,6 +37,20 @@ Use only letters and digits in the password, because Compose and the API read ot
 
 After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. The next one is correct.
 
+### Tables
+
+The API doesn't create or change tables. Apply the migrations yourself after you create or reset the database, and after you get code with a new migration. The database must be running. On Windows, stop the API first, because it locks the files that the command builds.
+
+| Task | Command |
+|---|---|
+| Install the tool and the packages, once per clone and after their versions change | `dotnet tool restore`, then `dotnet restore backend` |
+| Apply the migrations | `dotnet ef database update --project backend/src/Convra.Api` |
+| Add a migration, after changing the model | `dotnet ef migrations add <Name> --project backend/src/Convra.Api`, then `dotnet format backend/Convra.slnx` |
+
+The commands use the same settings as the API, including `.env`. The first time, the log shows a `fail:` line about `__EFMigrationsHistory`, because that table doesn't exist yet. The command worked if it ends with "Done.".
+
+Don't change a migration that is already in develop; add another one. If you change the model without adding a migration, the tests fail with a message that says so.
+
 ## Commands
 
 Run them from the repository root.
@@ -48,7 +63,7 @@ Run them from the repository root.
 | Check lint and format | `dotnet format backend/Convra.slnx --verify-no-changes` |
 | Fix format | `dotnet format backend/Convra.slnx` |
 
-The tests need Docker running. They start their own temporary database, and never use `.env`, the `POSTGRES_*` variables of your shell or the development data.
+The tests need Docker running. They start their own temporary database, apply the migrations to it, and never use `.env`, the `POSTGRES_*` variables of your shell or the development data.
 
 `Convra.Api.UnitTests` has no tests until the first business rule is added. Until then, "No test is available" and 0% coverage are expected for that project, and the command still succeeds.
 

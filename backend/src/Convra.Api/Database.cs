@@ -1,3 +1,5 @@
+using Convra.Api.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 
@@ -9,6 +11,9 @@ internal static class Database
     {
         services.AddSingleton(provider =>
             NpgsqlDataSource.Create(GetConnectionString(provider.GetRequiredService<IConfiguration>())));
+
+        services.AddDbContext<ConvraDbContext>((provider, options) =>
+            options.UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>()));
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
     }
