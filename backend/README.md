@@ -93,6 +93,9 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 404 when the product doesn't exist |
 | | 409 when another product has the same SKU, ignoring case |
+| `DELETE http://localhost:5080/products/{productId}` | 204 without a body when the product was deleted |
+| | 404 when the product doesn't exist |
+| | 409 when the product has inventory entries |
 | `http://localhost:5080/products/{productId}/entries` | 200 with a page of the product's entries, the soonest expiry date first |
 | | 404 when the product doesn't exist |
 | `http://localhost:5080/openapi/v1.json` | The OpenAPI document, in Development only |
@@ -124,13 +127,17 @@ White space at both ends is removed before checking. Blank text is the same as a
 
 `PUT` replaces the three values, so a missing description is saved as null. The entries don't change. The last change wins, without a warning. The values are checked first: wrong values for a product that doesn't exist give 400, not 404.
 
+### Delete a product
+
+Send `DELETE /products/{productId}`, without a body. Only a product without inventory entries can be deleted: entries with quantity 0 also count. **A deleted product can't be recovered.**
+
 ### Errors
 
 Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
 
-When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. A request that can't be read, such as malformed JSON, a number as the SKU, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
+When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. A request that can't be read, such as malformed JSON, a number as the SKU, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
 
-A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. This is expected: the database is what detects it.
+A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. A deletion blocked by entries leaves one. This is expected: the database is what detects both.
 
 ## Settings
 

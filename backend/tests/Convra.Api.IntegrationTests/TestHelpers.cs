@@ -5,6 +5,7 @@ using System.Text.Json;
 using Convra.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Xunit;
 
 namespace Convra.Api.IntegrationTests;
@@ -106,6 +107,21 @@ internal static class TestHelpers
         using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
         timeLimit.CancelAfter(TimeSpan.FromSeconds(20));
         while (!api.Log.Contains(text))
+        {
+            await Task.Delay(20, timeLimit.Token);
+        }
+    }
+
+    /// <summary>Waits until a query of the API is waiting for the lock of the transaction.</summary>
+    public static async Task WaitForBlockedQueryAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    {
+        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        timeLimit.CancelAfter(TimeSpan.FromSeconds(20));
+        await using var command = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid)))",
+            connection,
+            transaction);
+        while (await command.ExecuteScalarAsync(timeLimit.Token) is not true)
         {
             await Task.Delay(20, timeLimit.Token);
         }

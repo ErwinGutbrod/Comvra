@@ -30,6 +30,9 @@ internal static class InventoryEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesValidationProblem(StatusCodes.Status409Conflict);
+        app.MapDelete("/products/{productId:int}", DeleteProductAsync)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status409Conflict);
         app.MapGet("/products/{productId:int}/entries", GetEntriesAsync)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -128,6 +131,24 @@ internal static class InventoryEndpoints
             : ProductNotFound();
     }
 
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteProductAsync(
+        int productId, ConvraDbContext context)
+    {
+        try
+        {
+            // Without a cancellation token: a browser that stops waiting must not undo the deletion.
+            var count = await context.Products.Where(p => p.Id == productId).ExecuteDeleteAsync();
+            return count == 0 ? ProductNotFound() : TypedResults.NoContent();
+        }
+        // Only the database can decide about entries, because someone can add one at the same time.
+        catch (PostgresException exception) when (exception.ConstraintName == "fk_inventory_entries_product")
+        {
+            return Conflict(
+                nameof(Product.Entries),
+                "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.");
+        }
+    }
+
     private static async Task<Results<Ok<PageResponse<EntryResponse>>, ProblemHttpResult>> GetEntriesAsync(
         int productId,
         ConvraDbContext context,
@@ -154,9 +175,12 @@ internal static class InventoryEndpoints
         TypedResults.Problem(title: "Product not found", statusCode: StatusCodes.Status404NotFound);
 
     private static ProblemHttpResult DuplicateSku() =>
+        Conflict(nameof(ProductRequest.Sku), "A product with this SKU already exists.");
+
+    private static ProblemHttpResult Conflict(string key, string text) =>
         TypedResults.Problem(new HttpValidationProblemDetails(new Dictionary<string, string[]>
         {
-            [nameof(ProductRequest.Sku)] = ["A product with this SKU already exists."],
+            [key] = [text],
         })
         {
             Title = "Conflict",

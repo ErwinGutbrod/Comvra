@@ -362,21 +362,6 @@ public sealed class EditProductTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
     }
 
-    /// <summary>Waits until a query of the API is waiting for the lock of the transaction.</summary>
-    private static async Task WaitForBlockedQueryAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
-    {
-        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        timeLimit.CancelAfter(TimeSpan.FromSeconds(20));
-        await using var command = new NpgsqlCommand(
-            "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid)))",
-            connection,
-            transaction);
-        while (await command.ExecuteScalarAsync(timeLimit.Token) is not true)
-        {
-            await Task.Delay(20, timeLimit.Token);
-        }
-    }
-
     private static Task<HttpResponseMessage> PutAsync(ApiFactory api, int id, object product) =>
         PutAsync(api, id, JsonSerializer.Serialize(product));
 
