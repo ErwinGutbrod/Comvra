@@ -1,8 +1,11 @@
+using Convra.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHealthChecks();
+builder.AddEnvFile();
+
+builder.Services.AddDatabase();
 builder.Services.AddOpenApi(options =>
     options.AddDocumentTransformer((document, _, _) =>
     {
@@ -15,7 +18,11 @@ var app = builder.Build();
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     ResponseWriter = (context, report) =>
-        context.Response.WriteAsJsonAsync(new { status = report.Status.ToString() }),
+        context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.ToDictionary(e => e.Key, e => e.Value.Status.ToString()),
+        }),
 });
 
 if (app.Environment.IsDevelopment())

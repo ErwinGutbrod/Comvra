@@ -1,0 +1,26 @@
+# Local PostgreSQL. Copy .env.example to .env first; see backend/README.md.
+name: convra
+
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: convra
+      POSTGRES_USER: convra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set the password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # From version 18 on, the image keeps its data in a subfolder of this path.
+      - database-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, because the image first runs a temporary server that listens only on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "convra", "-d", "convra"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  database-data:

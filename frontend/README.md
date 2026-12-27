@@ -33,7 +33,7 @@ The page shows whether the API is working:
 - **Unhealthy:** the API answered with any other status.
 - **Unavailable:** no valid answer arrived within 5 seconds, for example because the API is stopped.
 
-The API must be running to see "Healthy"; see [backend/README.md](../backend/README.md). Reload the page to check again.
+The API and its database must be running to see "Healthy"; see [backend/README.md](../backend/README.md). Reload the page to check again.
 
 ## Settings
 
