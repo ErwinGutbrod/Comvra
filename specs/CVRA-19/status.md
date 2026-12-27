@@ -1,6 +1,6 @@
 # CVRA-19 status
 
-Phase: verify. The code is written; the tester is checking the acceptance criteria.
+Phase: review. All 20 criteria passed; the pull request is being reviewed.
 
 Approvals:
 - Spec: approved by the human on 2026-12-27, with the recommended answers to the three open questions, and pushes from the cloud session to this branch.
