@@ -1,6 +1,6 @@
 # CVRA-12 status
 
-Phase: defect fixed, being retested. Attempt 1 of 2.
+Phase: verified, in review. 15 of 16 criteria passed; the Windows part of AC1 is for the human.
 
 Approvals:
 - Spec: approved by the human on 2026-12-27, with the recommended answers to all seven open questions, and with pushes from the cloud session to this branch.
