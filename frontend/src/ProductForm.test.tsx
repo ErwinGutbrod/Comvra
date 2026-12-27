@@ -116,6 +116,9 @@ describe('ProductForm', () => {
 
     await act(async () => answer(json(product, 201)));
     expect(onSaved).toHaveBeenCalledOnce();
+    // The parent removes the form a moment later. Until then, it can't save again.
+    await click('Saving…');
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('shows a duplicate in the SKU field, keeps the values and can save again', async () => {
@@ -141,6 +144,25 @@ describe('ProductForm', () => {
     await click('Save');
     expect(fields().map(errorOf)).toEqual([null, 'Two', 'One']);
     expect(document.activeElement).toBe(name());
+  });
+
+  it('shows the errors before the focus moves', async () => {
+    open({ sku: '', name: 'Drill', description: '' });
+    button('Save').focus();
+    const onFocus = vi.fn(() => errorOf(sku()));
+    sku().addEventListener('focus', onFocus);
+    await click('Save');
+    expect(onFocus).toHaveReturnedWith('Enter a SKU.');
+  });
+
+  it('does not explain another SKU error as an earlier attempt', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({}, 500))
+      .mockResolvedValueOnce(json({ errors: { sku: ['One'] } }, 400));
+    open();
+    await click('Save');
+    await click('Save');
+    expect(errorOf(sku())).toBe('One');
   });
 
   it('announces the error only when its field already has the focus', async () => {

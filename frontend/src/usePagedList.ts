@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getPage, pageSize, type Answer, type ItemCheck } from './api.ts';
 
-type Request = { page: number; pageOf?: number };
+type Request = { page: number; pageOf?: number; isRetry?: boolean };
 
 // For another path, use a new component (with `key`), so that it starts at page 1.
 export function usePagedList<T>(path: string, isItem: ItemCheck<T>) {
@@ -36,9 +36,11 @@ export function usePagedList<T>(path: string, isItem: ItemCheck<T>) {
   return {
     page: answer?.kind === 'ready' ? answer.page : request.page,
     pageOf: request.pageOf,
+    isRetry: request.isRetry,
     pageCount,
     answer,
     // With `pageOf`, goes to the page that has that item. `page` is used if the item doesn't exist.
     goTo: (page: number, pageOf?: number) => setRequest({ page, pageOf }),
+    retry: () => setRequest({ page: request.page, pageOf: request.pageOf, isRetry: true }),
   };
 }

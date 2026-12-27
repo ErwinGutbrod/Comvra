@@ -551,11 +551,28 @@ describe('adding a product', () => {
     expect(announced()).toBe(added);
   });
 
+  it('uses the page of the answer when there are fewer pages than before', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(1), 21)],
+      [productsUrl(2)]: [() => list([product(21)], 21)],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl(2)]: [() => found([drill], 1, 1)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2');
+    await click('Next');
+
+    await fillAndSave();
+    button('Drill');
+    expect(requests().slice(-2)).toEqual([createUrl, findUrl(2)]);
+  });
+
   it('keeps the confirmation when the list fails, and still looks for the product', async () => {
+    const second = pending();
     answerWith({
       [productsUrl()]: [() => list(twentyFrom(1), 45)],
       [createUrl]: [() => json(drill, 201)],
-      [findUrl()]: [() => json({}, 500), () => found([drill], 46, 2)],
+      [findUrl()]: [() => json({}, 500), () => second.promise],
     });
     render(<App />);
     await screen.findByText('Page 1 of 3');
@@ -565,6 +582,8 @@ describe('adding a product', () => {
     expect(announced()).toBe('The products could not be loaded.');
 
     await click('Try again');
+    expect(announced()).toBe('Loading products…');
+    await second.answer(found([drill], 46, 2));
     screen.getByText('Page 2 of 3');
     expect(newRows()).toHaveLength(1);
   });

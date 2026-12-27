@@ -41,12 +41,13 @@ export function PagedList<T>({
   scrolls = false,
   children,
 }: Props<T>) {
-  const { page, pageOf, pageCount, answer, goTo } = usePagedList(path, isItem);
+  const { page, pageOf, isRetry, pageCount, answer, goTo, retry } = usePagedList(path, isItem);
   const section = useRef<HTMLElement>(null);
   const message = getMessage(answer, texts);
 
-  // "Loading…" would cut off the message that confirms the new item.
-  const announcement = pageOf !== undefined && !answer ? '' : message;
+  // "Loading…" would cut off the message that confirms the new item, but "Try again" needs it.
+  const isQuiet = pageOf !== undefined && !answer && !isRetry;
+  const announcement = isQuiet ? '' : message;
 
   useImperativeHandle(ref, () => ({ reload: (newPageOf) => goTo(page, newPageOf) }));
 
@@ -55,7 +56,7 @@ export function PagedList<T>({
   function tryAgain() {
     // The button disappears, so keep the keyboard position in this list.
     section.current?.focus();
-    goTo(page, pageOf);
+    retry();
   }
 
   return (

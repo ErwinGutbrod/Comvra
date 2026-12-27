@@ -55,11 +55,12 @@ export function ProductForm({ announce, onSaved, onCancel }: Props) {
     setErrors({});
     setIsSaving(true);
     const result = await createProduct(values);
-    isBusy.current = false;
     if (result.kind === 'saved') {
+      // Still busy: a click can arrive before the form is removed.
       onSaved(result.product);
       return;
     }
+    isBusy.current = false;
     setIsSaving(false);
     showFailure(result, values.sku.toLowerCase());
   }
