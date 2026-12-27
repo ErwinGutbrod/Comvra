@@ -1,11 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
-using Convra.Api.Data;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 using static Convra.Api.IntegrationTests.TestHelpers;
@@ -36,7 +32,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(
             """{"id":1,"sku":"AB-1","name":"Drill","description":"Big","totalQuantity":0}""",
             await response.Content.ReadAsStringAsync(Cancellation));
-        var product = Assert.Single(await GetProductsAsync());
+        var product = Assert.Single(await GetProductsAsync(_api));
         Assert.Equal((1, "AB-1", "Drill", "Big"), (product.Id, product.Sku, product.Name, product.Description));
     }
 
@@ -56,7 +52,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var product = Assert.Single(await GetProductsAsync());
+        var product = Assert.Single(await GetProductsAsync(_api));
         Assert.Equal(
             ("aB  1", "Big  Drill", "One\n\tTwo"), (product.Sku, product.Name, product.Description));
     }
@@ -70,7 +66,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         using var response = await PostAsync(_api, json);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Null(Assert.Single(await GetProductsAsync()).Description);
+        Assert.Null(Assert.Single(await GetProductsAsync(_api)).Description);
     }
 
     [Fact]
@@ -85,7 +81,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var answer = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
         Assert.Equal(name, answer.GetProperty("name").GetString());
-        var product = Assert.Single(await GetProductsAsync());
+        var product = Assert.Single(await GetProductsAsync(_api));
         Assert.Equal((sku, name, description), (product.Sku, product.Name, product.Description));
     }
 
@@ -108,7 +104,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
             Assert.Equal($$"""{"sku":["{{Duplicate}}"]}""", problem.GetProperty("errors").GetRawText());
         }
 
-        Assert.Equal("Drill", Assert.Single(await GetProductsAsync()).Name);
+        Assert.Equal("Drill", Assert.Single(await GetProductsAsync(_api)).Name);
     }
 
     [Fact]
@@ -120,7 +116,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
 
-        Assert.Equal(2, (await GetProductsAsync()).Count);
+        Assert.Equal(2, (await GetProductsAsync(_api)).Count);
     }
 
     // The database decides which letters differ only in case.
@@ -146,37 +142,11 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
         Assert.Equal(19, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
-        Assert.Single(await GetProductsAsync());
+        Assert.Single(await GetProductsAsync(_api));
     }
 
-    public static TheoryData<string, string> InvalidProducts => new()
-    {
-        { "{}", """{"sku":["Enter a SKU."],"name":["Enter a name."]}""" },
-        { """{"sku":null,"name":null}""", """{"sku":["Enter a SKU."],"name":["Enter a name."]}""" },
-        { """{"sku":" \t\u00A0","name":"\n"}""", """{"sku":["Enter a SKU."],"name":["Enter a name."]}""" },
-        { """{"sku":"1"}""", """{"name":["Enter a name."]}""" },
-        {
-            $$"""{"sku":"{{new string('a', 51)}}","name":"{{new string('a', 201)}}","description":"{{new string('a', 1001)}}"}""",
-            """
-            {"sku":["The SKU can have at most 50 characters."],"name":["The name can have at most 200 characters."],"description":["The description can have at most 1,000 characters."]}
-            """
-        },
-        {
-            """{"sku":"a\u0000b","name":"a\nb","description":"a\u0000b"}""",
-            """
-            {"sku":["The SKU has line breaks or other characters that can't be used."],"name":["The name has line breaks or other characters that can't be used."],"description":["The description has characters that can't be used."]}
-            """
-        },
-        {
-            """{"sku":"a\u2028b","name":"a\u001Fb","description":"a\t\r\n\u2028b"}""",
-            """
-            {"sku":["The SKU has line breaks or other characters that can't be used."],"name":["The name has line breaks or other characters that can't be used."]}
-            """
-        },
-    };
-
     [Theory]
-    [MemberData(nameof(InvalidProducts))]
+    [MemberData(nameof(InvalidProducts), MemberType = typeof(TestHelpers))]
     public async Task InvalidFields_AreAllRejected_WithTheirJsonNames(string json, string expected)
     {
         foreach (var environment in new[] { "Development", "Production" })
@@ -190,7 +160,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
                 problem.GetProperty("errors").GetRawText());
         }
 
-        Assert.Empty(await GetProductsAsync());
+        Assert.Empty(await GetProductsAsync(_api));
     }
 
     [Theory]
@@ -212,7 +182,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
             Assert.Equal(["type", "title", "status", "traceId"], GetNames(problem));
         }
 
-        Assert.Empty(await GetProductsAsync());
+        Assert.Empty(await GetProductsAsync(_api));
     }
 
     [Theory]
@@ -258,7 +228,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         await WaitForLogAsync(_api, "Request finished");
         Assert.DoesNotContain("Exception", _api.Log);
         Assert.DoesNotContain("canceled", _api.Log);
-        Assert.Equal("Drill", Assert.Single(await GetProductsAsync()).Name);
+        Assert.Equal("Drill", Assert.Single(await GetProductsAsync(_api)).Name);
 
         using var again = await PostAsync(_api, new { sku = "1", name = "Drill" });
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
@@ -267,17 +237,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     private static Task<HttpResponseMessage> PostAsync(ApiFactory api, object product) =>
         PostAsync(api, JsonSerializer.Serialize(product));
 
-    private static async Task<HttpResponseMessage> PostAsync(
-        ApiFactory api, string content, string contentType = "application/json")
-    {
-        using var client = api.CreateClient();
-        return await client.PostAsync(
-            "/products", new StringContent(content, Encoding.UTF8, contentType), Cancellation);
-    }
-
-    private async Task<List<Product>> GetProductsAsync()
-    {
-        using var scope = _api.Services.CreateScope();
-        return await GetContext(scope).Products.AsNoTracking().ToListAsync(Cancellation);
-    }
+    private static Task<HttpResponseMessage> PostAsync(
+        ApiFactory api, string content, string contentType = "application/json") =>
+        SendAsync(api, HttpMethod.Post, "/products", content, contentType);
 }
