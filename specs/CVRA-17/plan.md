@@ -73,7 +73,7 @@ These are the texts of the errors. The form uses the same ones for its own check
 | `pageOf` | Product id | None | 1 to 2,147,483,647 |
 
 - With `pageOf`, the answer is the page that has that product, and `page` is ignored. If the product doesn't exist, `page` is used as always. It isn't an error.
-- A number outside the limits gives 400 with the key `pageOf`. Text or an empty value gives 400 without `errors`.
+- 0 or a negative number gives 400 with the key `pageOf`. Text, an empty value or a number above the maximum gives 400 without `errors`.
 - **Both lists** now also return `page`, the page of the answer: `{"items":[...],"totalCount":46,"page":2}`. It is the last field.
 
 The web app calls `GET /api/products?page=1&pageSize=20&pageOf=46`, in this order, and leaves `pageOf` out otherwise.
@@ -135,7 +135,7 @@ None.
 - Check all the fields and show every error at once. No `maxLength`, which would cut the text, and no `required`, which would show the browser's own messages: use `noValidate`.
 - **One request:** a `useRef` flag, set before the request and cleared after the answer. State alone is too late for a double click.
 - Labels: "SKU (required)", "Name (required)" and "Description (optional)", with `aria-invalid` and `aria-describedby` for the error. The first two are `input` and the last one a `textarea`, which gives the behavior of Enter without code.
-- Focus: `autoFocus` on SKU. After field errors, on the first wrong field. After a general error, it stays where it is.
+- Focus: `autoFocus` on SKU. After field errors, on the first wrong field. If the focus is already there, a screen reader wouldn't read the new error, so announce its text in the status message. After a general error, it stays where it is.
 - Changing a field clears only its error. The general error stays until the next "Save".
 - Remember the SKUs whose result was `unknown`. A 409 for one of them, ignoring case, adds the text of AC18. If there is any, "Cancel" calls `reload()`.
 
@@ -207,3 +207,7 @@ Edge cases with a frontend test: the list fails after saving, the product was de
 | Existing frontend tests with the prototype | Only the three changes in F6 were needed |
 | Chromium, 45 products, keyboard: open, empty save, save with Enter twice and a double click | One POST, page 2, row highlighted and visible, focus as in AC22, status "Saving…" and then the confirmation |
 | Chromium: duplicate, "Cancel", "Next", stopped API | Focus and messages as designed. The highlight goes away on the next page |
+
+**Corrected during the implementation**, without changing the approved behavior of the screen:
+- `pageOf` above the maximum: the contract asked for the key `pageOf`, but the parameter is an `int?`, so .NET rejects the number before the validation, like text. The web app only sends ids that the API gave it.
+- A field error is also announced when the focus doesn't move. Without this, a duplicate SKU after pressing Enter in SKU could be silent for a screen reader (AC23).
