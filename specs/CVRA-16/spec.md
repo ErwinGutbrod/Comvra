@@ -59,7 +59,7 @@ All criteria:
 - **Expired entries:** they are shown like the others and count in the total. Highlighting them isn't in the ticket.
 
 ## Open questions
-Each has a recommendation. Nothing is approved yet.
+Answered with the recommendations below; approved by the human on 2026-12-27.
 
 1. **In what order are products and entries shown?** Recommended: products by name, ignoring case. Entries by expiry date, soonest first, because that is the stock to use first.
    - Consequence: a product added later (CVRA-17) appears in its alphabetical place, perhaps on another page, not at the top.
