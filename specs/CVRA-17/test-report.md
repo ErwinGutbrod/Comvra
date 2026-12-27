@@ -1,6 +1,6 @@
 # CVRA-17: test report
 
-**Final result: 24 of 24 criteria pass, without defects in the application. One minor inaccuracy in the plan. Windows, Visual Studio and a real screen reader still need a check by the human.**
+**Final result: 24 of 24 criteria pass, without defects in the application. One minor inaccuracy in the plan. The human's five checks on Windows also passed. A real screen reader wasn't tested.**
 
 Checked on 2026-12-27 at commit 3003faf, on Linux, with the real stack: PostgreSQL in Docker, the migration, the API in Development, the Vite development server, and Chromium through Playwright.
 
@@ -55,12 +55,11 @@ Checked on 2026-12-27 at commit 3003faf, on Linux, with the real stack: PostgreS
 Screenshots of the real app, in the project files and not in the repository: `CVRA-17/form-errors.png` and `CVRA-17/product-added.png`. The tester looked at both, and at two more at 375 px: nothing overlaps or is cut off, and the errors and the new row are easy to see.
 
 ## Not verified
-- **Windows and Visual Studio**, including whether Visual Studio pauses on the exception of a duplicate SKU.
 - **A real screen reader.** Only the roles, names, descriptions and status text were checked.
 - Browsers other than Chromium.
 - Production mode by hand. The tests cover its errors.
 
-The human does the five checks at the end of the [spec](spec.md) on Windows.
+The cloud session couldn't check Windows or Visual Studio. The human did the five checks at the end of the [spec](spec.md) on their Windows PC on 2026-12-27, and reported that all of them passed.
 
 ## Defects
 No defects in the application.

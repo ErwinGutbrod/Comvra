@@ -129,7 +129,7 @@ For developers, the messages are explained in [frontend/README.md](../../fronten
 
 ## Known limits
 
-- **Not tested:** Windows; Visual Studio, including whether it pauses on the exception of a duplicate SKU; a real screen reader; and browsers other than Chromium. The human does the Windows checks at the end of the [spec](spec.md) before merging.
+- **Not tested:** a real screen reader. The automated and detailed checks used only Chromium on Linux. On Windows, the human did the five checks at the end of the [spec](spec.md), and all passed.
 - In Chromium, a line break pasted into the SKU or the name becomes a space, without an error. The user sees it before saving.
 - The form adds one product at a time and has no address of its own. The browser's Back button leaves the app, and what was typed is lost.
 - Loading the list again closes the open product, and the user leaves the page that they were on.
