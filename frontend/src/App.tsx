@@ -1,24 +1,17 @@
-import { useEffect, useState } from 'react';
-import { getHealth, type Health } from './health.ts';
+import { useState } from 'react';
+import { Products } from './Products.tsx';
 
 export function App() {
-  const [health, setHealth] = useState<Health | 'Checking'>('Checking');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getHealth(controller.signal).then((result) => {
-      if (!controller.signal.aborted) {
-        setHealth(result);
-      }
-    });
-    // StrictMode runs this effect twice. Left running, the first request would hold up the second.
-    return () => controller.abort();
-  }, []);
+  const [message, setMessage] = useState('');
 
   return (
     <main>
       <h1>Convra</h1>
-      <p role="status">API status: {health}</p>
+      {/* Always on the page: screen readers often skip a status that appears with its text. */}
+      <p role="status" className="visually-hidden">
+        {message}
+      </p>
+      <Products announce={setMessage} />
     </main>
   );
 }

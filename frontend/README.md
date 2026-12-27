@@ -24,16 +24,25 @@ The app opens at `http://localhost:5173`. The start command doesn't open a brows
 
 If PowerShell blocks `npm`, use `npm.cmd` instead, for example `npm.cmd start`.
 
-## API status
+## Inventory list
 
-The page shows whether the API is working:
+The page shows the products with their total quantity, 20 per page. Select a product's name to see its description and entries below it, and select it again to close them. Numbers and dates use the format of the browser's language. The page doesn't update by itself; reload it to see new data.
 
-- **Checking:** waiting for the answer, for up to 5 seconds.
-- **Healthy:** the API answered that it is healthy.
-- **Unhealthy:** the API answered with any other status.
-- **Unavailable:** no valid answer arrived within 5 seconds, for example because the API is stopped.
+| Situation               | Products                          | Entries                          |
+| ----------------------- | --------------------------------- | -------------------------------- |
+| Waiting                 | Loading products…                 | Loading entries…                 |
+| Nothing to show         | There are no products yet.        | This product has no entries.     |
+| Error                   | The products could not be loaded. | The entries could not be loaded. |
+| The product was deleted | -                                 | This product no longer exists.   |
 
-The API and its database must be running to see "Healthy"; see [backend/README.md](../backend/README.md). Reload the page to check again.
+An error means that the API failed, or gave no valid answer within 5 seconds. To solve it:
+
+1. Start the database and the API, and apply the migrations; see [backend/README.md](../backend/README.md).
+2. Open `http://localhost:5173/api/health`. "Healthy" means that the API reaches the database, but not that the migrations are applied.
+3. Look at the API log, which has the reason.
+4. Press "Try again".
+
+For example data, see "Tables" in [backend/README.md](../backend/README.md).
 
 ## Settings
 

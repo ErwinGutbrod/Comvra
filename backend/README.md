@@ -35,7 +35,7 @@ Use only letters and digits in the password, because Compose and the API read ot
 1. With the database running, run `docker compose exec database psql -U convra -c "ALTER USER convra PASSWORD 'NewPassword'"`, with your new password.
 2. Put the same password in `.env` and restart the API.
 
-After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. The next one is correct.
+After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. The next one is correct. The same can happen to the inventory list: press "Try again".
 
 ### Tables
 
@@ -48,6 +48,14 @@ The API doesn't create or change tables. Apply the migrations yourself after you
 | Add a migration, after changing the model | `dotnet ef migrations add <Name> --project backend/src/Convra.Api`, then `dotnet format backend/Convra.slnx` |
 
 The commands use the same settings as the API, including `.env`. The first time, the log shows a `fail:` line about `__EFMigrationsHistory`, because that table doesn't exist yet. The command worked if it ends with "Done.".
+
+To add example data, with the migrations applied, run this command:
+
+```
+docker compose exec database psql -U convra -c "WITH p AS (INSERT INTO products (sku, name, description) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets'), ('DEMO-2', 'Digital thermometer', NULL) ON CONFLICT DO NOTHING RETURNING id, sku) INSERT INTO inventory_entries (product_id, quantity, cost, price, expiry_date, serial_number, location) SELECT p.id, e.* FROM p CROSS JOIN (VALUES (100, 1.25, 2.50, CURRENT_DATE + 365, NULL, 'Shelf A'), (40, 1.10, 2.50, CURRENT_DATE + 30, NULL, 'Shelf B'), (1, 1234.50, 1999.99, NULL, 'SN-0001', NULL)) AS e WHERE p.sku = 'DEMO-1'"
+```
+
+It prints `INSERT 0 3` and adds a product with 3 entries and a product without entries. Running it again prints `INSERT 0 0` and adds nothing.
 
 Don't change a migration that is already in develop; add another one. If you change the model without adding a migration, the tests fail with a message that says so.
 
@@ -77,9 +85,23 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 |---|---|
 | `http://localhost:5080/health` | 200 `{"status":"Healthy","checks":{"database":"Healthy"}}` when the database answers a query |
 | | 503 `{"status":"Unhealthy","checks":{"database":"Unhealthy"}}` after any failure, or no answer in 2 seconds |
+| `http://localhost:5080/products` | 200 with a page of products and their total quantity, by name |
+| `http://localhost:5080/products/{productId}/entries` | 200 with a page of the product's entries, the soonest expiry date first |
+| | 404 when the product doesn't exist |
 | `http://localhost:5080/openapi/v1.json` | The OpenAPI document, in Development only |
 
 The reason for an "Unhealthy" answer is in the API log.
+
+The two lists accept these parameters, for example `/products?page=2&pageSize=50`:
+
+| Parameter | Default | Limits |
+|---|---|---|
+| `page` | 1 | 1 to 2,147,483,647 |
+| `pageSize` | 20 | 1 to 100 |
+
+They answer with `items` and `totalCount`, which counts the items of all the pages. A page past the end has no items and isn't an error. An invalid parameter gives 400, with its name in `errors`.
+
+Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
 
 ## Settings
 
