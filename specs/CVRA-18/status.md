@@ -1,7 +1,7 @@
 # CVRA-18 status
 
-Phase: spec waiting for approval.
+Phase: plan in progress.
 
 Approvals:
-- Spec: waiting for the human, with three open questions.
+- Spec: approved by the human on 2026-12-27, with the recommended answers to the three open questions, and pushes from the cloud session to this branch.
 - Plan: not started.

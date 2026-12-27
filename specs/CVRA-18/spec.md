@@ -19,7 +19,7 @@ Out of scope:
 - Changes to the tables. If the plan needs a migration, it must say so for approval.
 
 ## Acceptance criteria (Given / When / Then)
-These follow the recommended answers to the open questions, given as (Q1) to (Q3). They await the human's approval.
+These follow the recommended answers to the open questions, given as (Q1) to (Q3).
 
 Jira criterion 1, the form is pre-filled with current data:
 - **AC1** Given an open product, when its "Edit" button is pressed, then a form opens above the list, where "Add product" was, with "Save" and "Cancel". Its title names the product. The list stays visible and usable (Q1).
@@ -87,7 +87,7 @@ All criteria:
 - **Narrow window:** the button and the form fit without scrolling sideways.
 
 ## Open questions
-Awaiting the human's approval. The criteria above follow the recommendations.
+Answered with the recommendations below; approved by the human on 2026-12-27.
 
 1. **Where is "Edit", and where does the form open?** Recommended: the button is inside the open product, with its description and entries. The form opens above the list, in the same place as "Add product".
    - Consequence: editing takes two steps: open the product, then "Edit". For a product low in the list, the page moves up to the form, so the title says which product it is.
