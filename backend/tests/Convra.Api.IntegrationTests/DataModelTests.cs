@@ -153,6 +153,19 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal("sn-1", Assert.Single((await ReadAsync(second)).Entries).SerialNumber);
     }
 
+    [Fact]
+    public async Task Database_AcceptsQuantityZeroWithASerialNumber()
+    {
+        var id = await SaveAsync(new Product
+        {
+            Sku = "ab-1",
+            Name = "Drill",
+            Entries = { new InventoryEntry { Quantity = 0, Cost = 1, Price = 2, SerialNumber = "sn-1" } },
+        });
+
+        Assert.Equal(0, Assert.Single((await ReadAsync(id)).Entries).Quantity);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
