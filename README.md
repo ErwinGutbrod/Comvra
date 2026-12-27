@@ -13,10 +13,24 @@ The database, the API and the web app run locally. Start them in that order: see
 | [deploy/](deploy/README.md) | Kubernetes configuration |
 | [docs/](docs/workflow.md) | Development workflow and conventions |
 | `specs/` | Specification, plan and test report of each story |
+| `.github/workflows/` | Checks that run on every pull request |
 | `.claude/` | Agents and skills used by the workflow |
 | `compose.yaml` | Local PostgreSQL database |
 | `.env.example` | Template for the local database settings |
 | `dotnet-tools.json` | Version of the database migration tool |
+
+## Checks
+
+Every pull request to `develop` or `main` runs two checks on GitHub: `frontend` and `backend`. A failing check is a warning: it doesn't block the merge. Fix it before merging.
+
+To run the same checks locally, use these commands in this order:
+
+| Check | Folder | Commands |
+|---|---|---|
+| `frontend` | `frontend/` | `npm ci`, `npm run check`, `npm run build`, `npm test` |
+| `backend` | Repository root | `dotnet format backend/Convra.slnx --verify-no-changes`, `dotnet build backend`, `dotnet test backend` |
+
+See the requirements in [frontend/README.md](frontend/README.md#requirements) and [backend/README.md](backend/README.md#requirements). The backend tests need Docker running.
 
 ## Contributing
 
