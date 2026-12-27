@@ -30,4 +30,4 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.Run();
+  app.Run();
