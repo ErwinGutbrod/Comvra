@@ -1,7 +1,7 @@
 # CVRA-19 status
 
-Phase: plan. The plan is written and waits for the human to approve it.
+Phase: implement. Backend and frontend are being built from the approved plan.
 
 Approvals:
 - Spec: approved by the human on 2026-12-27, with the recommended answers to the three open questions, and pushes from the cloud session to this branch.
-- Plan: pending.
+- Plan: approved by the human on 2026-12-27, including the change of one assertion in the edit test of `App.test.tsx`.
