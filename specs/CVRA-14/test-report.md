@@ -32,6 +32,9 @@ Run on 2026-12-27 at commit c51bb7e, in a fresh clone on Linux with Docker 29.10
 ## Defects
 None.
 
+## Change after the review
+The review of PR #7 found nothing that must be fixed. Its suggested test, a serial number with quantity 0, was added as `Database_AcceptsQuantityZeroWithASerialNumber`. All 50 tests pass, and the format check is clean. Its other optional note, that hand-written SQL can save `NaN` as a cost or price, is a risk that the approved plan accepts, so nothing changed.
+
 ## Pending the human, before the merge
 On Windows, in PowerShell from the repository root, with your own port in `.env`, the database running and the API stopped:
 1. `dotnet tool restore`, then `dotnet restore backend`
