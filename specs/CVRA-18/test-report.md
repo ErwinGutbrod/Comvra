@@ -1,6 +1,6 @@
 # CVRA-18: test report
 
-**Final result: 26 of 26 criteria pass, without defects in the application. A real screen reader and Windows weren't tested. The human's five checks at the end of the [spec](spec.md) are still to be done.**
+**Final result: 26 of 26 criteria pass, without defects in the application. The human's five checks on Windows also passed. A real screen reader wasn't tested.**
 
 Checked on 2026-12-27 at commit 10e65c6, on Linux, with the real stack: PostgreSQL in Docker, the migration, the API in Development, the Vite development server, and Chromium through Playwright.
 
@@ -65,7 +65,7 @@ Screenshots of the real app, in the project files and not in the repository: `CV
 
 ## Not verified
 - **A real screen reader.** Only the roles, names, descriptions and status text were checked.
-- Windows and Visual Studio, which the cloud session can't check.
+- Windows and Visual Studio by the cloud session. The human did the five checks at the end of the [spec](spec.md) on their Windows PC on 2026-12-27, and reported that all of them passed.
 - Browsers other than Chromium.
 - Production mode by hand. The tests cover its errors.
 

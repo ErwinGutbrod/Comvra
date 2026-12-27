@@ -107,7 +107,7 @@ For developers, the messages are explained in [frontend/README.md](../../fronten
 
 ## Known limits
 
-- **Not tested:** a real screen reader, Windows, and browsers other than Chromium on Linux. The human's five checks on Windows, at the end of the [spec](spec.md), have no recorded result yet.
+- **Not tested:** a real screen reader. The automated and detailed checks used only Chromium on Linux. On Windows, the human did the five checks at the end of the [spec](spec.md), and all passed.
 - There is no history of changes, and nobody is told when a save replaces someone else's.
 - To exchange the SKUs of two products, give one of them a temporary SKU first.
 - If two people exchange the SKUs of two products at the same instant, one can get a 500 instead of a 409. Nothing is saved, and saving again gives the normal message.
@@ -127,7 +127,7 @@ Reading as Markdown drops the dates of some pages. Edit these as HTML, and keep 
 
 | Page | ID | Action |
 |---|---|---|
-| CVRA-18: Edit a product | none | **Create** under Features (196754): Behavior, Technical details, Known limits, and a test summary, with the Windows result if there is one |
+| CVRA-18: Edit a product | none | **Create** under Features (196754): Behavior, Technical details, Known limits, and a test summary, with the Windows result |
 | User guide | 131092 | Update; see below |
 | Architecture | 65942 | Update; see below |
 | CVRA-17: Add a product | 360620 | Update; see below |
