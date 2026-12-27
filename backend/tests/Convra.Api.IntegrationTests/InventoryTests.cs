@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Convra.Api.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Xunit;
 
 namespace Convra.Api.IntegrationTests;
@@ -265,6 +267,39 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         }
     }
 
+    // The browser does this each time the user changes product or page before the answer arrives.
+    [Theory]
+    [InlineData("/products")]
+    [InlineData("/products/1/entries")]
+    public async Task ACancelledRequest_ThrowsNoException(string path)
+    {
+        using var api = _api.WithWebHostBuilder(builder => builder
+            .UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Debug")
+            .UseSetting("Logging:LogLevel:Microsoft.AspNetCore.Hosting", "Information"));
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
+        await connection.OpenAsync(Cancellation);
+        await using var transaction = await connection.BeginTransactionAsync(Cancellation);
+        await using (var command = new NpgsqlCommand("LOCK TABLE products", connection, transaction))
+        {
+            await command.ExecuteNonQueryAsync(Cancellation);
+        }
+
+        using var client = api.CreateClient();
+        using var browser = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        var request = client.GetAsync(path, browser.Token);
+        await WaitForLogAsync("Executing DbCommand");
+        await browser.CancelAsync();
+        // Time for the API to stop the query, if it did. Then the query can end by itself, which
+        // the test server's client waits for, unlike a browser.
+        await Task.Delay(500, Cancellation);
+        await transaction.RollbackAsync(Cancellation);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
+
+        await WaitForLogAsync("Request finished");
+        Assert.DoesNotContain("Exception", _api.Log);
+        Assert.DoesNotContain("canceled", _api.Log);
+    }
+
     [Fact]
     public async Task OpenApi_DescribesTheErrors()
     {
@@ -283,6 +318,16 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
 
     private static ConvraDbContext GetContext(IServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<ConvraDbContext>();
+
+    private async Task WaitForLogAsync(string text)
+    {
+        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        timeLimit.CancelAfter(TimeSpan.FromSeconds(20));
+        while (!_api.Log.Contains(text))
+        {
+            await Task.Delay(20, timeLimit.Token);
+        }
+    }
 
     private static async Task SaveAsync(ApiFactory api, params Product[] products)
     {

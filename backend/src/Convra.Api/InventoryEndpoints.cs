@@ -24,7 +24,6 @@ internal static class InventoryEndpoints
     // [Range] must be on the parameters: in an internal type, it is ignored without a warning.
     private static async Task<Ok<PageResponse<ProductResponse>>> GetProductsAsync(
         ConvraDbContext context,
-        CancellationToken cancellationToken,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, Paging.MaxPageSize)] int pageSize = 20)
     {
@@ -34,17 +33,16 @@ internal static class InventoryEndpoints
             .ThenBy(p => EF.Property<string>(p, "SkuKey"))
             .Select(p => new ProductResponse(
                 p.Id, p.Sku, p.Name, p.Description, p.Entries.Sum(e => (long)e.Quantity)));
-        return TypedResults.Ok(await products.ReadPageAsync(page, pageSize, cancellationToken));
+        return TypedResults.Ok(await products.ReadPageAsync(page, pageSize));
     }
 
     private static async Task<Results<Ok<PageResponse<EntryResponse>>, ProblemHttpResult>> GetEntriesAsync(
         int productId,
         ConvraDbContext context,
-        CancellationToken cancellationToken,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, Paging.MaxPageSize)] int pageSize = 20)
     {
-        if (!await context.Products.AnyAsync(p => p.Id == productId, cancellationToken))
+        if (!await context.Products.AnyAsync(p => p.Id == productId))
         {
             return TypedResults.Problem(title: "Product not found", statusCode: StatusCodes.Status404NotFound);
         }
@@ -56,6 +54,6 @@ internal static class InventoryEndpoints
             .ThenBy(e => e.Id)
             .Select(e => new EntryResponse(
                 e.Id, e.Quantity, e.Cost, e.Price, e.ExpiryDate, e.SerialNumber, e.Location));
-        return TypedResults.Ok(await entries.ReadPageAsync(page, pageSize, cancellationToken));
+        return TypedResults.Ok(await entries.ReadPageAsync(page, pageSize));
     }
 }
