@@ -29,7 +29,7 @@ The billed minutes are calculated: each job's time rounded up to a full minute. 
 ## Not verified
 - A pull request to `main`. The next release pull request is the real proof.
 - A failure of each other command (`npm ci`, `npm run check`, `npm run build`, `dotnet build`, `dotnet test`). They are separate steps with nothing that ignores errors, so a failure should stop the job in the same way.
-- A pull request that changes only documentation.
+- A pull request that changes only documentation. A later commit to #8 that changed only files in `specs/` did run both checks ([52162010358](https://github.com/ErwinGutbrod/Convra/actions/runs/52162010358)).
 - How the pull request page looks in the browser. Before merging, the human can check that #8 shows both checks in green and #9 shows them in red.
 - The local commands on Windows.
 
