@@ -179,6 +179,11 @@ td.date {
   overflow-x: auto;
 }
 
+/* Outside the button, the scrolling section would cut the outline off. */
+.scrolls button:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Only the table moves when the section scrolls. */
 .scrolls > .paging,
 .scrolls > .message {
