@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Convra.Api;
 
-internal sealed record PageResponse<T>(List<T> Items, int TotalCount);
+internal sealed record PageResponse<T>(List<T> Items, int TotalCount, int Page);
 
 internal static class Paging
 {
@@ -20,6 +20,6 @@ internal static class Paging
         var skip = (int)Math.Min((page - 1L) * pageSize, int.MaxValue);
         var totalCount = await query.CountAsync();
         var items = await query.Skip(skip).Take(pageSize).ToListAsync();
-        return new(items, totalCount);
+        return new(items, totalCount, page);
     }
 }

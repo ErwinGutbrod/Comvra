@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Convra.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -6,7 +7,17 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddEnvFile();
 
 builder.Services.AddDatabase();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+    options.CustomizeProblemDetails = context =>
+    {
+        // The keys of "errors" are the JSON names that the client sent, such as "sku" and not "Sku".
+        // A name set with [JsonPropertyName] isn't supported.
+        if (context.ProblemDetails is HttpValidationProblemDetails problem)
+        {
+            problem.Errors = problem.Errors.ToDictionary(
+                error => JsonNamingPolicy.CamelCase.ConvertName(error.Key), error => error.Value);
+        }
+    });
 builder.Services.AddValidation();
 // In Development it is true by default, and a parameter such as page=abc would give 500.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
