@@ -131,8 +131,13 @@ describe('EditProduct', () => {
   });
 
   it('ignores the request that StrictMode cancels', async () => {
-    fetchMock.mockImplementationOnce(neverAnswer).mockResolvedValueOnce(json(saved));
+    let answer!: (response: Response) => void;
+    fetchMock
+      .mockImplementationOnce(neverAnswer)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     await act(async () => render(<StrictMode>{form}</StrictMode>));
+    screen.getByText(loading);
+    await act(async () => answer(json(saved)));
     screen.getByRole('form', { name: 'Edit “Big drill”' });
     expect(announce).not.toHaveBeenCalledWith(failed);
   });

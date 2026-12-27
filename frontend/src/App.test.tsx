@@ -776,9 +776,10 @@ describe('editing a product', () => {
     expect(statuses).toEqual(['Loading product…', '', 'Saving…', confirmation]);
     expect(requests().slice(-3)).toEqual([productUrl(5), productUrl(5), findUrl(5)]);
 
-    // Opening a form removes the confirmation.
+    // Opening a form removes the confirmation for good.
     await click('Zinc drill');
     await click('Edit “Zinc drill”');
+    await click('Cancel');
     expect(screen.queryByText(confirmation)).toBeNull();
   });
 
