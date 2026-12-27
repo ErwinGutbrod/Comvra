@@ -52,7 +52,7 @@ Tests and documentation:
 - **Next major version:** data written by 18 can't be opened directly by a later major version, so changing it needs its own story.
 
 ## Open questions
-Not answered yet. Each has a recommendation, which is **not approved**. Facts checked on 2026-12-27 in the cloud session (Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.116).
+Answered with the recommendations below; approved by the human on 2026-12-27. Facts checked on 2026-12-27 in the cloud session (Docker 29.10.2, Compose 5.8.1, .NET SDK 10.0.116).
 
 1. **Which PostgreSQL version?** Recommended: 18, with the image `postgres:18`, currently 18.7. The major version is fixed and minor updates are allowed. It has the longest support that AWS lists for RDS, until 28 February 2031. Version 19 has a Docker image, but the AWS release calendar doesn't mention it.
 2. **Where do the local credentials live?** Recommended: one `.env` in the repository root, ignored by Git and copied from a committed `.env.example`. Compose reads it, and so does the API, in Development only. Checked: .NET's standard INI configuration provider reads a simple `.env` correctly.
