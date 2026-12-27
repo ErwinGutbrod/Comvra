@@ -51,4 +51,6 @@ The human does the three checks at the end of the [spec](spec.md) on Windows.
 ## Defects
 No blocking defects.
 
-**Minor, observation:** after the database restarts while the API keeps running, the first load can show the error although the database is ready. To reproduce: open the list, run `docker compose restart database`, wait until it is healthy, and reload. One "Try again" recovers. `backend/README.md` already describes this for `/health`, but not for the lists.
+**Minor, observation:** after the database restarts while the API keeps running, the first load can show the error although the database is ready. To reproduce: open the list, run `docker compose restart database`, wait until it is healthy, and reload. One "Try again" recovers. Resolved in the documentation: `backend/README.md` now says to press "Try again".
+
+**Minor, found in the review and fixed:** the focus outline of the buttons in the entries section was partly cut off. It is now drawn inside the button; checked in Chromium.
