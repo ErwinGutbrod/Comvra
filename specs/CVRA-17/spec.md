@@ -76,7 +76,7 @@ All criteria:
 - **Narrow window:** the form fits without scrolling sideways.
 
 ## Open questions
-Each has a recommendation, which the criteria above assume. Waiting for the human's answers.
+Answered with the recommendations below; approved by the human on 2026-12-27.
 
 1. **Where does the form open?** Recommended: above the list, on the same page, when "Add product" is pressed. The list stays visible, for example to check which SKUs exist.
    - Consequence: the list moves down while the form is open. The form has no address of its own, and the browser's Back button leaves the app, as with an open product.
