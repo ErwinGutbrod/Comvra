@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { isProduct, type Product } from './api.ts';
+import { EditProduct } from './EditProduct.tsx';
 import { Entries } from './Entries.tsx';
 import { formatWholeNumber } from './format.ts';
 import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
@@ -13,37 +15,48 @@ const texts = {
 
 export function Products({ announce }: { announce: Announce }) {
   const list = useRef<PagedListHandle>(null);
-  const [form, setForm] = useState<'unused' | 'open' | 'closed'>('unused');
+  const addButton = useRef<HTMLButtonElement>(null);
+  // The product that is being edited, or 'new'.
+  const [form, setForm] = useState<Product | 'new'>();
   const [confirmation, setConfirmation] = useState('');
 
   useEffect(() => (confirmation ? announce(confirmation) : undefined), [announce, confirmation]);
 
-  function open() {
+  function open(newForm: Product | 'new') {
     setConfirmation('');
-    setForm('open');
+    setForm(newForm);
   }
 
   function showSaved(product: Product) {
-    setForm('closed');
-    setConfirmation(`“${product.name}” was added.`);
-    list.current?.reload(product.id);
+    // The buttons must be on the page before the focus moves.
+    flushSync(() => {
+      setForm(undefined);
+      setConfirmation(`“${product.name}” was ${form === 'new' ? 'added' : 'saved'}.`);
+      list.current?.reload(product.id);
+    });
+    addButton.current?.focus();
   }
 
-  function cancel(mayHaveSaved: boolean) {
-    setForm('closed');
-    if (mayHaveSaved) {
-      list.current?.reload();
-    }
+  function cancel(isListOld: boolean) {
+    flushSync(() => {
+      setForm(undefined);
+      if (isListOld) {
+        list.current?.reload();
+      }
+    });
+    const editButton = typeof form === 'object' && document.getElementById(`edit-${form.id}`);
+    (editButton || addButton.current)?.focus();
   }
 
   return (
     <>
-      {form === 'open' ? (
-        <ProductForm announce={announce} onSaved={showSaved} onCancel={cancel} />
-      ) : (
+      {form === 'new' && <ProductForm announce={announce} onSaved={showSaved} onCancel={cancel} />}
+      {typeof form === 'object' && (
+        <EditProduct product={form} announce={announce} onSaved={showSaved} onCancel={cancel} />
+      )}
+      {!form && (
         <div className="add">
-          {/* Takes the keyboard position back from the form, but not when the page opens. */}
-          <button type="button" autoFocus={form === 'closed'} onClick={open}>
+          <button ref={addButton} type="button" onClick={() => open('new')}>
             Add product
           </button>
           {confirmation && <p>{confirmation}</p>}
@@ -58,18 +71,30 @@ export function Products({ announce }: { announce: Announce }) {
         announce={announce}
       >
         {(products, newId) => (
-          <ProductTable products={products} newId={newId} announce={announce} />
+          <ProductTable
+            products={products}
+            newId={newId}
+            announce={announce}
+            onEdit={form ? undefined : open}
+          />
         )}
       </PagedList>
     </>
   );
 }
 
-type TableProps = { products: Product[]; newId?: number; announce: Announce };
+type TableProps = {
+  products: Product[];
+  newId?: number;
+  announce: Announce;
+  // Without it, there are no "Edit" buttons.
+  onEdit?: (product: Product) => void;
+};
 
-function ProductTable({ products, newId, announce }: TableProps) {
+function ProductTable({ products, newId, announce, onEdit }: TableProps) {
   // The table is removed while another page loads, which also closes the open product.
   const [openId, setOpenId] = useState<number>();
+  // The row of the product that was added or changed.
   const newRow = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
@@ -119,6 +144,17 @@ function ProductTable({ products, newId, announce }: TableProps) {
                 <tr className="details">
                   <td colSpan={3}>
                     {product.description && <p>{product.description}</p>}
+                    {onEdit && (
+                      <button
+                        id={`edit-${product.id}`}
+                        type="button"
+                        className="edit"
+                        aria-label={`Edit “${product.name}”`}
+                        onClick={() => onEdit(product)}
+                      >
+                        Edit
+                      </button>
+                    )}
                     <Entries key={product.id} product={product} announce={announce} />
                   </td>
                 </tr>
