@@ -1,6 +1,6 @@
 # CVRA-14: Create the product and inventory entry data model
 
-> **Not confirmed yet:** the ticket asks what differs between entries, and says to confirm it before starting. This draft assumes **batches**. The human must confirm or change that in open question 1 when approving this spec.
+An inventory entry is a **batch**, confirmed by the human on 2026-12-27 (question 1).
 
 ## User story
 As a user, I want products and their stock entries stored separately so that the same item can have different data.
@@ -19,7 +19,7 @@ Out of scope:
 Nothing changes on the web page. The plan must list every file outside `backend/` for approval. Expected: `dotnet-tools.json` in the root, which pins the version of the migration tool, because the documented commands run from there.
 
 ### Data
-This table assumes the recommended answers to the open questions.
+This table follows the approved answers to the open questions.
 
 | Table | Field | Required | Rule |
 |---|---|---|---|
@@ -68,9 +68,9 @@ Connection, tests and documentation:
 - **Total quantity:** it is calculated from the entries (CVRA-16), not stored in the product.
 
 ## Open questions
-None is answered yet. Approving the spec accepts the recommendations of questions 2 to 7. **Question 1 needs an explicit answer.**
+Answered with the recommendations below; approved by the human on 2026-12-27, who also confirmed question 1 explicitly.
 
-1. **What is an entry: a batch, a variant or a serialized unit?** Assumed, not confirmed: a **batch**, meaning a quantity received together that shares cost, price, expiry date and location. It fits all the fields in the ticket, and a serialized item is a batch of 1 with its serial number.
+1. **What is an entry: a batch, a variant or a serialized unit?** Confirmed: a **batch**, meaning a quantity received together that shares cost, price, expiry date and location. It fits all the fields in the ticket, and a serialized item is a batch of 1 with its serial number.
    - With variants (size, color): entries need attributes that tell them apart, in a `jsonb` column or a variant table. Each variant may also need its own SKU.
    - With serialized units only: every entry is one unit, so the serial number becomes required and the quantity is always 1 or disappears. Adding 50 items means 50 entries.
 2. **Which fields are required?** Recommended: SKU, name, quantity, cost and price. Description, expiry date, serial number and location are optional, because many items have no expiry date or serial number. The forms in CVRA-17 and CVRA-20 follow this.
