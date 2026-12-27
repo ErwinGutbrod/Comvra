@@ -1,6 +1,6 @@
 # CVRA-14: test report
 
-**Final result: 14 of 14 criteria pass on Linux, and there are no open defects. The Windows part of AC9 is pending the human.**
+**Final result: 14 of 14 criteria pass on Linux, and there are no open defects. On Windows, the human reported on 2026-12-27 that the tables are listed correctly.**
 
 Run on 2026-12-27 at commit c51bb7e, in a fresh clone on Linux with Docker 29.10.2, Compose 5.8.1 and .NET SDK 10.0.116. The steps in `backend/README.md` were followed as written, with port 15433 in `.env`. No tests were added.
 
@@ -16,7 +16,7 @@ Run on 2026-12-27 at commit c51bb7e, in a fresh clone on Linux with Docker 29.10
 | AC6 | Pass | SQL: deleting a product with entries gave `23503` and the entries stayed, also when its only entry had quantity 0. A product without entries was deleted. Also automated through EF Core |
 | AC7 | Pass | SQL: quantity -1, cost -0.01 and price -0.01 each gave `23514` on the constraint of that field, in `INSERT` and in `UPDATE`. 0 was accepted in all three, in both. Also automated |
 | AC8 | Pass | On an empty database, the command exited 0 with "Done." and created both tables. Their columns, types, indexes and constraints match the plan. The second run said "already up to date" and exited 0; with data saved, a full dump was the same before and after it. Also automated |
-| AC9 | Linux: pass. Windows: pending the human | With only `.env` set, the command used the database on port 15433. Without `.env`, and with an empty password, it exited 1: "POSTGRES_PASSWORD is not set. For local development, copy .env.example to .env." |
+| AC9 | Linux: pass. Windows: the tables were created, reported by the human | With only `.env` set, the command used the database on port 15433. Without `.env`, and with an empty password, it exited 1: "POSTGRES_PASSWORD is not set. For local development, copy .env.example to .env." |
 | AC10 | Pass | `has-pending-model-changes` exited 0: "No changes have been made to the model since the last migration". As a control, it exited with an error after a rule was changed in the clone. Also automated |
 | AC11 | Pass | After `down -v` and start, the running API answered 200 "Healthy" and the database still had no tables. Also automated |
 | AC12 | Pass | The code has one connection string, in `Database.cs`, and EF Core gets the `NpgsqlDataSource` built from it. `EfCore_UsesTheExistingDataSource` passes. No endpoint uses EF Core yet, so it can't be seen in a request |
@@ -35,7 +35,9 @@ None.
 ## Change after the review
 The review of PR #7 found nothing that must be fixed. Its suggested test, a serial number with quantity 0, was added as `Database_AcceptsQuantityZeroWithASerialNumber`. All 50 tests pass, and the format check is clean. Its other optional note, that hand-written SQL can save `NaN` as a cost or price, is a risk that the approved plan accepts, so nothing changed.
 
-## Pending the human, before the merge
+## Windows check by the human
+On 2026-12-27, the human ran the check and reported that step 3 lists the tables correctly, so the migration command worked on Windows. They didn't mention the result of step 4, the format check, or the messages of step 2. The steps were:
+
 On Windows, in PowerShell from the repository root, with your own port in `.env`, the database running and the API stopped:
 1. `dotnet tool restore`, then `dotnet restore backend`
 2. `dotnet ef database update --project backend/src/Convra.Api`, twice. Both end with "Done.", and the second says that the database is already up to date.
@@ -43,4 +45,4 @@ On Windows, in PowerShell from the repository root, with your own port in `.env`
 4. `dotnet format backend/Convra.slnx --verify-no-changes` reports nothing.
 
 ## Not verified
-Windows, PowerShell, Visual Studio and Docker Desktop, including the locked files that the README mentions; undoing the migration; the migration bundle; the coverage command.
+On Windows: the format check result, the message for a missing password, Visual Studio, and the locked files that the README mentions. Also undoing the migration; the migration bundle; the coverage command.

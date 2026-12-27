@@ -105,7 +105,7 @@ Repeat step 4 after you create or reset the database, and after you get code wit
 
 ## Known limits
 
-- **The Windows check is pending the human.** The steps are in "Pending the human, before the merge" in [test-report.md](test-report.md#pending-the-human-before-the-merge). If the result arrives before the merge, record it there, under AC9, and here. If it arrives later, record it only in Known limits and Test summary on the Confluence page for CVRA-14.
+- **Windows:** on 2026-12-27, the human ran the setup steps and reported that the tables are listed correctly. The result of the format check there hasn't been reported. See [test-report.md](test-report.md#windows-check-by-the-human).
 - **Not tested:** Visual Studio, undoing the migration, and a migration bundle. Undoing the migration deletes both tables and their data.
 - The database sets no maximum length for text. A very long SKU or serial number (about 2,700 bytes) is rejected with error `54000`, because it doesn't fit in the index.
 - `NaN` as a cost or price passes the "0 or more" rule. Only hand-written SQL can save it, and the API couldn't read it.
@@ -119,7 +119,7 @@ Pages in the Confluence space "Convra", checked on 2026-12-27. Publish only afte
 
 | Page | ID | Action |
 |---|---|---|
-| CVRA-14: Product and inventory data model | none | **Create** under Features (196754): Behavior, Technical details, Known limits, and a test summary taken from the final `test-report.md`, with the Windows result or that it is still pending |
+| CVRA-14: Product and inventory data model | none | **Create** under Features (196754): Behavior, Technical details, Known limits, and a test summary taken from the final `test-report.md`, with the Windows result |
 | Architecture | 65942 | Update. In "Database", replace "It has no tables yet." with the two tables, what an entry is, and that migrations are applied by command, never by the API. Replace the CVRA-14 row, now done, with one for all stories: EF Core uses the existing `NpgsqlDataSource`. Add the rules for later stories, and link the new page. In "Repository layout", add `dotnet-tools.json` and name CVRA-14 with PR #7 |
 | Repository guide | 557089 | Update. After "Run the local database", add "Create or update the tables" with the User guide section. In step 3 of "Run the local database", point to it. Under "Run and check the API", say that the tests also apply the migrations to their temporary database |
 | CVRA-13: Local PostgreSQL | 753699 | Update. "There are no tables or inventory features yet (CVRA-14)" is outdated: add a "Changed by CVRA-14" note at the top that links the new page, and change the sentence to say that CVRA-14 added the tables. Say in the CVRA-14 row of the rules that it is done |
