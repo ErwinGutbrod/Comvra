@@ -58,7 +58,7 @@ Jira criterion 5, lint and format:
 - **Generated files:** the template adds a nested `.gitignore`, sample files and its own formatting. Clean them before the first commit.
 
 ## Open questions
-Each has a recommended answer; approving the spec accepts them all. Facts checked on 2026-12-26 on the npm registry and in a throwaway app in the cloud session (Node 22.24.0, with a stand-in for the API).
+Answered with the recommendations below; approved by the human on 2026-12-27. Facts checked on 2026-12-26 on the npm registry and in a throwaway app in the cloud session (Node 22.24.0, with a stand-in for the API).
 
 1. **How does the browser reach the API: proxy or CORS?** Recommended: a proxy. The browser always calls `/api/...` on the app's own address, and the server behind it removes `/api` and forwards the rest, so `/api/health` reaches `/health`.
    - Locally, Vite's development server does this, with `API_URL` as the destination. It needs no API change. Checked: it works with and without a trailing slash.
