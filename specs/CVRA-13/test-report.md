@@ -26,6 +26,9 @@ Run on 2026-12-27 at commit 0a2dd24, in a fresh clone on Linux with Docker 29.10
 ## Defects
 None.
 
+## Change after the review
+The review of PR #6 found that `POSTGRES_*` variables set in the developer's shell made tests fail, and could point one at the development database. `DatabaseFixture` now clears them for the test process. With all five variables set to wrong values, all 13 tests pass; the build has no warnings and the format check passes. Two notes were also added to say that `POSTGRES_PORT` takes only the number.
+
 ## Observations
 Both are already accepted in the plan.
 - **Invalid line in `.env`:** the API stops at startup and prints the whole line, on the developer's own console. If the line is the password without `=`, the password is shown.

@@ -9,6 +9,15 @@ public sealed class DatabaseFixture : IAsyncLifetime
     // The special characters check that a password can't add options to the connection.
     public const string Password = "it's;Host=elsewhere";
 
+    public DatabaseFixture()
+    {
+        // Values set in the developer's shell would point the tests at the development database.
+        foreach (var name in new[] { "HOST", "PORT", "DB", "USER", "PASSWORD" })
+        {
+            Environment.SetEnvironmentVariable($"POSTGRES_{name}", null);
+        }
+    }
+
     public PostgreSqlContainer Container { get; } = new PostgreSqlBuilder("postgres:18")
         .WithDatabase("convra")
         .WithUsername("convra")

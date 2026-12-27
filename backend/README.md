@@ -27,7 +27,7 @@ PostgreSQL 18 runs in Docker. Run these commands from the repository root; they 
 
 Use only letters and digits in the password, because Compose and the API read other characters differently.
 
-**Change the port**, for example because another PostgreSQL uses 5432: edit `POSTGRES_PORT` in `.env`, then run the start command and restart the API.
+**Change the port**, for example because another PostgreSQL uses 5432: edit `POSTGRES_PORT` in `.env`, writing only the number, then run the start command and restart the API.
 
 **Change the password:** PostgreSQL reads `POSTGRES_PASSWORD` only when it creates the database, so editing `.env` is not enough. Either reset the database, or keep the data this way:
 
@@ -48,7 +48,7 @@ Run them from the repository root.
 | Check lint and format | `dotnet format backend/Convra.slnx --verify-no-changes` |
 | Fix format | `dotnet format backend/Convra.slnx` |
 
-The tests need Docker running. They start their own temporary database, and never use `.env` or the development data.
+The tests need Docker running. They start their own temporary database, and never use `.env`, the `POSTGRES_*` variables of your shell or the development data.
 
 `Convra.Api.UnitTests` has no tests until the first business rule is added. Until then, "No test is available" and 0% coverage are expected for that project, and the command still succeeds.
 
