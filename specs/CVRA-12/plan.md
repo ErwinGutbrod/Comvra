@@ -1,6 +1,6 @@
 # CVRA-12: plan
 
-> **Amended on 2026-12-27, after the plan was approved.** The tester found that, with the development server, an API that took about 2.6 to 5 seconds showed "Healthy" and then "Unavailable" (Defect 1 in `test-report.md`). The code for `src/health.ts` and `src/App.tsx` in task 6 now cancels the first of the two requests that `StrictMode` causes, and `src/App.test.tsx` has a test for it. The related notes and the AC5 check changed too. The behavior in the spec, the API contract and the file list are the same.
+> **Amended on 2026-12-27, after the plan was approved.** The tester found that, with the development server, an API that took about 2.6 to 5 seconds showed "Healthy" and then "Unavailable" (Defect 1 in `test-report.md`). The code for `src/health.ts` and `src/App.tsx` in task 6 now cancels the first of the two requests that `StrictMode` causes, and `src/App.test.tsx` has a test for it. The related notes and the AC5 check changed too. The behavior in the spec, the API contract and the file list are the same. After the PR review, two more tests were added to `src/App.test.tsx`; they are not in the code block below.
 
 ## Approach
 A small app written by hand instead of from the Vite template, so there is no sample code to remove (AC4). There is no router, state library, component library or styling. Where contents are given in a code block below, use them exactly.

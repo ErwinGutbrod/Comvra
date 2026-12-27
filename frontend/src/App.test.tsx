@@ -69,6 +69,41 @@ describe('App', () => {
     expect(shownStatus()).toBe('API status: Unavailable');
   });
 
+  it('shows Unavailable after 5 seconds with an unfinished body', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async (_, init) => {
+      const signal = init!.signal!;
+      const start = (body: ReadableStreamDefaultController) =>
+        signal.addEventListener('abort', () => body.error(signal.reason));
+      return new Response(new ReadableStream({ start }));
+    });
+    render(<App />);
+
+    await act(() => vi.advanceTimersByTimeAsync(4999));
+    expect(shownStatus()).toBe('API status: Checking');
+
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(shownStatus()).toBe('API status: Unavailable');
+  });
+
+  it('ignores the request cancelled by StrictMode', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        }),
+    );
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(4999));
+    expect(shownStatus()).toBe('API status: Checking');
+  });
+
   it('keeps a slow Healthy answer in StrictMode', async () => {
     vi.useFakeTimers();
     // Like Chromium, start a request only when the previous one to the same address has ended.

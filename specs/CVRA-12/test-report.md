@@ -6,6 +6,7 @@
 |---|---|---|
 | First test | 3b75681 | AC5 failed because of [Defect 1](#defect-1-fixed); the rest passed |
 | Retest after the fix | f99c12c | AC5 passed. AC3 to AC8 and AC11 to AC16 were run again and passed |
+| Tests added after the PR review | f99c12c plus the new tests | Two tests, for an unfinished body (AC7) and for ignoring the cancelled request. Each fails when the code it protects is broken. The check, the build and all 24 tests passed; the application code didn't change |
 
 Results for AC1, AC2, AC9, AC10 and the port edge case are from the first test; the fix doesn't affect them. Both runs used a fresh clone on Linux with Node 22.24.0, .NET SDK 10.0.116 and Chromium. "Stand-in" means a small server outside the repository that replaces the API.
 
@@ -14,7 +15,7 @@ Results for AC1, AC2, AC9, AC10 and the port edge case are from the first test; 
 | AC1 | Linux: pass. Windows: pending the human | In the fresh clone, `npm ci` and `npm start` opened the app at `http://localhost:5173` with no other step, and it showed "Healthy" with the real API |
 | AC2 | Pass | The README has every item in the criterion. All its commands were run and work, and the link to the API's README exists |
 | AC3 | Pass | The build exited 0. It exited 2 for a type error in `src/App.tsx` and in `src/health.ts`, and in the first test in `apiUrl.ts` |
-| AC4 | Pass | Only the files in the plan were added or changed, and the code files match the amended plan exactly. No sample content. The browser showed the title "Convra" |
+| AC4 | Pass | Only the files in the plan were added or changed, and the code files match the amended plan exactly, except for the two tests added later. No sample content. The browser showed the title "Convra" |
 | AC5 | Pass, after a fix | With the real API: "Checking", then "Healthy", and an empty console. With answers after 3 and 4.5 seconds, 3 runs each, "Healthy" appeared on time and was still there after 7.5 seconds |
 | AC6 | Pass | In the browser, 503 `Unhealthy`, also after 3 seconds, and 200 `Degraded` showed "Unhealthy". Also automated |
 | AC7 | Pass | In the browser, "Unavailable" with the API stopped, HTML and a numeric `status`. With no response, and with headers but a stalled body, it changed 5.0 seconds after "Checking". An answer after 6 seconds was ignored. Never blank |
@@ -22,7 +23,7 @@ Results for AC1, AC2, AC9, AC10 and the port edge case are from the first test; 
 | AC9 | Pass | Stand-ins on three ports showed which one got `/health`: 5080 by default, `.env.local` over the default, and the environment over both. A trailing slash and CRLF in `.env.local` made no difference |
 | AC10 | Pass | An empty value, `localhost:5080` and `ftp://localhost`, each from the environment and from `.env.local`, exited 1 with an error that names `API_URL`. So did an empty environment value over a valid file |
 | AC11 | Pass | Built with `API_URL=http://build-check.example`, `dist/` has no match for that address, `localhost:5080` or `API_URL`. The secret search from CVRA-10 found nothing, and found its control. `.env.example` holds only the default |
-| AC12 | Pass | With the API stopped, `npm test` ended by itself with 22 tests passed. With one assertion broken, exit code 1 |
+| AC12 | Pass | With the API stopped, `npm test` ended by itself with 24 tests passed. With one assertion broken, exit code 1 |
 | AC13 | Pass | The tests cover every state and URL rule, and Defect 1. `App.test.tsx` is next to `App.tsx` |
 | AC14 | Pass | 92.85% of lines, with `src/main.tsx` listed at 0% and no minimum. `git status` stayed clean |
 | AC15 | Pass | The check exited 0 and changed nothing. It exited 1 for `debugger;`, a spacing error and CRLF |
