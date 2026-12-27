@@ -185,7 +185,7 @@ Edge cases with a frontend test: the list fails after saving, the product was de
 
 - **Not possible in the cloud:** Windows, Visual Studio and a real screen reader. The human does the checks at the end of the spec.
 - **Visual Studio and duplicates.** The exception is caught in our code, so with the default settings Visual Studio shouldn't pause. It does if "break when thrown" is on for it. This wasn't tested. If it pauses, turn that off; the answer is correct either way.
-- **A pasted line break in SKU or name** is removed by the browser before the app sees it, as in any one-line field: `AB` + line break + `C` becomes `ABC`. The error for line breaks then appears only through the API. The user sees the joined text before saving.
+- **A pasted line break in SKU or name** never reaches the app, because the browser changes it in any one-line field. In Chromium a space replaces it: `AB` + line break + `C` becomes `AB C`. The error for line breaks then appears only through the API. The user sees the changed text before saving.
 - **In a low window, the page scrolls down to the new row,** and the confirmation can be left above the visible part. The keyboard position is still on "Add product", and the message is announced.
 - **`pageOf` sorts all the products once more.** With 100,000 products it took about 0.5 s, against 0.15 s for a normal page. It runs only after saving.
 - **The new product can move between the queries** if someone else changes data then. The page is shown without a highlight, and nothing fails.
