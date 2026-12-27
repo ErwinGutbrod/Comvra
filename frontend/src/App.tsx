@@ -5,7 +5,14 @@ export function App() {
   const [health, setHealth] = useState<Health | 'Checking'>('Checking');
 
   useEffect(() => {
-    void getHealth().then(setHealth);
+    const controller = new AbortController();
+    void getHealth(controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setHealth(result);
+      }
+    });
+    // StrictMode runs this effect twice. Left running, the first request would hold up the second.
+    return () => controller.abort();
   }, []);
 
   return (

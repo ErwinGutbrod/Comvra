@@ -1,18 +1,20 @@
 # CVRA-12: plan
 
+> **Amended on 2026-12-27, after the plan was approved.** The tester found that, with the development server, an API that took about 2.6 to 5 seconds showed "Healthy" and then "Unavailable" (Defect 1 in `test-report.md`). The code for `src/health.ts` and `src/App.tsx` in task 6 now cancels the first of the two requests that `StrictMode` causes, and `src/App.test.tsx` has a test for it. The related notes and the AC5 check changed too. The behavior in the spec, the API contract and the file list are the same.
+
 ## Approach
 A small app written by hand instead of from the Vite template, so there is no sample code to remove (AC4). There is no router, state library, component library or styling. Where contents are given in a code block below, use them exactly.
 
 The browser always calls `/api/health` on the app's own address. Vite's development server forwards it to the API, and `API_URL` sets the destination. The page itself never knows the API address.
 
-The code below was tried in a throwaway copy on Node 22.24.0 with a stand-in for the API: a fresh clone installs, builds, passes 21 tests and passes the check. Every state was seen in Chrome. The real API, Windows and Node 24 and 26 were not tried.
+The code below was tried in a throwaway copy on Node 22.24.0 with a stand-in for the API: a fresh clone installs, builds, passes 22 tests and passes the check. Every state was seen in Chrome, and the amended code was tried in Chromium with answers after 0, 3 and 4.5 seconds and with no answer. The real API, Windows and Node 24 and 26 were not tried.
 
 Approving this plan lets frontend-dev, for this story only, also change the root `README.md` as described in task 8. No other file outside `frontend/` changes: `.gitignore`, `.editorconfig`, `docs/workflow.md`, `backend/` and `deploy/` stay as they are.
 
 ## API contract and data changes
 | Step | Request |
 |---|---|
-| Browser to the app | `GET /api/health` on `http://localhost:5173`, once per page load |
+| Browser to the app | `GET /api/health` on `http://localhost:5173`, once per page load. In development, `StrictMode` starts a second request and the first is cancelled. |
 | Development server to the API | `GET /health` on `API_URL`. The rule covers every path under `/api/` and removes only that prefix. |
 
 The API doesn't change. A **valid health body** is a JSON object whose `status` is text. The page reads the body whatever the HTTP status is, then applies the first row that matches:
@@ -367,11 +369,13 @@ export type Health = 'Healthy' | 'Unhealthy' | 'Unavailable';
 
 const timeoutMs = 5000;
 
-export async function getHealth(): Promise<Health> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+export async function getHealth(signal: AbortSignal): Promise<Health> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
   try {
-    const response = await fetch('/api/health', { signal: controller.signal });
+    const response = await fetch('/api/health', {
+      signal: AbortSignal.any([signal, timeout.signal]),
+    });
     // Read the body whatever the HTTP status is: 503 can carry a valid answer.
     const body: unknown = await response.json();
     if (!isHealthBody(body)) {
@@ -392,7 +396,7 @@ function isHealthBody(body: unknown): body is { status: string } {
 }
 ```
 
-`src/App.tsx`. `role="status"` makes screen readers announce changes. React ignores an answer that arrives after the page is closed, so no extra code is needed for it.
+`src/App.tsx`. `role="status"` makes screen readers announce changes. The effect's cleanup cancels the request and ignores its result, both when the page is closed and when `StrictMode` runs the effect again. Ignoring the result isn't enough: Chromium holds the second request until the first ends, while the second's 5 seconds are already running.
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -402,7 +406,14 @@ export function App() {
   const [health, setHealth] = useState<Health | 'Checking'>('Checking');
 
   useEffect(() => {
-    void getHealth().then(setHealth);
+    const controller = new AbortController();
+    void getHealth(controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setHealth(result);
+      }
+    });
+    // StrictMode runs this effect twice. Left running, the first request would hold up the second.
+    return () => controller.abort();
   }, []);
 
   return (
@@ -418,6 +429,7 @@ export function App() {
 
 ```tsx
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 
@@ -486,10 +498,42 @@ describe('App', () => {
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(shownStatus()).toBe('API status: Unavailable');
   });
+
+  it('keeps a slow Healthy answer in StrictMode', async () => {
+    vi.useFakeTimers();
+    // Like Chromium, start a request only when the previous one to the same address has ended.
+    let previous: Promise<unknown> = Promise.resolve();
+    fetchMock.mockImplementation((_, init) => {
+      const signal = init!.signal!;
+      const answer = previous.then(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            signal.throwIfAborted();
+            signal.addEventListener('abort', () => reject(signal.reason));
+            setTimeout(() => resolve(json({ status: 'Healthy' })), 3000);
+          }),
+      );
+      previous = answer.catch(() => {});
+      return answer;
+    });
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(shownStatus()).toBe('API status: Healthy');
+
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(shownStatus()).toBe('API status: Healthy');
+  });
 });
 ```
 
-In development, React's `StrictMode` runs effects twice, so two `/api/health` requests appear per page load. This is expected and doesn't happen in the build.
+In development, React's `StrictMode` runs effects twice, so the browser can list two `/api/health` requests per page load, the first one cancelled, and the API can receive both. This is expected and doesn't happen in the build. Keep `StrictMode`.
+
+The last test imitates how Chromium queues the requests. It fails if the cleanup is removed, or if it ignores the result without cancelling the request.
 
 ### 7. `README.md`
 Replace it with the following, in this order:
@@ -534,7 +578,7 @@ The tester uses a fresh clone, and the real API for AC1, AC5 and AC9. .NET isn't
 | AC2 | Read the README against task 7, and run every command in it. |
 | AC3 | Run the build. Add a type error in `src/App.tsx`, then in `apiUrl.ts`; each must make it fail. |
 | AC4 | Compare the tracked files with this plan. The page title must be "Convra". |
-| AC5 | In a browser, with the API running: "Checking", then "Healthy", with no error in the console. Add a delay with the stand-in if "Checking" is too short to see. |
+| AC5 | In a browser, with the API running: "Checking", then "Healthy", with no error in the console. Add a delay with the stand-in if "Checking" is too short to see. With answers after 3 and 4.5 seconds, "Healthy" must appear and still be there after 7 seconds. |
 | AC6 | Automated tests. In a browser, with a stand-in that answers 503 `{"status":"Unhealthy"}`. |
 | AC7 | Automated tests. In a browser: API stopped, no answer at all, and headers without the rest of the body. The last two must change after about 5 seconds. |
 | AC8 | Confirm that each state is text inside the same `role="status"` element, which is present from "Checking" on. |

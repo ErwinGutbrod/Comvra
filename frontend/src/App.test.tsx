@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
 
@@ -66,5 +67,35 @@ describe('App', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(shownStatus()).toBe('API status: Unavailable');
+  });
+
+  it('keeps a slow Healthy answer in StrictMode', async () => {
+    vi.useFakeTimers();
+    // Like Chromium, start a request only when the previous one to the same address has ended.
+    let previous: Promise<unknown> = Promise.resolve();
+    fetchMock.mockImplementation((_, init) => {
+      const signal = init!.signal!;
+      const answer = previous.then(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            signal.throwIfAborted();
+            signal.addEventListener('abort', () => reject(signal.reason));
+            setTimeout(() => resolve(json({ status: 'Healthy' })), 3000);
+          }),
+      );
+      previous = answer.catch(() => {});
+      return answer;
+    });
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(shownStatus()).toBe('API status: Healthy');
+
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(shownStatus()).toBe('API status: Healthy');
   });
 });
