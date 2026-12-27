@@ -2,11 +2,11 @@
 
 Convra is an inventory management web app: a React frontend, a .NET API and a PostgreSQL database, deployed with Kubernetes. It is built to run locally first; AWS is the final stage.
 
-The API and the web app run locally. See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for the commands.
+The database, the API and the web app run locally. Start them in that order: see [backend/README.md](backend/README.md) for the database and the API, and [frontend/README.md](frontend/README.md) for the web app.
 
 ## Repository layout
 
-| Folder | Contents |
+| Path | Contents |
 |---|---|
 | [frontend/](frontend/README.md) | React, Vite and TypeScript web app |
 | [backend/](backend/README.md) | .NET 10 API and its tests |
@@ -14,6 +14,8 @@ The API and the web app run locally. See [backend/README.md](backend/README.md) 
 | [docs/](docs/workflow.md) | Development workflow and conventions |
 | `specs/` | Specification, plan and test report of each story |
 | `.claude/` | Agents and skills used by the workflow |
+| `compose.yaml` | Local PostgreSQL database |
+| `.env.example` | Template for the local database settings |
 
 ## Contributing
 
