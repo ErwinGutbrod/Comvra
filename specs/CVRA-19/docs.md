@@ -1,6 +1,6 @@
 # CVRA-19: documentation
 
-Draft for publishing to Confluence after the merge. The human's checks on Windows are pending: add their result before publishing.
+Draft for publishing to Confluence after the merge.
 
 ## Behavior
 
@@ -92,8 +92,7 @@ For developers, the messages are explained in [frontend/README.md](../../fronten
 
 ## Known limits
 
-- **Pending:** the four checks on Windows at the end of the [spec](spec.md), which the human does.
-- **Not tested:** a real screen reader, and browsers other than Chromium on Linux. After deleting the last product, "There are no products yet." follows the message and could cut it off.
+- **Not tested:** a real screen reader. The automated and detailed checks used only Chromium on Linux. On Windows, the human did the four checks at the end of the [spec](spec.md), and all passed. After deleting the last product, "There are no products yet." follows the message and could cut it off.
 - Until CVRA-20, entries can't be removed from the screen. A product that has had entries can be deleted only if they were removed with SQL.
 - There is no way to restore a product, and only one can be deleted at a time.
 - If Enter is held down on the confirmation's "Delete", the product is deleted once, and then the empty "Add product" form opens with its errors in place of the message. Adding and editing do the same. A normal press doesn't cause it.

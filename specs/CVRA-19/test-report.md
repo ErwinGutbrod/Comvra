@@ -1,6 +1,6 @@
 # CVRA-19: test report
 
-**Final result: 20 of 20 criteria pass, without defects against the spec. Holding Enter down has a side effect, described below. Windows and a real screen reader weren't tested.**
+**Final result: 20 of 20 criteria pass, without defects against the spec. Holding Enter down has a side effect, described below. The human's four checks on Windows also passed. A real screen reader wasn't tested.**
 
 Checked on 2026-12-27 at commit 6072a62, on Linux, with the real stack: PostgreSQL in Docker, the migration, the API in Development, the Vite development server, and Chromium through Playwright.
 
@@ -48,7 +48,7 @@ Screenshots of the real app, in the project files and not in the repository: `CV
 
 ## Not verified
 - **A real screen reader.** Only the roles, names, descriptions and status text were checked. When the last product is deleted, listen if "There are no products yet." cuts off the message before it.
-- Windows and Visual Studio. The human does the four checks at the end of the [spec](spec.md).
+- Windows and Visual Studio by the cloud session. The human did the four checks at the end of the [spec](spec.md) on their Windows PC on 2026-12-27, and reported that all of them passed.
 - Browsers other than Chromium.
 - Production mode by hand. The tests cover its errors.
 
