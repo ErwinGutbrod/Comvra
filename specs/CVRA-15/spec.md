@@ -38,6 +38,8 @@ Jira criterion 3, documentation:
 - **No unit tests yet:** the empty backend unit test project doesn't make the check fail.
 
 ## Open questions
+Answered with the recommendations below; approved by the human on 2026-12-27.
+
 1. **Should the checks also run after a merge into `develop`?** Recommended: no. The ticket asks only for pull requests, and it would use more of the monthly limit.
    - Consequence: if two pull requests work separately but not together, the problem appears in the next pull request.
 2. **Should a backend build warning fail the check?** Recommended: no, only errors, as in the local build today. Warnings stay visible in the log. The format check still fails on the code style rules it covers, and the frontend lint already fails on warnings.
