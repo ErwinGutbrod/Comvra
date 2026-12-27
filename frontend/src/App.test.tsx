@@ -176,6 +176,21 @@ describe('products', () => {
     expect(requests()).toEqual([productsUrl(1), productsUrl(2), productsUrl(1)]);
   });
 
+  it('shows the empty message when all the products were deleted meanwhile', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(1), 45), () => list([])],
+      [productsUrl(2)]: [() => list([])],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 3');
+
+    await click('Next');
+    await waitFor(() => expect(announced()).toBe('There are no products yet.'));
+    expect(screen.queryByText(/^Page/)).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(requests()).toEqual([productsUrl(1), productsUrl(2), productsUrl(1)]);
+  });
+
   it('ignores a late answer after changing the page quickly', async () => {
     const page2 = pending();
     const page3 = pending();

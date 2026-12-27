@@ -35,7 +35,7 @@ Use only letters and digits in the password, because Compose and the API read ot
 1. With the database running, run `docker compose exec database psql -U convra -c "ALTER USER convra PASSWORD 'NewPassword'"`, with your new password.
 2. Put the same password in `.env` and restart the API.
 
-After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. The next one is correct.
+After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. The next one is correct. The same can happen to the inventory list: press "Try again".
 
 ### Tables
 
