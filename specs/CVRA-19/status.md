@@ -1,7 +1,7 @@
 # CVRA-19 status
 
-Phase: specify. The spec is written and waits for the human to approve it.
+Phase: plan. The architect is writing the plan.
 
 Approvals:
-- Spec: pending.
+- Spec: approved by the human on 2026-12-27, with the recommended answers to the three open questions, and pushes from the cloud session to this branch.
 - Plan: pending.

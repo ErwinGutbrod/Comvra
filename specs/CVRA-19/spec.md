@@ -74,7 +74,7 @@ All criteria:
 - **A long name, or one that looks like HTML:** it is shown as written, and the confirmation fits a narrow window without scrolling sideways.
 
 ## Open questions
-Waiting for the human's answers.
+Answered with the recommendations below; approved by the human on 2026-12-27.
 
 1. **What does the confirmation look like?** Recommended: a small panel above the list, in the same place as the "Add product" and "Edit" forms.
    - Consequence: it works like the forms that the app already has, and it has room for the reason or an error. For a product low in the list, the page moves up, so the panel names the product.
