@@ -1,6 +1,6 @@
 # CVRA-17 status
 
-Phase: verified, all 24 criteria passed. Review in progress.
+Phase: ready to publish. All 24 criteria passed, and the review of PR #11 found nothing that must be fixed. Waiting for the human to merge.
 
 Approvals:
 - Spec: approved by the human on 2026-12-27, with the recommended answers to the three open questions, and pushes from the cloud session to this branch.

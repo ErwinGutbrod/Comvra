@@ -66,3 +66,7 @@ The human does the five checks at the end of the [spec](spec.md) on Windows.
 No defects in the application.
 
 **Minor, in the plan's risks:** it says that a line break pasted inside a SKU is removed, so `AB` + line break + `C` becomes `ABC`. In Chromium it becomes `AB C`, with a space. The user sees it before saving, and the spec isn't affected. If the documentation describes this case, it must say that a space replaces the line break.
+
+## After the review
+
+The review of PR #11 found three small problems in the frontend, none blocking. They were fixed with three new tests. The whole frontend suite then passed again, with 137 tests, as did lint, format check and build. The backend did not change.
