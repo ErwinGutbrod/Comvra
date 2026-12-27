@@ -1,6 +1,6 @@
 # CVRA-15 status
 
-Phase: verify
+Phase: review of PR #8. All 7 criteria passed.
 
 Approvals:
 - Change to Jira criterion 2: decided by the human on 2026-12-27. A failing check warns and doesn't block the merge, because the GitHub account won't be upgraded for now.
