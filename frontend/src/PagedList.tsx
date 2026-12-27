@@ -1,6 +1,14 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import type { Answer, ItemCheck } from './api.ts';
 import { usePagedList } from './usePagedList.ts';
+
+// Announces a text, and returns a function that clears it if it is still the current one.
+export type Announce = (text: string) => () => void;
+
+export type PagedListHandle = {
+  // Repeats the current page, or goes to the page that has the item with the id `pageOf`.
+  reload: (pageOf?: number) => void;
+};
 
 type Texts = {
   loading: string;
@@ -11,17 +19,20 @@ type Texts = {
 };
 
 type Props<T> = {
+  ref?: Ref<PagedListHandle>;
   label: string;
   path: string;
   isItem: ItemCheck<T>;
   texts: Texts;
-  announce: (message: string) => void;
+  announce: Announce;
   // The section scrolls sideways, so the keyboard must be able to reach it.
   scrolls?: boolean;
-  children: (items: T[]) => ReactNode;
+  // `pageOf` is the id of the item that the list looked for, if any.
+  children: (items: T[], pageOf?: number) => ReactNode;
 };
 
 export function PagedList<T>({
+  ref,
   label,
   path,
   isItem,
@@ -30,19 +41,21 @@ export function PagedList<T>({
   scrolls = false,
   children,
 }: Props<T>) {
-  const { page, pageCount, answer, goTo } = usePagedList(path, isItem);
+  const { page, pageOf, pageCount, answer, goTo } = usePagedList(path, isItem);
   const section = useRef<HTMLElement>(null);
   const message = getMessage(answer, texts);
 
-  useEffect(() => {
-    announce(message);
-    return () => announce('');
-  }, [announce, message]);
+  // "Loading…" would cut off the message that confirms the new item.
+  const announcement = pageOf !== undefined && !answer ? '' : message;
+
+  useImperativeHandle(ref, () => ({ reload: (newPageOf) => goTo(page, newPageOf) }));
+
+  useEffect(() => (announcement ? announce(announcement) : undefined), [announce, announcement]);
 
   function tryAgain() {
     // The button disappears, so keep the keyboard position in this list.
     section.current?.focus();
-    goTo(page);
+    goTo(page, pageOf);
   }
 
   return (
@@ -75,7 +88,7 @@ export function PagedList<T>({
           )}
         </div>
       )}
-      {answer?.kind === 'ready' && answer.items.length > 0 && children(answer.items)}
+      {answer?.kind === 'ready' && answer.items.length > 0 && children(answer.items, pageOf)}
     </section>
   );
 }

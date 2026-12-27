@@ -1,6 +1,6 @@
 import { isEntry, type Product } from './api.ts';
 import { formatDate, formatMoney, formatWholeNumber } from './format.ts';
-import { PagedList } from './PagedList.tsx';
+import { PagedList, type Announce } from './PagedList.tsx';
 
 const texts = {
   loading: 'Loading entries…',
@@ -9,7 +9,7 @@ const texts = {
   notFound: 'This product no longer exists.',
 };
 
-type Props = { product: Product; announce: (message: string) => void };
+type Props = { product: Product; announce: Announce };
 
 export function Entries({ product, announce }: Props) {
   return (

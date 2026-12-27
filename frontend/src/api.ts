@@ -17,7 +17,19 @@ export type Entry = {
 };
 
 export type Answer<T> =
-  { kind: 'ready'; items: T[]; totalCount: number } | { kind: 'notFound' } | { kind: 'error' };
+  | { kind: 'ready'; items: T[]; totalCount: number; page: number }
+  | { kind: 'notFound' }
+  | { kind: 'error' };
+
+export type ProductValues = { sku: string; name: string; description: string | null };
+
+export type FieldErrors = Partial<Record<keyof ProductValues, string>>;
+
+export type SaveResult =
+  | { kind: 'saved'; product: Product }
+  | { kind: 'rejected'; errors: FieldErrors; isConflict: boolean }
+  // The product may or may not have been saved.
+  | { kind: 'unknown' };
 
 export type ItemCheck<T> = (item: unknown) => item is T;
 
@@ -25,18 +37,22 @@ export const pageSize = 20;
 
 const timeoutMs = 5000;
 
+// With `pageOf`, returns the page that has the item with that id, or `page` if it doesn't exist.
 export async function getPage<T>(
   path: string,
   page: number,
   isItem: ItemCheck<T>,
   signal: AbortSignal,
+  pageOf?: number,
 ): Promise<Answer<T>> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
   try {
-    const response = await fetch(`/api${path}?page=${page}&pageSize=${pageSize}`, {
-      signal: AbortSignal.any([signal, timeout.signal]),
-    });
+    const query = `page=${page}&pageSize=${pageSize}`;
+    const response = await fetch(
+      `/api${path}?${query}${pageOf === undefined ? '' : `&pageOf=${pageOf}`}`,
+      { signal: AbortSignal.any([signal, timeout.signal]) },
+    );
     if (response.status === 404) {
       return { kind: 'notFound' };
     }
@@ -48,13 +64,48 @@ export async function getPage<T>(
       return { kind: 'error' };
     }
     const { items, totalCount } = body;
-    // An existing page without items must not look like an empty list.
-    if (items.length === 0 && (page - 1) * pageSize < totalCount) {
+    const answerPage = pageOf === undefined ? page : body.page;
+    if (!isPageNumber(answerPage)) {
       return { kind: 'error' };
     }
-    return { kind: 'ready', items, totalCount };
+    // An existing page without items must not look like an empty list.
+    if (items.length === 0 && (answerPage - 1) * pageSize < totalCount) {
+      return { kind: 'error' };
+    }
+    return { kind: 'ready', items, totalCount, page: answerPage };
   } catch {
     return { kind: 'error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function createProduct(values: ProductValues): Promise<SaveResult> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
+  try {
+    const response = await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+      signal: timeout.signal,
+    });
+    if (response.status >= 400 && response.status < 500) {
+      // The status is enough to know that nothing was saved, even if the body can't be read.
+      const body: unknown = await response.json().catch(() => undefined);
+      return {
+        kind: 'rejected',
+        errors: readFieldErrors(body),
+        isConflict: response.status === 409,
+      };
+    }
+    if (response.status !== 201) {
+      return { kind: 'unknown' };
+    }
+    const product: unknown = await response.json();
+    return isProduct(product) ? { kind: 'saved', product } : { kind: 'unknown' };
+  } catch {
+    return { kind: 'unknown' };
   } finally {
     clearTimeout(timer);
   }
@@ -87,13 +138,32 @@ export function isEntry(item: unknown): item is Entry {
 function isPageBody<T>(
   body: unknown,
   isItem: ItemCheck<T>,
-): body is { items: T[]; totalCount: number } {
+): body is { items: T[]; totalCount: number; page?: unknown } {
   return (
     isObject(body) &&
     Array.isArray(body.items) &&
     body.items.every(isItem) &&
     Number.isInteger(body.totalCount)
   );
+}
+
+function isPageNumber(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 1;
+}
+
+// The first text of each known field. Everything else is ignored.
+function readFieldErrors(body: unknown): FieldErrors {
+  const errors: FieldErrors = {};
+  if (isObject(body) && isObject(body.errors)) {
+    for (const field of ['sku', 'name', 'description'] as const) {
+      const texts = body.errors[field];
+      const text: unknown = Array.isArray(texts) ? texts[0] : undefined;
+      if (typeof text === 'string' && text !== '') {
+        errors[field] = text;
+      }
+    }
+  }
+  return errors;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
