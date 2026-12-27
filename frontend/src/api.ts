@@ -36,6 +36,15 @@ export type SaveResult =
   // The product may or may not have been saved.
   | { kind: 'unknown' };
 
+export type DeleteResult =
+  | 'deleted'
+  | 'notFound'
+  | 'hasEntries'
+  // The product was not deleted, for another reason.
+  | 'rejected'
+  // The product may or may not have been deleted.
+  | 'unknown';
+
 export type ItemCheck<T> = (item: unknown) => item is T;
 
 export const pageSize = 20;
@@ -154,6 +163,31 @@ async function saveProduct(
   }
 }
 
+// Doesn't throw. Only a missing product is `notFound`.
+export async function deleteProduct(id: number): Promise<DeleteResult> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
+  try {
+    const response = await fetch(`/api/products/${id}`, {
+      method: 'DELETE',
+      signal: timeout.signal,
+    });
+    if (response.status >= 400 && response.status < 500) {
+      // The status is enough to know that nothing was deleted, even if the body can't be read.
+      const body: unknown = await response.json().catch(() => undefined);
+      if (isProductNotFound(response, body)) {
+        return 'notFound';
+      }
+      return response.status === 409 && hasEntriesError(body) ? 'hasEntries' : 'rejected';
+    }
+    return response.status === 204 ? 'deleted' : 'unknown';
+  } catch {
+    return 'unknown';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function isProduct(item: unknown): item is Product {
   return (
     isObject(item) &&
@@ -197,6 +231,10 @@ function isPageNumber(value: unknown): value is number {
 // The title tells a missing product from any other 404, such as an unknown address or a proxy.
 function isProductNotFound(response: Response, body: unknown) {
   return response.status === 404 && isObject(body) && body.title === 'Product not found';
+}
+
+function hasEntriesError(body: unknown) {
+  return isObject(body) && isObject(body.errors) && 'entries' in body.errors;
 }
 
 // The first text of each known field. Everything else is ignored.
