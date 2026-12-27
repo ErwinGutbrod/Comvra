@@ -49,17 +49,20 @@ public sealed class DatabaseFixture : IAsyncLifetime
     }
 
     /// <summary>The API connected to this server, by default to the database that has the tables.</summary>
-    public ApiFactory CreateApi(string name = "convra") =>
-        new(settings: [("POSTGRES_PASSWORD", Password), ("POSTGRES_PORT", Port), ("POSTGRES_DB", name)]);
+    public ApiFactory CreateApi(string name = "convra", string environment = "Development") =>
+        new(environment, settings: [("POSTGRES_PASSWORD", Password), ("POSTGRES_PORT", Port), ("POSTGRES_DB", name)]);
 
     /// <summary>Deletes all the data. Call it before each test that saves or lists data.</summary>
     public Task ResetAsync() => ExecuteAsync("TRUNCATE products RESTART IDENTITY CASCADE");
 
-    /// <summary>Creates a database without tables and returns its name.</summary>
+    /// <summary>
+    /// Creates a database without tables and returns its name. Its locale is not the one of the
+    /// main database, to prove that the API doesn't depend on it.
+    /// </summary>
     public async Task<string> CreateEmptyDatabaseAsync()
     {
         var name = $"test_{Guid.NewGuid():N}";
-        await ExecuteAsync($"CREATE DATABASE {name}");
+        await ExecuteAsync($"CREATE DATABASE {name} TEMPLATE template0 LOCALE 'C'");
         return name;
     }
 

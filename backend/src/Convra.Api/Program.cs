@@ -6,6 +6,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddEnvFile();
 
 builder.Services.AddDatabase();
+builder.Services.AddProblemDetails();
+builder.Services.AddValidation();
+// In Development it is true by default, and a parameter such as page=abc would give 500.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddOpenApi(options =>
     options.AddDocumentTransformer((document, _, _) =>
     {
@@ -14,6 +18,9 @@ builder.Services.AddOpenApi(options =>
     }));
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
@@ -24,6 +31,8 @@ app.MapHealthChecks("/health", new HealthCheckOptions
             checks = report.Entries.ToDictionary(e => e.Key, e => e.Value.Status.ToString()),
         }),
 });
+
+app.MapInventory();
 
 if (app.Environment.IsDevelopment())
 {
