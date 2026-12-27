@@ -1,3 +1,7 @@
+using Convra.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -26,7 +30,46 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public string Port => Container.GetMappedPublicPort(5432).ToString();
 
-    public async ValueTask InitializeAsync() => await Container.StartAsync();
+    // Not Container.GetConnectionString(), which doesn't escape the password.
+    public string ConnectionString => new NpgsqlConnectionStringBuilder
+    {
+        Host = "127.0.0.1",
+        Port = Container.GetMappedPublicPort(5432),
+        Database = "convra",
+        Username = "convra",
+        Password = Password,
+    }.ConnectionString;
+
+    public async ValueTask InitializeAsync()
+    {
+        await Container.StartAsync();
+        using var api = CreateApi();
+        using var scope = api.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ConvraDbContext>().Database.MigrateAsync();
+    }
+
+    /// <summary>The API connected to this server, by default to the database that has the tables.</summary>
+    public ApiFactory CreateApi(string name = "convra") =>
+        new(settings: [("POSTGRES_PASSWORD", Password), ("POSTGRES_PORT", Port), ("POSTGRES_DB", name)]);
+
+    /// <summary>Deletes all the data. Call it before each test that saves or lists data.</summary>
+    public Task ResetAsync() => ExecuteAsync("TRUNCATE products RESTART IDENTITY CASCADE");
+
+    /// <summary>Creates a database without tables and returns its name.</summary>
+    public async Task<string> CreateEmptyDatabaseAsync()
+    {
+        var name = $"test_{Guid.NewGuid():N}";
+        await ExecuteAsync($"CREATE DATABASE {name}");
+        return name;
+    }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
 
     public async ValueTask DisposeAsync() => await Container.DisposeAsync();
 }
