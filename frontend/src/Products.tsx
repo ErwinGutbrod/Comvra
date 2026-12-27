@@ -1,8 +1,9 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { isProduct, type Product } from './api.ts';
 import { Entries } from './Entries.tsx';
 import { formatWholeNumber } from './format.ts';
-import { PagedList } from './PagedList.tsx';
+import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
+import { ProductForm } from './ProductForm.tsx';
 
 const texts = {
   loading: 'Loading products…',
@@ -10,27 +11,71 @@ const texts = {
   error: 'The products could not be loaded.',
 };
 
-type Announce = (message: string) => void;
-
 export function Products({ announce }: { announce: Announce }) {
+  const list = useRef<PagedListHandle>(null);
+  const [form, setForm] = useState<'unused' | 'open' | 'closed'>('unused');
+  const [confirmation, setConfirmation] = useState('');
+
+  useEffect(() => (confirmation ? announce(confirmation) : undefined), [announce, confirmation]);
+
+  function open() {
+    setConfirmation('');
+    setForm('open');
+  }
+
+  function showSaved(product: Product) {
+    setForm('closed');
+    setConfirmation(`“${product.name}” was added.`);
+    list.current?.reload(product.id);
+  }
+
+  function cancel(mayHaveSaved: boolean) {
+    setForm('closed');
+    if (mayHaveSaved) {
+      list.current?.reload();
+    }
+  }
+
   return (
-    <PagedList
-      label="Products"
-      path="/products"
-      isItem={isProduct}
-      texts={texts}
-      announce={announce}
-    >
-      {(products) => <ProductTable products={products} announce={announce} />}
-    </PagedList>
+    <>
+      {form === 'open' ? (
+        <ProductForm announce={announce} onSaved={showSaved} onCancel={cancel} />
+      ) : (
+        <div className="add">
+          {/* Takes the keyboard position back from the form, but not when the page opens. */}
+          <button type="button" autoFocus={form === 'closed'} onClick={open}>
+            Add product
+          </button>
+          {confirmation && <p>{confirmation}</p>}
+        </div>
+      )}
+      <PagedList
+        ref={list}
+        label="Products"
+        path="/products"
+        isItem={isProduct}
+        texts={texts}
+        announce={announce}
+      >
+        {(products, newId) => (
+          <ProductTable products={products} newId={newId} announce={announce} />
+        )}
+      </PagedList>
+    </>
   );
 }
 
-type TableProps = { products: Product[]; announce: Announce };
+type TableProps = { products: Product[]; newId?: number; announce: Announce };
 
-function ProductTable({ products, announce }: TableProps) {
+function ProductTable({ products, newId, announce }: TableProps) {
   // The table is removed while another page loads, which also closes the open product.
   const [openId, setOpenId] = useState<number>();
+  const newRow = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => {
+    // In new browsers it returns a promise, which an effect must not return.
+    void newRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [newId]);
 
   return (
     <table className="products">
@@ -48,9 +93,15 @@ function ProductTable({ products, announce }: TableProps) {
       <tbody>
         {products.map((product) => {
           const isOpen = product.id === openId;
+          const isNew = product.id === newId;
           return (
             <Fragment key={product.id}>
-              <tr className={isOpen ? 'open' : undefined}>
+              <tr
+                ref={isNew ? newRow : undefined}
+                className={
+                  [isOpen && 'open', isNew && 'new'].filter(Boolean).join(' ') || undefined
+                }
+              >
                 <td>{product.sku}</td>
                 <td>
                   <button

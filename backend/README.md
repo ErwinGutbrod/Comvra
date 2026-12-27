@@ -73,8 +73,6 @@ Run them from the repository root.
 
 The tests need Docker running. They start their own temporary database, apply the migrations to it, and never use `.env`, the `POSTGRES_*` variables of your shell or the development data.
 
-`Convra.Api.UnitTests` has no tests until the first business rule is added. Until then, "No test is available" and 0% coverage are expected for that project, and the command still succeeds.
-
 ### Visual Studio
 
 You need a version that supports .NET 10 (Visual Studio 2026 or later) with the "ASP.NET and web development" workload. Open `backend/Convra.slnx` and press Run. The API starts at the same address as with the start command. No browser page opens; go to one of the addresses below.
@@ -86,6 +84,9 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | `http://localhost:5080/health` | 200 `{"status":"Healthy","checks":{"database":"Healthy"}}` when the database answers a query |
 | | 503 `{"status":"Unhealthy","checks":{"database":"Unhealthy"}}` after any failure, or no answer in 2 seconds |
 | `http://localhost:5080/products` | 200 with a page of products and their total quantity, by name |
+| `POST http://localhost:5080/products` | 201 with the saved product |
+| | 400 when a value breaks a rule, or the request can't be read |
+| | 409 when a product has the same SKU, ignoring case |
 | `http://localhost:5080/products/{productId}/entries` | 200 with a page of the product's entries, the soonest expiry date first |
 | | 404 when the product doesn't exist |
 | `http://localhost:5080/openapi/v1.json` | The OpenAPI document, in Development only |
@@ -99,9 +100,29 @@ The two lists accept these parameters, for example `/products?page=2&pageSize=50
 | `page` | 1 | 1 to 2,147,483,647 |
 | `pageSize` | 20 | 1 to 100 |
 
-They answer with `items` and `totalCount`, which counts the items of all the pages. A page past the end has no items and isn't an error. An invalid parameter gives 400, with its name in `errors`.
+`/products` also accepts `pageOf`, the id of a product, from 1 to 2,147,483,647. The answer is then the page that has that product, and `page` is ignored. If the product doesn't exist, `page` is used.
+
+Both lists answer with `items`, `totalCount`, which counts the items of all the pages, and `page`, the page of the answer. A page past the end has no items and isn't an error. An invalid parameter gives 400.
+
+### Add a product
+
+Send `POST /products` with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null}`:
+
+| Field | Required | Limits |
+|---|---|---|
+| `sku` | Yes | At most 50 characters, without line breaks or other control characters |
+| `name` | Yes | At most 200 characters, without line breaks or other control characters |
+| `description` | No | At most 1,000 characters. Tabs and line breaks are the only control characters allowed |
+
+White space at both ends is removed before checking. Blank text is the same as a missing field. Most emoji count as 2 characters. Unknown fields are ignored.
+
+### Errors
 
 Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
+
+When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. A request that can't be read, such as malformed JSON, a number as the SKU, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
+
+A duplicate SKU leaves two `fail:` entries in the log. This is expected: the database is what detects it.
 
 ## Settings
 

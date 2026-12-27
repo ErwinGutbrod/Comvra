@@ -44,6 +44,27 @@ An error means that the API failed, or gave no valid answer within 5 seconds. To
 
 For example data, see "Tables" in [backend/README.md](../backend/README.md).
 
+## Add a product
+
+Press "Add product", above the list, fill in the form and press "Save". The form closes, a message confirms the product, and the list goes to its page and highlights it. "Cancel" closes the form without asking, and what you typed is lost.
+
+| Field       | Required | Maximum          |
+| ----------- | -------- | ---------------- |
+| SKU         | Yes      | 50 characters    |
+| Name        | Yes      | 200 characters   |
+| Description | No       | 1,000 characters |
+
+Spaces at the start and end are removed and don't count. Most emoji count as 2 characters. Only the description can have tabs and line breaks. Two products can't have the same SKU, and `ABC-1` is the same as `abc-1`.
+
+An error in a field is shown below it. The other messages are:
+
+| Message                                                                                                              | Meaning and what to do                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “Drill” was added.                                                                                                   | The product was saved. If the list can't be loaded, only the list failed: press "Try again".                                                                              |
+| The product may or may not have been saved. You can save again: a SKU can't be repeated, so it won't be added twice. | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and save again, or press "Cancel" to load the list again. |
+| A product with this SKU already exists. Your earlier attempt may have saved it.                                      | It follows the previous message. Press "Cancel" and look for the product in the list.                                                                                     |
+| The product was not saved. Check the values and try again.                                                           | The API rejected the product without naming a field. If the values are right, look at the API's answer in the browser's developer tools.                                  |
+
 ## Settings
 
 | Variable  | Default                 | Rules                                                                                                                                                                                                                                                                                                        |

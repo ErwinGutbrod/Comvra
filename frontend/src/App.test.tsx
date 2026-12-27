@@ -5,10 +5,14 @@ import type { Entry, Product } from './api.ts';
 import { App } from './App.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
+const scrollMock = vi.fn<(this: Element, options?: unknown) => Promise<void>>();
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
+  // jsdom doesn't have it. In new browsers it returns a promise.
+  scrollMock.mockResolvedValue();
+  Element.prototype.scrollIntoView = scrollMock;
 });
 
 afterEach(() => {
@@ -16,6 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   fetchMock.mockReset();
+  scrollMock.mockReset();
 });
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -116,7 +121,7 @@ describe('products', () => {
     await waitFor(() => expect(announced()).toBe('There are no products yet.'));
     expect(screen.getAllByText('There are no products yet.')).toHaveLength(2);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('button')).toEqual([button('Add product')]);
   });
 
   it('shows 45 products in 3 pages', async () => {
@@ -443,6 +448,244 @@ describe('entries', () => {
 
     screen.getByText('Shelf 2');
     expect(screen.queryByText('Shelf 1')).toBeNull();
+  });
+});
+
+describe('adding a product', () => {
+  const drill = product(46, { sku: 'AB-1', name: 'Drill', totalQuantity: 0 });
+  const added = '“Drill” was added.';
+  const createUrl = '/api/products';
+  const findUrl = (page = 1) => `${productsUrl(page)}&pageOf=46`;
+  const found = (items: Product[], totalCount: number, page: number) =>
+    json({ items, totalCount, page });
+  const form = () => screen.queryByRole('form', { name: 'Add product' });
+  const field = (label: RegExp) => screen.getByLabelText<HTMLInputElement>(label);
+  const newRows = () => [...document.querySelectorAll('tr.new')];
+
+  const type = (label: RegExp, value: string) =>
+    act(async () => fireEvent.change(field(label), { target: { value } }));
+
+  async function fillAndSave() {
+    await click('Add product');
+    await type(/^SKU/, 'AB-1');
+    await type(/^Name/, 'Drill');
+    await click('Save');
+  }
+
+  // Every text that the status had, without repeating it while it doesn't change.
+  function recordStatus() {
+    const texts: (string | null)[] = [];
+    const observer = new MutationObserver(() => {
+      if (announced() !== texts.at(-1)) {
+        texts.push(announced());
+      }
+    });
+    observer.observe(screen.getByRole('status'), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return texts;
+  }
+
+  it('goes to the page of the new product and highlights it', async () => {
+    const saved = pending();
+    const page2 = pending();
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(1), 45)],
+      [createUrl]: [() => saved.promise],
+      [findUrl()]: [() => page2.promise],
+      [productsUrl(3)]: [() => list([product(45)], 46)],
+      [productsUrl(2)]: [() => list([drill, product(21)], 46)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 3');
+    expect(document.activeElement).toBe(document.body);
+    await waitFor(() => expect(announced()).toBe(''));
+    const statuses = recordStatus();
+
+    await fillAndSave();
+    expect(announced()).toBe('Saving…');
+    button('Product 1');
+
+    await saved.answer(json(drill, 201));
+    expect(form()).toBeNull();
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(screen.getAllByText(added)).toHaveLength(2);
+    // The list is loading, but the status keeps the confirmation.
+    screen.getByText('Loading products…');
+    expect(announced()).toBe(added);
+
+    await page2.answer(found([drill, product(21)], 46, 2));
+    screen.getByText('Page 2 of 3');
+    expect(newRows()).toEqual([button('Drill').closest('tr')]);
+    expect(scrollMock).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
+    expect(scrollMock.mock.contexts).toEqual(newRows());
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(statuses).toEqual(['Saving…', added]);
+
+    await click('Next');
+    screen.getByText('Page 3 of 3');
+    await click('Previous');
+    button('Drill');
+    expect(newRows()).toEqual([]);
+    // The visible confirmation stays until the form is opened again.
+    screen.getByText(added);
+    await click('Add product');
+    expect(screen.queryByText(added)).toBeNull();
+    expect(field(/^SKU/).value).toBe('');
+  });
+
+  it('replaces the empty message with the table', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([])],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl()]: [() => found([drill], 1, 1)],
+    });
+    render(<App />);
+    await screen.findAllByText('There are no products yet.');
+
+    await fillAndSave();
+    expect(cellsOf(screen.getByRole('table'))[1]).toEqual(['AB-1', 'Drill', '0']);
+    expect(screen.queryByText('There are no products yet.')).toBeNull();
+    expect(announced()).toBe(added);
+  });
+
+  it('uses the page of the answer when there are fewer pages than before', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(1), 21)],
+      [productsUrl(2)]: [() => list([product(21)], 21)],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl(2)]: [() => found([drill], 1, 1)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2');
+    await click('Next');
+
+    await fillAndSave();
+    button('Drill');
+    expect(requests().slice(-2)).toEqual([createUrl, findUrl(2)]);
+  });
+
+  it('keeps the confirmation when the list fails, and still looks for the product', async () => {
+    const second = pending();
+    answerWith({
+      [productsUrl()]: [() => list(twentyFrom(1), 45)],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl()]: [() => json({}, 500), () => second.promise],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 3');
+
+    await fillAndSave();
+    screen.getByText(added);
+    expect(announced()).toBe('The products could not be loaded.');
+
+    await click('Try again');
+    expect(announced()).toBe('Loading products…');
+    await second.answer(found([drill], 46, 2));
+    screen.getByText('Page 2 of 3');
+    expect(newRows()).toHaveLength(1);
+  });
+
+  it('shows what exists when the new product was deleted meanwhile', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(1), 21)],
+      [productsUrl(2)]: [() => list([product(21)], 21)],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl(2)]: [() => found([], 20, 2)],
+      [findUrl(1)]: [() => found(twentyFrom(1), 20, 1)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2');
+    await click('Next');
+
+    await fillAndSave();
+    button('Product 1');
+    expect(screen.getAllByText(added)).toHaveLength(2);
+    expect(newRows()).toEqual([]);
+    expect(scrollMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps an open product while the form is used', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([product(1)])],
+      [entriesUrl(1)]: [() => list([entry(1)])],
+    });
+    render(<App />);
+    await findButton('Product 1');
+    await click('Product 1');
+
+    await click('Add product');
+    screen.getByText('Shelf 1');
+    await click('Cancel');
+    screen.getByText('Shelf 1');
+    expect(form()).toBeNull();
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(requests()).toEqual([productsUrl(), entriesUrl(1)]);
+  });
+
+  it('opens the form while the list loads, and after it fails', async () => {
+    const products = pending();
+    answerWith({ [productsUrl()]: [() => products.promise] });
+    render(<App />);
+    await click('Add product');
+    expect(document.activeElement).toBe(field(/^SKU/));
+    await type(/^SKU/, 'AB-1');
+
+    await products.answer(json({}, 500));
+    button('Try again');
+    expect(field(/^SKU/).value).toBe('AB-1');
+    await click('Cancel');
+    await click('Add product');
+    expect(field(/^SKU/).value).toBe('');
+  });
+
+  it('announces the same error again when an empty SKU is saved twice', async () => {
+    answerWith({ [productsUrl()]: [() => list([product(1)])] });
+    render(<App />);
+    await findButton('Product 1');
+    await click('Add product');
+
+    await click('Save');
+    expect(announced()).toBe('Enter a SKU.');
+    const first = screen.getByRole('status').firstChild;
+    await click('Save');
+    expect(announced()).toBe('Enter a SKU.');
+    // Screen readers read a new element, also with the same text.
+    expect(screen.getByRole('status').firstChild).not.toBe(first);
+
+    await type(/^SKU/, 'A');
+    expect(announced()).toBe('');
+  });
+
+  it('keeps "Saving…" in the status when the list ends loading', async () => {
+    const products = pending();
+    const saved = pending();
+    answerWith({ [productsUrl()]: [() => products.promise], [createUrl]: [() => saved.promise] });
+    render(<App />);
+    await fillAndSave();
+
+    await products.answer(list([product(1)]));
+    button('Product 1');
+    expect(announced()).toBe('Saving…');
+  });
+
+  it('loads the current page again on "Cancel" after an unknown result', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(1), 21)],
+      [productsUrl(2)]: [() => list([product(21)], 21), () => list([product(21), drill], 22)],
+      [createUrl]: [() => json({}, 500)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2');
+    await click('Next');
+
+    await fillAndSave();
+    await click('Cancel');
+    button('Drill');
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(requests().slice(-2)).toEqual([createUrl, productsUrl(2)]);
   });
 });
 

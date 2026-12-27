@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getPage, isEntry, isProduct } from './api.ts';
+import { createProduct, getPage, isEntry, isProduct } from './api.ts';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -8,6 +8,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   fetchMock.mockReset();
 });
@@ -23,16 +24,16 @@ const entry = {
   location: 'Shelf A',
 };
 
-const getProducts = (body: unknown, status = 200, page = 1) => {
+const getProducts = (body: unknown, status = 200, page = 1, pageOf?: number) => {
   fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
-  return getPage('/products', page, isProduct, new AbortController().signal);
+  return getPage('/products', page, isProduct, new AbortController().signal, pageOf);
 };
 
 describe('getPage', () => {
   it('returns the items and the total', async () => {
     const answer = await getProducts({ items: [product], totalCount: 45 }, 200, 3);
 
-    expect(answer).toEqual({ kind: 'ready', items: [product], totalCount: 45 });
+    expect(answer).toEqual({ kind: 'ready', items: [product], totalCount: 45, page: 3 });
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       '/api/products?page=3&pageSize=20',
       expect.anything(),
@@ -41,7 +42,29 @@ describe('getPage', () => {
 
   it('accepts a page past the end', async () => {
     const answer = await getProducts({ items: [], totalCount: 20 }, 200, 2);
-    expect(answer).toEqual({ kind: 'ready', items: [], totalCount: 20 });
+    expect(answer).toEqual({ kind: 'ready', items: [], totalCount: 20, page: 2 });
+  });
+
+  it('looks for a product, and returns the page of the answer', async () => {
+    const answer = await getProducts({ items: [product], totalCount: 45, page: 2 }, 200, 1, 46);
+
+    expect(answer).toEqual({ kind: 'ready', items: [product], totalCount: 45, page: 2 });
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/api/products?page=1&pageSize=20&pageOf=46',
+      expect.anything(),
+    );
+  });
+
+  it('uses the page of the answer to recognize an existing page without items', async () => {
+    const pastTheEnd = { items: [], totalCount: 20, page: 2 };
+    expect(await getProducts(pastTheEnd, 200, 1, 46)).toMatchObject({ kind: 'ready', page: 2 });
+    const existing = { items: [], totalCount: 21, page: 2 };
+    expect(await getProducts(existing, 200, 3, 46)).toEqual({ kind: 'error' });
+  });
+
+  it.each([undefined, null, '2', 1.5, 0])('returns error for the page %s', async (page) => {
+    const body = { items: [product], totalCount: 45, page };
+    expect(await getProducts(body, 200, 1, 46)).toEqual({ kind: 'error' });
   });
 
   it('returns notFound for 404', async () => {
@@ -58,6 +81,82 @@ describe('getPage', () => {
     ['an existing page without items', { items: [], totalCount: 1 }, 200],
   ])('returns error for %s', async (_, body, status) => {
     expect(await getProducts(body, status)).toEqual({ kind: 'error' });
+  });
+});
+
+describe('createProduct', () => {
+  const values = { sku: 'AB-1', name: 'Drill', description: null };
+  const unknown = { kind: 'unknown' };
+  const rejected = (errors = {}, isConflict = false) => ({ kind: 'rejected', errors, isConflict });
+
+  const create = (body: string | object, status: number) => {
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    fetchMock.mockResolvedValue(new Response(text, { status }));
+    return createProduct(values);
+  };
+
+  it('sends the values and returns the saved product', async () => {
+    expect(await create(product, 201)).toEqual({ kind: 'saved', product });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/products');
+    expect(init).toMatchObject({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"sku":"AB-1","name":"Drill","description":null}',
+    });
+  });
+
+  it('returns the first text of each known field', async () => {
+    const errors = { sku: ['One', 'Two'], description: ['Three'], id: ['Four'] };
+    expect(await create({ errors }, 400)).toEqual(rejected({ sku: 'One', description: 'Three' }));
+  });
+
+  it('says whether the status was 409', async () => {
+    expect(await create({ errors: { sku: ['One'] } }, 409)).toEqual(rejected({ sku: 'One' }, true));
+  });
+
+  it.each<[string, string | object, number]>([
+    ['400 without errors', { status: 400 }, 400],
+    ['400 with another field', { errors: { Sku: ['One'] } }, 400],
+    ['400 with wrong errors', { errors: { sku: 'One', name: [], description: [5] } }, 400],
+    ['400 with null', 'null', 400],
+    ['404 with HTML', '<!doctype html>', 404],
+    ['415 without a body', '', 415],
+  ])('returns rejected without fields for %s', async (_, body, status) => {
+    expect(await create(body, status)).toEqual(rejected());
+  });
+
+  it.each<[string, string | object, number]>([
+    ['500', { errors: { sku: ['One'] } }, 500],
+    ['200', product, 200],
+    ['201 with a wrong body', { ...product, id: null }, 201],
+    ['201 with HTML', '<!doctype html>', 201],
+  ])('returns unknown for %s', async (_, body, status) => {
+    expect(await create(body, status)).toEqual(unknown);
+  });
+
+  it('returns unknown without a connection', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await createProduct(values)).toEqual(unknown);
+  });
+
+  it('returns unknown after 5 seconds', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        }),
+    );
+    const done = vi.fn();
+    void createProduct(values).then(done);
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalledExactlyOnceWith(unknown);
   });
 });
 

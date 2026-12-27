@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
+using static Convra.Api.IntegrationTests.TestHelpers;
 
 namespace Convra.Api.IntegrationTests;
 
@@ -76,6 +77,12 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(
             ["Ácido 4", "Apple a", "apple B", "Apple c", "banana 3", "cherry 2", "zinc 1"],
             products.Items.Select(p => $"{p.GetProperty("name")} {p.GetProperty("sku")}"));
+
+        foreach (var (index, product) in products.Items.Index())
+        {
+            var page = await GetPageAsync(api, $"/products?pageSize=2&pageOf={product.GetProperty("id")}");
+            Assert.Equal(index / 2 + 1, page.Page);
+        }
     }
 
     [Fact]
@@ -93,8 +100,73 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         };
 
         Assert.Equal([20, 20, 5], pages.Select(p => p.Items.Count));
+        Assert.Equal([1, 2, 3], pages.Select(p => p.Page));
         Assert.All(pages, p => Assert.Equal(45, p.TotalCount));
         Assert.Equal(skus, pages.SelectMany(p => p.Items).Select(p => p.GetProperty("sku").GetString()));
+    }
+
+    [Fact]
+    public async Task PageOf_FindsThePageOfAProduct()
+    {
+        // Two names, each with many products, so that both the name and the SKU decide the place.
+        await SaveAsync(
+            _api,
+            [.. Enumerable.Range(1, 45).Reverse().Select(n =>
+                new Product { Sku = $"ab-{n:00}", Name = n % 2 == 0 ? "drill" : "Saw" })]);
+        var added = new Product { Sku = "AB-23a", Name = "Drill" };
+        await SaveAsync(_api, added);
+
+        // 22 products called "drill" and the new one: it is number 12 of the list.
+        Assert.Equal(1, (await GetPageAsync(_api, $"/products?pageOf={added.Id}")).Page);
+        Assert.Equal(2, (await GetPageAsync(_api, $"/products?page=1&pageSize=11&pageOf={added.Id}")).Page);
+
+        // The page is the one that the normal list has, for every product.
+        foreach (var pageSize in new[] { 1, 7, 20, 100 })
+        {
+            for (var number = 1; number <= (46 + pageSize - 1) / pageSize; number++)
+            {
+                var page = await GetPageAsync(_api, $"/products?page={number}&pageSize={pageSize}");
+                foreach (var id in new[] { page.Items[0], page.Items[^1] }.Select(p => p.GetProperty("id")))
+                {
+                    var found = await GetPageAsync(_api, $"/products?page=9&pageSize={pageSize}&pageOf={id}");
+                    Assert.Equal((number, 46), (found.Page, found.TotalCount));
+                    Assert.Equal(
+                        page.Items.Select(p => p.GetRawText()), found.Items.Select(p => p.GetRawText()));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task PageOf_AMissingProduct_UsesThePage()
+    {
+        await SaveAsync(
+            _api, new Product { Sku = "1", Name = "Drill" }, new Product { Sku = "2", Name = "Saw" });
+
+        var page = await GetPageAsync(_api, "/products?page=2&pageSize=1&pageOf=2147483647");
+
+        Assert.Equal(2, page.Page);
+        Assert.Equal("Saw", Assert.Single(page.Items).GetProperty("name").GetString());
+    }
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("-1", true)]
+    [InlineData("2147483648", false)]
+    [InlineData("abc", false)]
+    [InlineData("", false)]
+    public async Task AnInvalidPageOf_IsRejected(string value, bool hasErrors)
+    {
+        foreach (var environment in new[] { "Development", "Production" })
+        {
+            using var api = database.CreateApi(environment: environment);
+            var problem = await GetProblemAsync(api, $"/products?pageOf={value}", HttpStatusCode.BadRequest);
+            Assert.Equal(hasErrors, problem.TryGetProperty("errors", out var errors));
+            if (hasErrors)
+            {
+                Assert.Equal(["pageOf"], GetNames(errors));
+            }
+        }
     }
 
     [Fact]
@@ -102,7 +174,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     {
         using var client = _api.CreateClient();
         Assert.Equal(
-            """{"items":[],"totalCount":0}""", await client.GetStringAsync("/products", Cancellation));
+            """{"items":[],"totalCount":0,"page":1}""", await client.GetStringAsync("/products", Cancellation));
     }
 
     [Fact]
@@ -131,12 +203,12 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         using var client = _api.CreateClient();
         Assert.Equal(
             $$"""
-            {"items":[{"id":{{product.Entries[0].Id}},"quantity":1,"cost":1234.50,"price":9999999999.99,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}],"totalCount":1}
+            {"items":[{"id":{{product.Entries[0].Id}},"quantity":1,"cost":1234.50,"price":9999999999.99,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}],"totalCount":1,"page":1}
             """,
             await client.GetStringAsync($"/products/{product.Id}/entries", Cancellation));
         Assert.Equal(
             $$"""
-            {"items":[{"id":{{other.Entries[0].Id}},"quantity":3,"cost":1.00,"price":2.00,"expiryDate":null,"serialNumber":null,"location":null}],"totalCount":1}
+            {"items":[{"id":{{other.Entries[0].Id}},"quantity":3,"cost":1.00,"price":2.00,"expiryDate":null,"serialNumber":null,"location":null}],"totalCount":1,"page":1}
             """,
             await client.GetStringAsync($"/products/{other.Id}/entries", Cancellation));
     }
@@ -287,7 +359,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         using var client = api.CreateClient();
         using var browser = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
         var request = client.GetAsync(path, browser.Token);
-        await WaitForLogAsync("Executing DbCommand");
+        await WaitForLogAsync(_api, "Executing DbCommand");
         await browser.CancelAsync();
         // Time for the API to stop the query, if it did. Then the query can end by itself, which
         // the test server's client waits for, unlike a browser.
@@ -295,7 +367,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         await transaction.RollbackAsync(Cancellation);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => request);
 
-        await WaitForLogAsync("Request finished");
+        await WaitForLogAsync(_api, "Request finished");
         Assert.DoesNotContain("Exception", _api.Log);
         Assert.DoesNotContain("canceled", _api.Log);
     }
@@ -306,56 +378,32 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         using var client = _api.CreateClient();
         var paths = (await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Cancellation))
             .GetProperty("paths");
-        Assert.Equal(["200", "400"], GetResponses("/products"));
-        Assert.Equal(["200", "400", "404"], GetResponses("/products/{productId}/entries"));
+        Assert.Equal(["200", "400"], GetResponses("/products", "get"));
+        Assert.Equal(["201", "400", "409"], GetResponses("/products", "post"));
+        Assert.Equal(["200", "400", "404"], GetResponses("/products/{productId}/entries", "get"));
 
-        IEnumerable<string> GetResponses(string path) =>
-            GetNames(paths.GetProperty(path).GetProperty("get").GetProperty("responses"));
+        IEnumerable<string> GetResponses(string path, string method) =>
+            GetNames(paths.GetProperty(path).GetProperty(method).GetProperty("responses"));
     }
 
     private static InventoryEntry CreateEntry(int quantity, DateOnly? expiryDate = null) =>
         new() { Quantity = quantity, Cost = 1, Price = 2, ExpiryDate = expiryDate };
 
-    private static ConvraDbContext GetContext(IServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<ConvraDbContext>();
-
-    private async Task WaitForLogAsync(string text)
-    {
-        using var timeLimit = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        timeLimit.CancelAfter(TimeSpan.FromSeconds(20));
-        while (!_api.Log.Contains(text))
-        {
-            await Task.Delay(20, timeLimit.Token);
-        }
-    }
-
-    private static async Task SaveAsync(ApiFactory api, params Product[] products)
-    {
-        using var scope = api.Services.CreateScope();
-        var context = GetContext(scope);
-        context.AddRange(products);
-        await context.SaveChangesAsync(Cancellation);
-    }
-
-    private static async Task<(List<JsonElement> Items, int TotalCount)> GetPageAsync(ApiFactory api, string path)
+    private static async Task<(List<JsonElement> Items, int TotalCount, int Page)> GetPageAsync(ApiFactory api, string path)
     {
         using var client = api.CreateClient();
         var page = await client.GetFromJsonAsync<JsonElement>(path, Cancellation);
-        Assert.Equal(["items", "totalCount"], GetNames(page));
-        return ([.. page.GetProperty("items").EnumerateArray()], page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(["items", "totalCount", "page"], GetNames(page));
+        return (
+            [.. page.GetProperty("items").EnumerateArray()],
+            page.GetProperty("totalCount").GetInt32(),
+            page.GetProperty("page").GetInt32());
     }
 
     private static async Task<JsonElement> GetProblemAsync(ApiFactory api, string path, HttpStatusCode status)
     {
         using var client = api.CreateClient();
         using var response = await client.GetAsync(path, Cancellation);
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-        Assert.Equal((int)status, problem.GetProperty("status").GetInt32());
-        return problem;
+        return await ReadProblemAsync(response, status);
     }
-
-    private static IEnumerable<string> GetNames(JsonElement element) =>
-        element.EnumerateObject().Select(property => property.Name);
 }

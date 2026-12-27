@@ -5,6 +5,8 @@
   --control-line: #7b8694;
   --shade: #f3f5f8;
   --accent: #1d4ed8;
+  --highlight: #e6eefe;
+  --error: #b42318;
 
   color: var(--text);
   background: #fff;
@@ -66,6 +68,72 @@ button[aria-disabled="true"] {
   background: #fff;
   color: var(--muted);
   cursor: default;
+}
+
+/* A product name can be one long word. */
+.add p,
+.form p {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.add,
+.form {
+  margin-bottom: 1.5rem;
+}
+
+.form {
+  max-width: 32rem;
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.field input,
+.field textarea {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input:read-only,
+.field textarea:read-only {
+  background: var(--shade);
+  color: var(--muted);
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.form .error {
+  color: var(--error);
+}
+
+.field .error {
+  margin-top: 0.25rem;
+}
+
+.buttons {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
 }
 
 .paging {
@@ -163,6 +231,15 @@ td.date {
 .open > td {
   border-bottom: 0;
   background: var(--shade);
+}
+
+.new > td {
+  background: var(--highlight);
+}
+
+/* The bar, so that a new product doesn't depend only on color. */
+.new > td:first-child {
+  box-shadow: inset 0.25rem 0 var(--accent);
 }
 
 .details > td {

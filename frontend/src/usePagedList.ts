@@ -1,24 +1,26 @@
 import { useEffect, useState } from 'react';
 import { getPage, pageSize, type Answer, type ItemCheck } from './api.ts';
 
+type Request = { page: number; pageOf?: number; isRetry?: boolean };
+
 // For another path, use a new component (with `key`), so that it starts at page 1.
 export function usePagedList<T>(path: string, isItem: ItemCheck<T>) {
   // Each request is a new object, so repeating a page is also a new request.
-  const [request, setRequest] = useState({ page: 1 });
+  const [request, setRequest] = useState<Request>({ page: 1 });
   const [pageCount, setPageCount] = useState(1);
-  const [last, setLast] = useState<{ request: object; answer: Answer<T> }>();
+  const [last, setLast] = useState<{ request: Request; answer: Answer<T> }>();
 
   useEffect(() => {
     const controller = new AbortController();
-    void getPage(path, request.page, isItem, controller.signal).then((answer) => {
+    void getPage(path, request.page, isItem, controller.signal, request.pageOf).then((answer) => {
       if (controller.signal.aborted) {
         return;
       }
       if (answer.kind === 'ready') {
         const newPageCount = Math.max(1, Math.ceil(answer.totalCount / pageSize));
         setPageCount(newPageCount);
-        if (request.page > newPageCount) {
-          setRequest({ page: newPageCount });
+        if (answer.page > newPageCount) {
+          setRequest({ ...request, page: newPageCount });
           return;
         }
       }
@@ -28,11 +30,17 @@ export function usePagedList<T>(path: string, isItem: ItemCheck<T>) {
     return () => controller.abort();
   }, [path, isItem, request]);
 
+  // Undefined while loading.
+  const answer = last?.request === request ? last.answer : undefined;
+
   return {
-    page: request.page,
+    page: answer?.kind === 'ready' ? answer.page : request.page,
+    pageOf: request.pageOf,
+    isRetry: request.isRetry,
     pageCount,
-    // Undefined while loading.
-    answer: last?.request === request ? last.answer : undefined,
-    goTo: (page: number) => setRequest({ page }),
+    answer,
+    // With `pageOf`, goes to the page that has that item. `page` is used if the item doesn't exist.
+    goTo: (page: number, pageOf?: number) => setRequest({ page, pageOf }),
+    retry: () => setRequest({ page: request.page, pageOf: request.pageOf, isRetry: true }),
   };
 }
