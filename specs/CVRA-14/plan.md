@@ -213,6 +213,7 @@ From the repository root, with a `.env`:
 
 ```
 dotnet tool restore
+dotnet restore backend
 dotnet ef migrations add CreateProductsAndInventoryEntries --project backend/src/Convra.Api -o Data/Migrations
 dotnet format backend/Convra.slnx
 ```
@@ -302,7 +303,7 @@ Cases of `Database_Rejects`:
 
 **`backend/README.md`:**
 - First table: `tests/Convra.Api.IntegrationTests` has "Tests of the endpoints and the database". Add `src/Convra.Api/Data` with "Tables, rules and migrations".
-- "Database": add this after the paragraph about the password characters:
+- "Database": add this at the end of the section, just before "Commands":
 
 ````markdown
 ### Tables
@@ -311,7 +312,7 @@ The API doesn't create or change tables. Apply the migrations yourself after you
 
 | Task | Command |
 |---|---|
-| Install the tool, once per clone and after its version changes | `dotnet tool restore` |
+| Install the tool and the packages, once per clone and after their versions change | `dotnet tool restore`, then `dotnet restore backend` |
 | Apply the migrations | `dotnet ef database update --project backend/src/Convra.Api` |
 | Add a migration, after changing the model | `dotnet ef migrations add <Name> --project backend/src/Convra.Api`, then `dotnet format backend/Convra.slnx` |
 
@@ -344,7 +345,7 @@ None. frontend-dev is not needed.
 | AC14 | - | Tester: follow the README in a fresh clone |
 
 **Human check on Windows, before the merge**, in PowerShell from the repository root, with your own port in `.env`, the database running and the API stopped:
-1. `dotnet tool restore`
+1. `dotnet tool restore`, then `dotnet restore backend`
 2. `dotnet ef database update --project backend/src/Convra.Api`, twice. Both end with "Done.", and the second says that the database is already up to date.
 3. `docker compose exec database psql -U convra -c "\dt"` lists `products` and `inventory_entries`.
 4. `dotnet format backend/Convra.slnx --verify-no-changes` reports nothing.
@@ -358,6 +359,11 @@ None. frontend-dev is not needed.
 | CVRA-19 | Turn `fk_inventory_entries_product` into the message. Delete an entry with `Remove` on the context, not by taking it out of `Product.Entries`, which EF rejects |
 | CVRA-25 | Apply migrations before the rollout. The published API doesn't contain the tool, so use a migration bundle or similar |
 | All backend stories | In tests, use `DatabaseFixture.CreateApi()`, and `ResetAsync()` before each test that uses data |
+
+## Correction during implementation
+Found on 2026-12-27, before any code was committed. Only the documented steps change, not the design. The project's coordinator, a Claude session, decided to go ahead with it. The human approved the plan before this correction and hasn't approved the correction itself; they can still change it in the PR.
+- **`dotnet restore backend` was missing.** In a fresh clone, `dotnet ef` fails with `NETSDK1004`, because it reads the project before it restores the packages. The prototype missed this. The step was added to section 5, the README text and the Windows check.
+- **"Tables" goes at the end of "Database"** in `backend/README.md`. In the first position, the paragraphs about the port and the password would have fallen under "Tables".
 
 ## Risks
 - **A broken or missing migration fails every integration test**, including `/health`, because the fixture migrates first. The message names the cause.
