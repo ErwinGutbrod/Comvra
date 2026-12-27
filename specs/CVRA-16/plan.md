@@ -95,7 +95,7 @@ None. Sorting by name has no index, so PostgreSQL sorts the whole table. With 10
 - Put `[Range]` directly on the parameters `int page = 1` and `int pageSize = 20` of each endpoint. Don't group them in an `internal` record: the validation then does nothing, without a warning.
 - Name order: `EF.Functions.Collate(p.Name, "und-x-icu").ToLower()`, then `EF.Property<string>(p, "SkuKey")`.
 - Total: `p.Entries.Sum(e => (long)e.Quantity)`.
-- Pass the request's cancellation token to every query, so a request that the browser cancels stops its query.
+- ~~Pass the request's cancellation token to every query, so a request that the browser cancels stops its query.~~ Changed on 2026-12-27, after the human's Windows check: the queries don't receive the token. See the test report.
 - Describe the 400 and 404 answers in the OpenAPI document.
 
 **B4. Tests**, in new `tests/Convra.Api.IntegrationTests/InventoryTests.cs`, following the existing pattern (`CreateApi()`, `ResetAsync()`). In `DatabaseFixture.cs`:

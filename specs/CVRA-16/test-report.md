@@ -54,3 +54,10 @@ No blocking defects.
 **Minor, observation:** after the database restarts while the API keeps running, the first load can show the error although the database is ready. To reproduce: open the list, run `docker compose restart database`, wait until it is healthy, and reload. One "Try again" recovers. Resolved in the documentation: `backend/README.md` now says to press "Try again".
 
 **Minor, found in the review and fixed:** the focus outline of the buttons in the entries section was partly cut off. It is now drawn inside the button; checked in Chromium.
+
+**Found by the human on Windows, and fixed:** opening the thermometer made Visual Studio pause on an exception. After Continue, the page was correct. The exception's text wasn't recorded, so the cause is the most likely one, not a confirmed one: in development, React's StrictMode requests each list twice and cancels the first request. The API then stopped its query with a cancellation exception, on which Visual Studio can pause. On Linux, the API log showed these cancellations in the same steps.
+
+The queries no longer stop when the browser cancels. The same steps now log no cancellation or exception. Two new test cases fail with the old code and pass with the new one, and all 81 backend tests pass.
+
+## Windows check by the human
+On 2026-12-27, the human reported that the thermometer shows "This product has no entries." and that "Try again" works. Visual Studio with the fix hasn't been checked.

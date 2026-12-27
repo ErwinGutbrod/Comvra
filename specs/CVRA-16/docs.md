@@ -67,6 +67,7 @@ Errors use problem details (`application/problem+json`):
 | CVRA-17 | A new product appears in its alphabetical place, which can be on another page |
 | All that add a paged list | Use `ReadPageAsync`, with an order that ends in something unique. In the web app, use `PagedList`, with a `key` for each different path |
 | All that add messages to the screen | Send them to the page's single `role="status"`, which is always there. Screen readers often skip a status that appears together with its text |
+| All that read data | Don't pass the request's cancellation token to short queries. The browser cancels requests often, and each exception can make Visual Studio pause |
 | All that show dates without time | Format them in UTC, as `formatDate` does. Otherwise they show one day early in America |
 | CVRA-25, CVRA-26 | The order by name uses the collation `und-x-icu`. Confirm that the PostgreSQL in the cloud has ICU support; without it, the product list fails |
 
@@ -101,6 +102,7 @@ For developers, the steps to solve an error are in [frontend/README.md](../../fr
 - There is no search, filter or sorting by column, so reaching the middle of a long list takes many clicks.
 - An open product has no address of its own, and the browser's Back button leaves the app.
 - There are no users or permissions: everyone who opens the app sees the costs.
+- When the browser cancels a request, its query still runs to the end.
 - After the database restarts, the first load can show the error. "Try again" solves it.
 - The items and the total come from two queries. If data changes between them, one answer can be slightly inconsistent.
 - Later pages of a very large list are slower. In the plan's test with 100,000 products, the first page took about 70 ms and page 5,000 about 0.6 seconds.
