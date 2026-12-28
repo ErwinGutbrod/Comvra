@@ -94,7 +94,7 @@ Together with the rest:
 - **First creation:** it needs internet and is slower.
 
 ## Open questions
-Not answered yet. The human decides.
+Answered with the recommendations below; approved by the human on 2026-12-28.
 
 1. **Which tool creates the cluster?** Recommended: **k3d**. It runs k3s, a small and complete Kubernetes, in a container.
 

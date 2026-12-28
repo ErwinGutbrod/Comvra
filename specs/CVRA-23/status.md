@@ -1,5 +1,7 @@
 # CVRA-23 status
 
-Phase: specify. The spec is written, with three open questions. Waiting for the human to approve the spec.
+Phase: plan. The architect writes the plan.
 
-Approvals: none yet.
+Approvals:
+- Spec: approved by the human on 2026-12-28, with the recommended answers to the three open questions (k3d, a separate command for the tables, no cluster test on GitHub), and pushes from the cloud session to this branch.
+- Plan: not approved yet.
