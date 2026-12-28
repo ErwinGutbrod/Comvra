@@ -149,6 +149,68 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal("Saw", Assert.Single(page.Items).GetProperty("name").GetString());
     }
 
+    [Fact]
+    public async Task PageOf_FindsThePageOfAnEntry()
+    {
+        // 45 entries: 15 without a date, 15 with the later date and 15 with the sooner one.
+        var product = new Product { Sku = "1", Name = "Drill" };
+        DateOnly?[] dates = [null, new DateOnly(2027, 1, 1), new DateOnly(2026, 12, 31)];
+        product.Entries.AddRange(Enumerable.Range(0, 45).Select(n => CreateEntry(1, dates[n % 3])));
+        await SaveAsync(_api, product);
+        var path = $"/products/{product.Id}/entries";
+
+        foreach (var pageSize in new[] { 1, 7, 20, 100 })
+        {
+            for (var number = 1; number <= (45 + pageSize - 1) / pageSize; number++)
+            {
+                var page = await GetPageAsync(_api, $"{path}?page={number}&pageSize={pageSize}");
+                foreach (var id in new[] { page.Items[0], page.Items[^1] }.Select(e => e.GetProperty("id")))
+                {
+                    var found = await GetPageAsync(_api, $"{path}?page=9&pageSize={pageSize}&pageOf={id}");
+                    Assert.Equal((number, 45), (found.Page, found.TotalCount));
+                    Assert.Equal(
+                        page.Items.Select(e => e.GetRawText()), found.Items.Select(e => e.GetRawText()));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task PageOf_AnEntryThatIsMissingOrOfAnotherProduct_UsesThePage()
+    {
+        var product = new Product { Sku = "1", Name = "Drill", Entries = { CreateEntry(1), CreateEntry(1) } };
+        var other = new Product { Sku = "2", Name = "Saw", Entries = { CreateEntry(1) } };
+        await SaveAsync(_api, product, other);
+
+        foreach (var id in new[] { int.MaxValue, other.Entries[0].Id })
+        {
+            var page = await GetPageAsync(_api, $"/products/{product.Id}/entries?page=2&pageSize=1&pageOf={id}");
+            Assert.Equal(2, page.Page);
+            Assert.Equal(product.Entries.Max(e => e.Id), Assert.Single(page.Items).GetProperty("id").GetInt32());
+        }
+    }
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("-1", true)]
+    [InlineData("2147483648", false)]
+    [InlineData("abc", false)]
+    [InlineData("", false)]
+    public async Task AnInvalidPageOf_OfTheEntries_IsRejected(string value, bool hasErrors)
+    {
+        foreach (var environment in new[] { "Development", "Production" })
+        {
+            using var api = database.CreateApi(environment: environment);
+            var problem = await GetProblemAsync(
+                api, $"/products/1/entries?pageOf={value}", HttpStatusCode.BadRequest);
+            Assert.Equal(hasErrors, problem.TryGetProperty("errors", out var errors));
+            if (hasErrors)
+            {
+                Assert.Equal(["pageOf"], GetNames(errors));
+            }
+        }
+    }
+
     [Theory]
     [InlineData("0", true)]
     [InlineData("-1", true)]
@@ -384,8 +446,32 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(["200", "400", "404", "409"], GetResponses("/products/{productId}", "put"));
         Assert.Equal(["204", "404", "409"], GetResponses("/products/{productId}", "delete"));
         Assert.Equal(["200", "400", "404"], GetResponses("/products/{productId}/entries", "get"));
+        Assert.Equal(["201", "400", "404", "409"], GetResponses("/products/{productId}/entries", "post"));
+        Assert.Equal(["200", "404"], GetResponses("/products/{productId}/entries/{entryId}", "get"));
+        Assert.Equal(["200", "400", "404", "409"], GetResponses("/products/{productId}/entries/{entryId}", "put"));
+        Assert.Equal(["204", "404"], GetResponses("/products/{productId}/entries/{entryId}", "delete"));
 
         IEnumerable<string> GetResponses(string path, string method) =>
             GetNames(paths.GetProperty(path).GetProperty(method).GetProperty("responses"));
+    }
+
+    [Fact]
+    public async Task OpenApi_DescribesNumbers_OnlyAsNumbers()
+    {
+        using var client = _api.CreateClient();
+        var schemas = (await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Cancellation))
+            .GetProperty("components").GetProperty("schemas");
+        Assert.Equal("null or integer", GetType("EntryRequest", "quantity"));
+        Assert.Equal("null or number", GetType("EntryRequest", "cost"));
+        Assert.Equal("null or number", GetType("EntryRequest", "price"));
+        Assert.Equal("integer", GetType("EntryResponse", "quantity"));
+        Assert.Equal("number", GetType("EntryResponse", "cost"));
+        Assert.Equal("integer", GetType("ProductResponse", "totalQuantity"));
+
+        string GetType(string schema, string property)
+        {
+            var type = schemas.GetProperty(schema).GetProperty("properties").GetProperty(property).GetProperty("type");
+            return type.ValueKind == JsonValueKind.Array ? string.Join(" or ", type.EnumerateArray()) : type.ToString();
+        }
     }
 }

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { getProduct, type Product, type ProductAnswer } from './api.ts';
+import { useCallback } from 'react';
+import { getProduct, type Product } from './api.ts';
+import { EditPanel } from './EditPanel.tsx';
 import type { Announce } from './PagedList.tsx';
 import { ProductForm } from './ProductForm.tsx';
 
@@ -18,61 +19,18 @@ type Props = {
 };
 
 export function EditProduct({ product: { id, name }, announce, onSaved, onCancel }: Props) {
-  const [attempt, setAttempt] = useState(1);
-  // Undefined while loading.
-  const [answer, setAnswer] = useState<ProductAnswer>();
-  const title = useRef<HTMLHeadingElement>(null);
-  const kind = answer?.kind ?? 'loading';
-  const message = kind === 'ready' ? '' : texts[kind];
-
-  useEffect(() => title.current?.focus(), []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getProduct(id, controller.signal).then((newAnswer) => {
-      if (!controller.signal.aborted) {
-        setAnswer(newAnswer);
-      }
-    });
-    return () => controller.abort();
-  }, [id, attempt]);
-
-  useEffect(() => (message ? announce(message) : undefined), [announce, message]);
-
-  function tryAgain() {
-    // The button disappears, so keep the keyboard position in the form.
-    title.current?.focus();
-    setAnswer(undefined);
-    setAttempt(attempt + 1);
-  }
-
+  const load = useCallback((signal: AbortSignal) => getProduct(id, signal), [id]);
   return (
-    <>
-      <h2 ref={title} tabIndex={-1}>
-        Edit “{answer?.kind === 'ready' ? answer.product.name : name}”
-      </h2>
-      {answer?.kind === 'ready' ? (
-        <ProductForm
-          product={answer.product}
-          announce={announce}
-          onSaved={onSaved}
-          onCancel={onCancel}
-        />
-      ) : (
-        <div className="form">
-          <p>{message}</p>
-          <div className="buttons">
-            {kind === 'error' && (
-              <button type="button" onClick={tryAgain}>
-                Try again
-              </button>
-            )}
-            <button type="button" onClick={() => onCancel(kind === 'notFound')}>
-              Cancel
-            </button>
-          </div>
-        </div>
+    <EditPanel
+      title={(ready) => `Edit “${ready?.product.name ?? name}”`}
+      load={load}
+      texts={texts}
+      announce={announce}
+      onCancel={onCancel}
+    >
+      {({ product }) => (
+        <ProductForm product={product} announce={announce} onSaved={onSaved} onCancel={onCancel} />
       )}
-    </>
+    </EditPanel>
   );
 }

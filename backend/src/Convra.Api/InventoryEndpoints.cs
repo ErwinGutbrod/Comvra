@@ -9,11 +9,10 @@ namespace Convra.Api;
 
 internal sealed record ProductResponse(int Id, string Sku, string Name, string? Description, long TotalQuantity);
 
-internal sealed record EntryResponse(
-    int Id, int Quantity, decimal Cost, decimal Price, DateOnly? ExpiryDate, string? SerialNumber, string? Location);
-
 internal static class InventoryEndpoints
 {
+    public const string ProductForeignKey = "fk_inventory_entries_product";
+
     private static readonly Expression<Func<Product, ProductResponse>> ToResponse = p => new ProductResponse(
         p.Id, p.Sku, p.Name, p.Description, p.Entries.Sum(e => (long)e.Quantity));
 
@@ -33,9 +32,7 @@ internal static class InventoryEndpoints
         app.MapDelete("/products/{productId:int}", DeleteProductAsync)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesValidationProblem(StatusCodes.Status409Conflict);
-        app.MapGet("/products/{productId:int}/entries", GetEntriesAsync)
-            .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+        app.MapEntries();
     }
 
     // [Range] must be on the parameters: in an internal type, it is ignored without a warning.
@@ -52,12 +49,7 @@ internal static class InventoryEndpoints
 
         if (pageOf is int productId)
         {
-            var ids = await products.Select(p => p.Id).ToListAsync();
-            var index = ids.IndexOf(productId);
-            if (index >= 0)
-            {
-                page = index / pageSize + 1;
-            }
+            page = await products.Select(p => p.Id).FindPageAsync(productId, pageSize) ?? page;
         }
 
         return TypedResults.Ok(await products.Select(ToResponse).ReadPageAsync(page, pageSize));
@@ -141,7 +133,7 @@ internal static class InventoryEndpoints
             return count == 0 ? ProductNotFound() : TypedResults.NoContent();
         }
         // Only the database can decide about entries, because someone can add one at the same time.
-        catch (PostgresException exception) when (exception.ConstraintName == "fk_inventory_entries_product")
+        catch (PostgresException exception) when (exception.ConstraintName == ProductForeignKey)
         {
             return Conflict(
                 nameof(Product.Entries),
@@ -149,35 +141,14 @@ internal static class InventoryEndpoints
         }
     }
 
-    private static async Task<Results<Ok<PageResponse<EntryResponse>>, ProblemHttpResult>> GetEntriesAsync(
-        int productId,
-        ConvraDbContext context,
-        [Range(1, int.MaxValue)] int page = 1,
-        [Range(1, Paging.MaxPageSize)] int pageSize = 20)
-    {
-        if (!await context.Products.AnyAsync(p => p.Id == productId))
-        {
-            return ProductNotFound();
-        }
-
-        // PostgreSQL puts the entries without a date last.
-        var entries = context.InventoryEntries
-            .Where(e => e.ProductId == productId)
-            .OrderBy(e => e.ExpiryDate)
-            .ThenBy(e => e.Id)
-            .Select(e => new EntryResponse(
-                e.Id, e.Quantity, e.Cost, e.Price, e.ExpiryDate, e.SerialNumber, e.Location));
-        return TypedResults.Ok(await entries.ReadPageAsync(page, pageSize));
-    }
-
     // The web app recognizes a product that no longer exists by this title.
-    private static ProblemHttpResult ProductNotFound() =>
+    public static ProblemHttpResult ProductNotFound() =>
         TypedResults.Problem(title: "Product not found", statusCode: StatusCodes.Status404NotFound);
 
     private static ProblemHttpResult DuplicateSku() =>
         Conflict(nameof(ProductRequest.Sku), "A product with this SKU already exists.");
 
-    private static ProblemHttpResult Conflict(string key, string text) =>
+    public static ProblemHttpResult Conflict(string key, string text) =>
         TypedResults.Problem(new HttpValidationProblemDetails(new Dictionary<string, string[]>
         {
             [key] = [text],

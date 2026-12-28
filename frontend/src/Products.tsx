@@ -1,12 +1,16 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { isProduct, type Product } from './api.ts';
+import { isProduct, type Entry, type Product } from './api.ts';
+import { DeleteEntry } from './DeleteEntry.tsx';
 import { DeleteProduct } from './DeleteProduct.tsx';
+import { EditEntry } from './EditEntry.tsx';
 import { EditProduct } from './EditProduct.tsx';
 import { Entries } from './Entries.tsx';
+import { EntryForm } from './EntryForm.tsx';
 import { formatWholeNumber } from './format.ts';
 import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
 import { ProductForm } from './ProductForm.tsx';
+import { Total } from './Total.tsx';
 
 const texts = {
   loading: 'Loading products…',
@@ -14,31 +18,50 @@ const texts = {
   error: 'The products could not be loaded.',
 };
 
-type ProductAction = { kind: 'edit' | 'delete'; product: Product };
+// By the result of deleting an entry.
+const deletedTexts = {
+  deleted: (name: string) => `The entry of “${name}” was deleted.`,
+  entryNotFound: (name: string) => `This entry of “${name}” no longer exists.`,
+  productNotFound: (name: string) => `“${name}” no longer exists.`,
+};
+
+type EntryAction =
+  | { kind: 'addEntry'; product: Product }
+  | { kind: 'editEntry' | 'deleteEntry'; product: Product; entry: Entry };
+
+type ProductAction = { kind: 'edit' | 'delete'; product: Product } | EntryAction;
 
 type Form = { kind: 'add' } | ProductAction;
 
+// With `productId`, it is shown in that product. Without it, above the list.
+type Confirmation = { text: string; productId?: number };
+
 export function Products({ announce }: { announce: Announce }) {
   const list = useRef<PagedListHandle>(null);
+  // Null while the list loads, and when it failed or is empty.
+  const table = useRef<TableHandle>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   // Undefined when no form is open.
   const [form, setForm] = useState<Form>();
-  const [confirmation, setConfirmation] = useState('');
+  const [confirmation, setConfirmation] = useState<Confirmation>();
 
-  useEffect(() => (confirmation ? announce(confirmation) : undefined), [announce, confirmation]);
+  useEffect(
+    () => (confirmation ? announce(confirmation.text) : undefined),
+    [announce, confirmation],
+  );
 
   function open(newForm: Form) {
-    setConfirmation('');
+    setConfirmation(undefined);
     setForm(newForm);
   }
 
   // Also used with the id of a deleted product: the list then stays on its page and highlights
   // nothing. Without an id, "Loading products…" would replace the confirmation in the status.
-  function finish(id: number, newConfirmation: string) {
+  function finish(id: number, text: string) {
     // The buttons must be on the page before the focus moves.
     flushSync(() => {
       setForm(undefined);
-      setConfirmation(newConfirmation);
+      setConfirmation({ text });
       list.current?.reload(id);
     });
     addButton.current?.focus();
@@ -54,6 +77,43 @@ export function Products({ announce }: { announce: Announce }) {
     const usedButton =
       form && form.kind !== 'add' && document.getElementById(`${form.kind}-${form.product.id}`);
     (usedButton || addButton.current)?.focus();
+  }
+
+  // Loads the total of a product again and, if it is open, its entries. The product stays open and
+  // the list on its page.
+  function refresh(productId: number, entryId?: number, isQuiet = true) {
+    if (table.current) {
+      table.current.refresh(productId, entryId, isQuiet);
+    } else {
+      // The list can have been requested before the change, and then its total is old.
+      list.current?.reload(undefined, isQuiet);
+    }
+  }
+
+  function finishEntry(productId: number, text: string, entryId?: number) {
+    flushSync(() => {
+      setForm(undefined);
+      const isOpen = table.current?.openId === productId;
+      setConfirmation({ text, productId: isOpen ? productId : undefined });
+      refresh(productId, entryId);
+    });
+    const button = document.getElementById(`addEntry-${productId}`) ?? addButton.current;
+    button?.focus();
+    // The confirmation is next to the button. In new browsers it returns a promise.
+    void button?.parentElement?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function cancelEntry(action: EntryAction, isListOld: boolean) {
+    const { kind, product } = action;
+    flushSync(() => {
+      setForm(undefined);
+      if (isListOld) {
+        refresh(product.id, undefined, false);
+      }
+    });
+    const usedButton = kind !== 'addEntry' && document.getElementById(`${kind}-${action.entry.id}`);
+    const addEntryButton = document.getElementById(`addEntry-${product.id}`);
+    (usedButton || addEntryButton || addButton.current)?.focus();
   }
 
   return (
@@ -86,12 +146,46 @@ export function Products({ announce }: { announce: Announce }) {
           onCancel={cancel}
         />
       )}
+      {form?.kind === 'addEntry' && (
+        <>
+          <h2>Add entry to “{form.product.name}”</h2>
+          <EntryForm
+            product={form.product}
+            announce={announce}
+            onSaved={({ id }) =>
+              finishEntry(form.product.id, `The entry was added to “${form.product.name}”.`, id)
+            }
+            onMayBeAdded={() => refresh(form.product.id)}
+            onCancel={(isListOld) => cancelEntry(form, isListOld)}
+          />
+        </>
+      )}
+      {form?.kind === 'editEntry' && (
+        <EditEntry
+          product={form.product}
+          entryId={form.entry.id}
+          announce={announce}
+          onSaved={({ id }) =>
+            finishEntry(form.product.id, `The entry of “${form.product.name}” was saved.`, id)
+          }
+          onCancel={(isListOld) => cancelEntry(form, isListOld)}
+        />
+      )}
+      {form?.kind === 'deleteEntry' && (
+        <DeleteEntry
+          product={form.product}
+          entry={form.entry}
+          announce={announce}
+          onDone={(result) => finishEntry(form.product.id, deletedTexts[result](form.product.name))}
+          onCancel={(isListOld) => cancelEntry(form, isListOld)}
+        />
+      )}
       {!form && (
         <div className="add">
           <button ref={addButton} type="button" onClick={() => open({ kind: 'add' })}>
             Add product
           </button>
-          {confirmation && <p>{confirmation}</p>}
+          {confirmation && !confirmation.productId && <p>{confirmation.text}</p>}
         </div>
       )}
       <PagedList
@@ -104,8 +198,10 @@ export function Products({ announce }: { announce: Announce }) {
       >
         {(products, newId) => (
           <ProductTable
+            ref={table}
             products={products}
             newId={newId}
+            confirmation={confirmation}
             announce={announce}
             onOpen={form ? undefined : open}
           />
@@ -115,19 +211,39 @@ export function Products({ announce }: { announce: Announce }) {
   );
 }
 
+type TableHandle = {
+  openId?: number;
+  refresh: (productId: number, entryId?: number, isQuiet?: boolean) => void;
+};
+
 type TableProps = {
+  ref: Ref<TableHandle>;
   products: Product[];
   newId?: number;
+  confirmation?: Confirmation;
   announce: Announce;
-  // Without it, there are no "Edit" and "Delete" buttons.
+  // Without it, no button opens a form.
   onOpen?: (action: ProductAction) => void;
 };
 
-function ProductTable({ products, newId, announce, onOpen }: TableProps) {
+function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: TableProps) {
   // The table is removed while another page loads, which also closes the open product.
   const [openId, setOpenId] = useState<number>();
+  const entries = useRef<PagedListHandle>(null);
+  // How many times the entries of each product changed since the list was loaded, by product id.
+  const [changes, setChanges] = useState<Record<number, number>>({});
   // The row of the product that was added or changed.
   const newRow = useRef<HTMLTableRowElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    openId,
+    refresh(productId, entryId, isQuiet) {
+      setChanges((current) => ({ ...current, [productId]: (current[productId] ?? 0) + 1 }));
+      if (productId === openId) {
+        entries.current?.reload(entryId, isQuiet);
+      }
+    },
+  }));
 
   useEffect(() => {
     // In new browsers it returns a promise, which an effect must not return.
@@ -162,6 +278,7 @@ function ProductTable({ products, newId, announce, onOpen }: TableProps) {
                 <td>{product.sku}</td>
                 <td>
                   <button
+                    id={`name-${product.id}`}
                     type="button"
                     className="name"
                     aria-expanded={isOpen}
@@ -170,7 +287,18 @@ function ProductTable({ products, newId, announce, onOpen }: TableProps) {
                     {product.name}
                   </button>
                 </td>
-                <td className="number">{formatWholeNumber(product.totalQuantity)}</td>
+                <td className="number">
+                  {changes[product.id] ? (
+                    <Total
+                      key={changes[product.id]}
+                      productId={product.id}
+                      announce={announce}
+                      onTryAgain={() => document.getElementById(`name-${product.id}`)?.focus()}
+                    />
+                  ) : (
+                    formatWholeNumber(product.totalQuantity)
+                  )}
+                </td>
               </tr>
               {isOpen && (
                 <tr className="details">
@@ -196,9 +324,26 @@ function ProductTable({ products, newId, announce, onOpen }: TableProps) {
                         >
                           Delete
                         </button>
+                        <div className="add">
+                          <button
+                            id={`addEntry-${product.id}`}
+                            type="button"
+                            aria-label={`Add entry to “${product.name}”`}
+                            onClick={() => onOpen({ kind: 'addEntry', product })}
+                          >
+                            Add entry
+                          </button>
+                          {confirmation?.productId === product.id && <p>{confirmation.text}</p>}
+                        </div>
                       </>
                     )}
-                    <Entries key={product.id} product={product} announce={announce} />
+                    <Entries
+                      key={product.id}
+                      ref={entries}
+                      product={product}
+                      announce={announce}
+                      onOpen={onOpen && ((kind, entry) => onOpen({ kind, product, entry }))}
+                    />
                   </td>
                 </tr>
               )}

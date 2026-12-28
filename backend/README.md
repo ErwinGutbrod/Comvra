@@ -98,6 +98,18 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | | 409 when the product has inventory entries |
 | `http://localhost:5080/products/{productId}/entries` | 200 with a page of the product's entries, the soonest expiry date first |
 | | 404 when the product doesn't exist |
+| `POST http://localhost:5080/products/{productId}/entries` | 201 with the saved entry |
+| | 400 when a value breaks a rule, or the request can't be read |
+| | 404 when the product doesn't exist |
+| | 409 when an entry of the product has the same serial number, ignoring case |
+| `http://localhost:5080/products/{productId}/entries/{entryId}` | 200 with the entry |
+| | 404 when the product doesn't exist or doesn't have the entry |
+| `PUT http://localhost:5080/products/{productId}/entries/{entryId}` | 200 with the saved entry |
+| | 400 when a value breaks a rule, or the request can't be read |
+| | 404 when the product doesn't exist or doesn't have the entry |
+| | 409 when another entry of the product has the same serial number, ignoring case |
+| `DELETE http://localhost:5080/products/{productId}/entries/{entryId}` | 204 without a body when the entry was deleted |
+| | 404 when the product doesn't exist or doesn't have the entry |
 | `http://localhost:5080/openapi/v1.json` | The OpenAPI document, in Development only |
 
 The reason for an "Unhealthy" answer is in the API log.
@@ -109,7 +121,7 @@ The two lists accept these parameters, for example `/products?page=2&pageSize=50
 | `page` | 1 | 1 to 2,147,483,647 |
 | `pageSize` | 20 | 1 to 100 |
 
-`/products` also accepts `pageOf`, the id of a product, from 1 to 2,147,483,647. The answer is then the page that has that product, and `page` is ignored. If the product doesn't exist, `page` is used.
+Both also accept `pageOf`, the id of a product or of an entry, from 1 to 2,147,483,647. The answer is then the page that has it, and `page` is ignored. If it doesn't exist, or the entry is of another product, `page` is used.
 
 Both lists answer with `items`, `totalCount`, which counts the items of all the pages, and `page`, the page of the answer. A page past the end has no items and isn't an error. An invalid parameter gives 400.
 
@@ -131,13 +143,33 @@ White space at both ends is removed before checking. Blank text is the same as a
 
 Send `DELETE /products/{productId}`, without a body. Only a product without inventory entries can be deleted: entries with quantity 0 also count. **A deleted product can't be recovered.**
 
+### Add, change or delete an entry
+
+Send `POST /products/{productId}/entries` to add an entry, or `PUT /products/{productId}/entries/{entryId}` to change one, with the content type `application/json`, for example `{"quantity":1,"cost":12.5,"price":20,"expiryDate":"2026-12-31","serialNumber":"SN-1","location":null}`:
+
+| Field | Required | Limits |
+|---|---|---|
+| `quantity` | Yes | A whole number from 0 to 2,147,483,647. With a serial number, only 0 or 1 |
+| `cost`, `price` | Yes | Per unit, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded |
+| `expiryDate` | No | `YYYY-MM-DD`, from the year 1900 on |
+| `serialNumber` | No | At most 100 characters, without line breaks or other control characters. Unique in the product, ignoring case |
+| `location` | No | At most 100 characters, without line breaks or other control characters |
+
+Numbers must be JSON numbers: `"5"` is rejected, and so is a quantity of `1.0`. An empty text isn't a date: send null. Texts and unknown fields follow the rules of products.
+
+`PUT` replaces the six values, so a missing optional field is saved as null. The last change wins, without a warning. The values are checked first: wrong values for a product or an entry that doesn't exist give 400, not 404.
+
+To delete an entry, whatever its quantity, send `DELETE /products/{productId}/entries/{entryId}`, without a body. **A deleted entry can't be recovered.**
+
+A 404 has the title "Product not found" or "Entry not found". An entry of another product isn't found. An id that isn't a whole number, or is too large, has the title "Not Found".
+
 ### Errors
 
 Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
 
-When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. A request that can't be read, such as malformed JSON, a number as the SKU, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
+When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. A request that can't be read, such as malformed JSON, a number as the SKU, a date that doesn't exist, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
 
-A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. A deletion blocked by entries leaves one. This is expected: the database is what detects both.
+A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. A duplicate serial number does the same, and adding an entry to a product that doesn't exist also leaves two. A deletion blocked by entries leaves one. This is expected: the database is what detects all of them.
 
 ## Settings
 

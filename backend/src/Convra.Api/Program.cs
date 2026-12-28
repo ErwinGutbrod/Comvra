@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Convra.Api;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -21,6 +22,10 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddValidation();
 // In Development it is true by default, and a parameter such as page=abc would give 500.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+// By default "5" is also a number. A setting for only some types would leave the OpenAPI document
+// saying that a string is accepted.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 builder.Services.AddOpenApi(options =>
     options.AddDocumentTransformer((document, _, _) =>
     {

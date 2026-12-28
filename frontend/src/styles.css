@@ -136,6 +136,25 @@ button[aria-disabled="true"] {
   margin-top: 0.25rem;
 }
 
+.form dl {
+  margin: 0;
+}
+
+.form dl > div {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.form dt {
+  flex: 0 0 8rem;
+  font-weight: 600;
+}
+
+.form dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .buttons {
   display: flex;
   gap: 0.75rem;
@@ -186,6 +205,14 @@ td.number,
 td.date {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.total-message {
+  white-space: normal;
+}
+
+.total-message p {
+  margin: 0;
 }
 
 /* Fixed widths, so that a long text or an open product doesn't move the columns. */
@@ -263,7 +290,9 @@ td.date {
   margin: 0 0.75rem 0.75rem 0;
 }
 
+/* `position` keeps the hidden title "Actions" inside. Without it, the whole page scrolls sideways. */
 .scrolls {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -286,6 +315,14 @@ td.date {
 
 .entries th {
   white-space: nowrap;
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.actions button + button {
+  margin-left: 0.5rem;
 }
 
 /* A long text in one column must not squeeze the other. */

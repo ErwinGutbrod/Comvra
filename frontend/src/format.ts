@@ -13,3 +13,10 @@ export function formatMoney(value: number) {
 export function formatDate(value: string) {
   return new Date(value).toLocaleDateString(navigator.languages, { timeZone: 'UTC' });
 }
+
+// For a text field: with the decimal separator of the list, and without thousands separators.
+// Not `toLocaleString`, which in some languages writes digits that the form rejects.
+export function formatAmountToEdit(value: number) {
+  const text = value.toFixed(2);
+  return formatMoney(0).includes(',') ? text.replace('.', ',') : text;
+}

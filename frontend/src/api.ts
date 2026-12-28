@@ -45,13 +45,77 @@ export type DeleteResult =
   // The product may or may not have been deleted.
   | 'unknown';
 
+export type EntryValues = Omit<Entry, 'id'>;
+
+export type EntryErrors = Partial<Record<keyof EntryValues, string>>;
+
+type MissingKind = 'productNotFound' | 'entryNotFound';
+
+export type EntryAnswer =
+  { kind: 'ready'; entry: Entry } | { kind: MissingKind } | { kind: 'error' };
+
+export type EntrySaveResult =
+  | { kind: 'saved'; entry: Entry }
+  | { kind: 'rejected'; errors: EntryErrors; isConflict: boolean }
+  | { kind: MissingKind }
+  // The entry may or may not have been saved.
+  | { kind: 'unknown' };
+
+export type EntryDeleteResult =
+  | 'deleted'
+  | MissingKind
+  // The entry was not deleted, for another reason.
+  | 'rejected'
+  // The entry may or may not have been deleted.
+  | 'unknown';
+
 export type ItemCheck<T> = (item: unknown) => item is T;
+
+// In the order of the form.
+export const entryFields = [
+  'quantity',
+  'cost',
+  'price',
+  'expiryDate',
+  'serialNumber',
+  'location',
+] as const;
 
 export const pageSize = 20;
 
 const timeoutMs = 5000;
 
-// With `pageOf`, returns the page that has the item with that id, or `page` if it doesn't exist.
+type Reply = { status: number; body: unknown };
+
+// Doesn't throw. Returns undefined without an answer in time. A body that can't be read is undefined,
+// because the status can be enough to know the result.
+async function send(
+  method: string,
+  url: string,
+  { values, signal }: { values?: object; signal?: AbortSignal } = {},
+): Promise<Reply | undefined> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method,
+      ...(values && {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      }),
+      signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
+    });
+    const body: unknown = await response.json().catch(() => undefined);
+    return { status: response.status, body };
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Doesn't throw. With `pageOf`, returns the page that has the item with that id, or `page` if it
+// doesn't exist.
 export async function getPage<T>(
   path: string,
   page: number,
@@ -59,61 +123,55 @@ export async function getPage<T>(
   signal: AbortSignal,
   pageOf?: number,
 ): Promise<Answer<T>> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const query = `page=${page}&pageSize=${pageSize}`;
-    const response = await fetch(
-      `/api${path}?${query}${pageOf === undefined ? '' : `&pageOf=${pageOf}`}`,
-      { signal: AbortSignal.any([signal, timeout.signal]) },
-    );
-    if (response.status === 404) {
-      return { kind: 'notFound' };
-    }
-    if (!response.ok) {
-      return { kind: 'error' };
-    }
-    const body: unknown = await response.json();
-    if (!isPageBody(body, isItem)) {
-      return { kind: 'error' };
-    }
-    const { items, totalCount } = body;
-    const answerPage = pageOf === undefined ? page : body.page;
-    if (!isPageNumber(answerPage)) {
-      return { kind: 'error' };
-    }
-    // An existing page without items must not look like an empty list.
-    if (items.length === 0 && (answerPage - 1) * pageSize < totalCount) {
-      return { kind: 'error' };
-    }
-    return { kind: 'ready', items, totalCount, page: answerPage };
-  } catch {
-    return { kind: 'error' };
-  } finally {
-    clearTimeout(timer);
+  const query = `page=${page}&pageSize=${pageSize}`;
+  const reply = await send(
+    'GET',
+    `/api${path}?${query}${pageOf === undefined ? '' : `&pageOf=${pageOf}`}`,
+    { signal },
+  );
+  if (reply?.status === 404) {
+    return { kind: 'notFound' };
   }
+  if (reply?.status !== 200 || !isPageBody(reply.body, isItem)) {
+    return { kind: 'error' };
+  }
+  const { items, totalCount } = reply.body;
+  const answerPage = pageOf === undefined ? page : reply.body.page;
+  if (!isPageNumber(answerPage)) {
+    return { kind: 'error' };
+  }
+  // An existing page without items must not look like an empty list.
+  if (items.length === 0 && (answerPage - 1) * pageSize < totalCount) {
+    return { kind: 'error' };
+  }
+  return { kind: 'ready', items, totalCount, page: answerPage };
 }
 
 // Doesn't throw. Only a missing product is `notFound`.
 export async function getProduct(id: number, signal: AbortSignal): Promise<ProductAnswer> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await fetch(`/api/products/${id}`, {
-      signal: AbortSignal.any([signal, timeout.signal]),
-    });
-    const body: unknown = await response.json();
-    if (isProductNotFound(response, body)) {
-      return { kind: 'notFound' };
-    }
-    return response.status === 200 && isProduct(body)
-      ? { kind: 'ready', product: body }
-      : { kind: 'error' };
-  } catch {
-    return { kind: 'error' };
-  } finally {
-    clearTimeout(timer);
+  const reply = await send('GET', `/api/products/${id}`, { signal });
+  if (getMissing(reply) === 'productNotFound') {
+    return { kind: 'notFound' };
   }
+  return reply?.status === 200 && isProduct(reply.body)
+    ? { kind: 'ready', product: reply.body }
+    : { kind: 'error' };
+}
+
+// Doesn't throw.
+export async function getEntry(
+  productId: number,
+  id: number,
+  signal: AbortSignal,
+): Promise<EntryAnswer> {
+  const reply = await send('GET', `/api/products/${productId}/entries/${id}`, { signal });
+  const kind = getMissing(reply);
+  if (kind) {
+    return { kind };
+  }
+  return reply?.status === 200 && isEntry(reply.body)
+    ? { kind: 'ready', entry: reply.body }
+    : { kind: 'error' };
 }
 
 export function createProduct(values: ProductValues) {
@@ -124,68 +182,78 @@ export function updateProduct(id: number, values: ProductValues) {
   return saveProduct('PUT', `/api/products/${id}`, 200, values);
 }
 
+export function createEntry(productId: number, values: EntryValues) {
+  return saveEntry('POST', `/api/products/${productId}/entries`, 201, values);
+}
+
+export function updateEntry(productId: number, id: number, values: EntryValues) {
+  return saveEntry('PUT', `/api/products/${productId}/entries/${id}`, 200, values);
+}
+
 async function saveProduct(
   method: string,
   url: string,
   savedStatus: number,
   values: ProductValues,
 ): Promise<SaveResult> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(values),
-      signal: timeout.signal,
-    });
-    if (response.status >= 400 && response.status < 500) {
-      // The status is enough to know that nothing was saved, even if the body can't be read.
-      const body: unknown = await response.json().catch(() => undefined);
-      if (isProductNotFound(response, body)) {
-        return { kind: 'notFound' };
-      }
-      return {
-        kind: 'rejected',
-        errors: readFieldErrors(body),
-        isConflict: response.status === 409,
-      };
-    }
-    if (response.status !== savedStatus) {
-      return { kind: 'unknown' };
-    }
-    const product: unknown = await response.json();
-    return isProduct(product) ? { kind: 'saved', product } : { kind: 'unknown' };
-  } catch {
-    return { kind: 'unknown' };
-  } finally {
-    clearTimeout(timer);
+  const reply = await send(method, url, { values });
+  if (getMissing(reply) === 'productNotFound') {
+    return { kind: 'notFound' };
   }
+  if (reply && isRejected(reply)) {
+    return {
+      kind: 'rejected',
+      errors: readFieldErrors(reply.body, ['sku', 'name', 'description']),
+      isConflict: reply.status === 409,
+    };
+  }
+  return reply?.status === savedStatus && isProduct(reply.body)
+    ? { kind: 'saved', product: reply.body }
+    : { kind: 'unknown' };
+}
+
+async function saveEntry(
+  method: string,
+  url: string,
+  savedStatus: number,
+  values: EntryValues,
+): Promise<EntrySaveResult> {
+  const reply = await send(method, url, { values });
+  const kind = getMissing(reply);
+  if (kind) {
+    return { kind };
+  }
+  if (reply && isRejected(reply)) {
+    return {
+      kind: 'rejected',
+      errors: readFieldErrors(reply.body, entryFields),
+      isConflict: reply.status === 409,
+    };
+  }
+  return reply?.status === savedStatus && isEntry(reply.body)
+    ? { kind: 'saved', entry: reply.body }
+    : { kind: 'unknown' };
 }
 
 // Doesn't throw. Only a missing product is `notFound`.
 export async function deleteProduct(id: number): Promise<DeleteResult> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await fetch(`/api/products/${id}`, {
-      method: 'DELETE',
-      signal: timeout.signal,
-    });
-    if (response.status >= 400 && response.status < 500) {
-      // The status is enough to know that nothing was deleted, even if the body can't be read.
-      const body: unknown = await response.json().catch(() => undefined);
-      if (isProductNotFound(response, body)) {
-        return 'notFound';
-      }
-      return response.status === 409 && hasEntriesError(body) ? 'hasEntries' : 'rejected';
-    }
-    return response.status === 204 ? 'deleted' : 'unknown';
-  } catch {
-    return 'unknown';
-  } finally {
-    clearTimeout(timer);
+  const reply = await send('DELETE', `/api/products/${id}`);
+  if (getMissing(reply) === 'productNotFound') {
+    return 'notFound';
   }
+  if (reply && isRejected(reply)) {
+    return reply.status === 409 && hasEntriesError(reply.body) ? 'hasEntries' : 'rejected';
+  }
+  return reply?.status === 204 ? 'deleted' : 'unknown';
+}
+
+// Doesn't throw.
+export async function deleteEntry(productId: number, id: number): Promise<EntryDeleteResult> {
+  const reply = await send('DELETE', `/api/products/${productId}/entries/${id}`);
+  if (reply && isRejected(reply)) {
+    return getMissing(reply) ?? 'rejected';
+  }
+  return reply?.status === 204 ? 'deleted' : 'unknown';
 }
 
 export function isProduct(item: unknown): item is Product {
@@ -228,9 +296,18 @@ function isPageNumber(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= 1;
 }
 
-// The title tells a missing product from any other 404, such as an unknown address or a proxy.
-function isProductNotFound(response: Response, body: unknown) {
-  return response.status === 404 && isObject(body) && body.title === 'Product not found';
+// The title tells a missing product or entry from any other 404, such as an unknown address.
+function getMissing(reply?: Reply): MissingKind | undefined {
+  const title = reply?.status === 404 && isObject(reply.body) && reply.body.title;
+  if (title === 'Product not found') {
+    return 'productNotFound';
+  }
+  return title === 'Entry not found' ? 'entryNotFound' : undefined;
+}
+
+// The status is enough to know that nothing changed, even if the body can't be read.
+function isRejected(reply: Reply) {
+  return reply.status >= 400 && reply.status < 500;
 }
 
 function hasEntriesError(body: unknown) {
@@ -238,10 +315,13 @@ function hasEntriesError(body: unknown) {
 }
 
 // The first text of each known field. Everything else is ignored.
-function readFieldErrors(body: unknown): FieldErrors {
-  const errors: FieldErrors = {};
+function readFieldErrors<Field extends string>(
+  body: unknown,
+  fields: readonly Field[],
+): Partial<Record<Field, string>> {
+  const errors: Partial<Record<Field, string>> = {};
   if (isObject(body) && isObject(body.errors)) {
-    for (const field of ['sku', 'name', 'description'] as const) {
+    for (const field of fields) {
       const texts = body.errors[field];
       const text: unknown = Array.isArray(texts) ? texts[0] : undefined;
       if (typeof text === 'string' && text !== '') {

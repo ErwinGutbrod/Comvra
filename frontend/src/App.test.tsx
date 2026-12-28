@@ -327,11 +327,11 @@ describe('entries', () => {
     expect(details.textContent).toMatch(/^With <i>two<\/i> batteries/);
     const table = within(details).getByRole('table');
     expect(cellsOf(table)).toEqual([
-      ['Quantity', 'Cost', 'Price', 'Expiry date', 'Serial number', 'Location'],
-      ['1,000', '1,234.50', '1,999.99', '12/31/2026', 'SN-1', 'Shelf A'],
-      ['0', '1.00', '2.00', '-', '-', '-'],
+      ['Quantity', 'Cost', 'Price', 'Expiry date', 'Serial number', 'Location', 'Actions'],
+      ['1,000', '1,234.50', '1,999.99', '12/31/2026', 'SN-1', 'Shelf A', 'EditDelete'],
+      ['0', '1.00', '2.00', '-', '-', '-', 'EditDelete'],
     ]);
-    expect(within(table).getAllByRole('columnheader')).toHaveLength(6);
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
   });
 
   it('closes a product when it or another one is selected', async () => {
@@ -723,7 +723,9 @@ describe('editing a product', () => {
     expect(edit.previousElementSibling!.textContent).toBe('Big');
     const deleteButton = button('Delete “Drill”');
     expect(edit.nextElementSibling).toBe(deleteButton);
-    expect(deleteButton.nextElementSibling).toBe(
+    const addEntry = deleteButton.nextElementSibling!;
+    expect(addEntry.textContent).toBe('Add entry');
+    expect(addEntry.nextElementSibling).toBe(
       screen.getByRole('region', { name: 'Entries of Drill' }),
     );
     expect(screen.queryByRole('button', { name: 'Edit “Hammer”' })).toBeNull();
