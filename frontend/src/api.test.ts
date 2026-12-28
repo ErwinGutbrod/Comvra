@@ -37,7 +37,8 @@ const entry = {
 };
 
 const getProducts = (body: unknown, status = 200, page = 1, pageOf?: number) => {
-  fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  fetchMock.mockResolvedValue(new Response(text, { status }));
   return getPage('/products', page, isProduct, new AbortController().signal, pageOf);
 };
 
@@ -79,11 +80,15 @@ describe('getPage', () => {
     expect(await getProducts(body, 200, 1, 46)).toEqual({ kind: 'error' });
   });
 
-  it('returns notFound for 404', async () => {
+  it('returns notFound only for 404 with the title', async () => {
     expect(await getProducts({ title: 'Product not found' }, 404)).toEqual({ kind: 'notFound' });
   });
 
   it.each([
+    ['404 with another title', { title: 'Not Found' }, 404],
+    ['404 with the title of an entry', { title: 'Entry not found' }, 404],
+    ['404 with HTML', '<!doctype html>', 404],
+    ['404 without a body', '', 404],
     ['status 400', { items: [], totalCount: 0 }, 400],
     ['status 500', { items: [], totalCount: 0 }, 500],
     ['null', null, 200],
