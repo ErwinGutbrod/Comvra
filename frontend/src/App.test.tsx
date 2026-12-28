@@ -375,7 +375,11 @@ describe('entries', () => {
 
   it.each([
     ['has no entries', () => list([]), 'This product has no entries.'],
-    ['was deleted', () => json({ status: 404 }, 404), 'This product no longer exists.'],
+    [
+      'was deleted',
+      () => json({ title: 'Product not found' }, 404),
+      'This product no longer exists.',
+    ],
   ])('shows a message when the product %s', async (_, answer, expected) => {
     answerWith({ [productsUrl()]: [() => list(products)], [entriesUrl(1)]: [answer] });
     render(<App />);
@@ -414,10 +418,13 @@ describe('entries', () => {
     expect(screen.queryByText(/^Page/)).toBeNull();
   });
 
-  it('keeps the product list usable when only the entries fail', async () => {
+  it.each([
+    ['status 500', () => json({}, 500)],
+    ['another 404', () => json({ title: 'Not Found' }, 404)],
+  ])('keeps the product list usable when only the entries fail with %s', async (_, failure) => {
     answerWith({
       [productsUrl()]: [() => list(products)],
-      [entriesUrl(1)]: [() => json({}, 500), () => list([entry(1)])],
+      [entriesUrl(1)]: [failure, () => list([entry(1)])],
     });
     render(<App />);
     await findButton('Drill');

@@ -30,6 +30,7 @@ kubeconfig.yml
 node_modules/
 /frontend/dist/
 /frontend/coverage/
+/frontend/test-results/
 *.tsbuildinfo
 
 # Logs

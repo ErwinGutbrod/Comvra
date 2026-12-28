@@ -114,8 +114,8 @@ async function send(
   }
 }
 
-// Doesn't throw. With `pageOf`, returns the page that has the item with that id, or `page` if it
-// doesn't exist.
+// Doesn't throw. Only a missing product is `notFound`. With `pageOf`, returns the page that has the
+// item with that id, or `page` if it doesn't exist.
 export async function getPage<T>(
   path: string,
   page: number,
@@ -129,7 +129,7 @@ export async function getPage<T>(
     `/api${path}?${query}${pageOf === undefined ? '' : `&pageOf=${pageOf}`}`,
     { signal },
   );
-  if (reply?.status === 404) {
+  if (getMissing(reply) === 'productNotFound') {
     return { kind: 'notFound' };
   }
   if (reply?.status !== 200 || !isPageBody(reply.body, isItem)) {

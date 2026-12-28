@@ -21,7 +21,7 @@ The database, the API and the web app run locally. Start them in that order: see
 
 ## Checks
 
-Every pull request to `develop` or `main` runs two checks on GitHub: `frontend` and `backend`. A failing check is a warning: it doesn't block the merge. Fix it before merging.
+Every pull request to `develop` or `main` runs three checks on GitHub: `frontend`, `backend` and `e2e`, which tests the whole app in a browser. A failing check is a warning: it doesn't block the merge. Fix it before merging.
 
 To run the same checks locally, use these commands in this order:
 
@@ -29,8 +29,9 @@ To run the same checks locally, use these commands in this order:
 |---|---|---|
 | `frontend` | `frontend/` | `npm ci`, `npm run check`, `npm run build`, `npm test` |
 | `backend` | Repository root | `dotnet format backend/Convra.slnx --verify-no-changes`, `dotnet build backend`, `dotnet test backend` |
+| `e2e` | `frontend/` | `npm ci`, `npm run e2e` |
 
-See the requirements in [frontend/README.md](frontend/README.md#requirements) and [backend/README.md](backend/README.md#requirements). The backend tests need Docker running.
+See the requirements in [frontend/README.md](frontend/README.md#requirements) and [backend/README.md](backend/README.md#requirements). The `backend` and `e2e` tests need Docker running. For what `e2e` needs, and how to see why it failed, see [End-to-end tests](frontend/README.md#end-to-end-tests).
 
 ## Contributing
 

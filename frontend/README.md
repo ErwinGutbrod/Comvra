@@ -10,19 +10,55 @@ Node 22.22.2 or later in 22, 24.15 or later in 24, or 26 or later. For a new ins
 
 Run them from the `frontend/` folder.
 
-| Task                                                         | Command            |
-| ------------------------------------------------------------ | ------------------ |
-| Install, once after cloning and when dependencies change     | `npm ci`           |
-| Start                                                        | `npm start`        |
-| Build into `dist/`                                           | `npm run build`    |
-| Test                                                         | `npm test`         |
-| Test with coverage; the full report is `coverage/index.html` | `npm run coverage` |
-| Check lint and format                                        | `npm run check`    |
-| Fix lint and format                                          | `npm run fix`      |
+| Task                                                          | Command            |
+| ------------------------------------------------------------- | ------------------ |
+| Install, once after cloning and when dependencies change      | `npm ci`           |
+| Start                                                         | `npm start`        |
+| Build into `dist/`                                            | `npm run build`    |
+| Test                                                          | `npm test`         |
+| Test with coverage; the full report is `coverage/index.html`  | `npm run coverage` |
+| Test the whole app, see [End-to-end tests](#end-to-end-tests) | `npm run e2e`      |
+| Check lint and format                                         | `npm run check`    |
+| Fix lint and format                                           | `npm run fix`      |
 
 The app opens at `http://localhost:5173`. The start command doesn't open a browser. If the port is in use, it stops with an error.
 
-If PowerShell blocks `npm`, use `npm.cmd` instead, for example `npm.cmd start`.
+If PowerShell blocks `npm` or `npx`, use `npm.cmd` or `npx.cmd` instead, for example `npm.cmd start`.
+
+On Windows, stop the web app before `npm ci`. If it is running, `npm ci` can fail with `EPERM`, because Windows locks files in use.
+
+## End-to-end tests
+
+These tests use Convra as a person does, in a real browser with the web app, the API and a database. They are in `e2e/`, as `name.e2e.ts`.
+
+They need Node, the .NET 10 SDK, and Docker running. Then run these commands from the `frontend/` folder, in PowerShell or Linux:
+
+| Task                                        | Command                                          |
+| ------------------------------------------- | ------------------------------------------------ |
+| Run all the tests                           | `npm run e2e`                                    |
+| Run one file, for example `products.e2e.ts` | `npm run e2e products`                           |
+| Open the report of the last run             | `npx playwright show-report test-results/report` |
+
+The first run is slower, because it downloads the browser and the database image. The tests start their own database, API and web app on free ports, and stop them at the end. They don't use your development data, `.env` or `.env.local`, and the development app can keep running, also from Visual Studio. Two runs at once on the same computer aren't supported.
+
+**When a test fails**, the output names the test and the step. The report also has a picture of the screen, and a trace, which is a recording of each step. For a failure on GitHub:
+
+1. Open the page of the run, and download `e2e-report` from "Artifacts". It is kept for 7 days.
+2. Extract it into a new folder.
+3. Run `npx playwright show-report` with the path of that folder.
+
+**If a run is cut off**, for example by closing the window, its database and API can stay. The next run removes the database and works. To remove them by hand:
+
+```
+# The database, in PowerShell or Linux
+docker rm --force convra-e2e
+
+# The API, in PowerShell
+Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%Convra.Api.dll --urls%' AND Name = 'dotnet.exe'" | Invoke-CimMethod -MethodName Terminate
+
+# The API, in Linux
+pkill -f "Convra.Api.dll --urls"
+```
 
 ## Inventory list
 
