@@ -1,6 +1,6 @@
 # CVRA-20 status
 
-Phase: implementation. The spec and the plan are approved.
+Phase: verification. The backend and the frontend are finished, and the tester checks them against the spec.
 
 Approvals:
 - Spec: approved by the human on 2026-12-27, with the recommended answers to the five open questions, and pushes from the cloud session to this branch.
