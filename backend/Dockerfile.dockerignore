@@ -1,0 +1,10 @@
+# Only what the build needs, so that no secret or build output gets in.
+*
+!dotnet-tools.json
+!backend/Directory.Build.props
+!backend/src
+**/bin
+**/obj
+**/.env
+**/.env.*
+**/*.user
