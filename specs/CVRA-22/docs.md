@@ -188,7 +188,7 @@ If you already have a `.env`, keep it. When the start command ends, open `http:/
 
 ## Known limits
 
-- **Windows: not checked yet.** Everything was tested on Linux. The human's check, with the steps at the end of the [spec](spec.md), is pending. *(When it is done, update only this point: the rest of this document doesn't mention its result.)*
+- **Windows** was checked by the human on 2026-12-28, with the start, stop and end-to-end commands, and everything worked as expected. Not tried there: Ctrl+C and a killed run of the end-to-end tests, a failing migration, and the reset.
 - **Monthly limit:** a run now uses 7 billed minutes, so the 2,000 free minutes are enough for about 285 runs per month. Before, it was 6 minutes and about 330 runs. Measured on the first run of PR #16:
 
   | Check | Time | Billed minutes |
@@ -211,7 +211,7 @@ End-to-end: 9 tests, 3 of them new. Frontend: 415 tests. Backend: 366 tests (55 
 
 ## Publishing map
 
-All the pages of the space were read on 2026-12-28. Publish only after the merge, and link CVRA-22 and PR #16. In Confluence, link to the READMEs on develop in GitHub. Before publishing, update the point about Windows in Known limits.
+All the pages of the space were read on 2026-12-28. Publish only after the merge, and link CVRA-22 and PR #16. In Confluence, link to the READMEs on develop in GitHub.
 
 **Edit as HTML, and keep the dates:** CVRA-12, CVRA-13, CVRA-14, CVRA-15, CVRA-21 and the Release notes. Reading them as Markdown drops their dates. Architecture, the Repository guide and CVRA-11 have no such dates.
 

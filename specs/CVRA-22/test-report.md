@@ -1,6 +1,6 @@
 # CVRA-22: test report
 
-**Result: the 24 criteria pass, and no defect blocks the story. The Windows part of AC4, AC9, AC10 and AC22 is pending until the human's check. The tester made two small observations about AC16, and both were corrected afterwards.**
+**Result: the 24 criteria pass, and no defect blocks the story. The human checked the Windows part of AC4, AC9, AC10 and AC22 on 2026-12-28, and everything worked as expected. The tester made two small observations about AC16, and both were corrected afterwards.**
 
 Checked on 2026-12-28 at commit 6a87fb5, on Linux with Docker, in a copy outside the repository. No tests were added: each deliberate break of the web server that was tried made the end-to-end tests fail.
 
@@ -11,13 +11,13 @@ Checked on 2026-12-28 at commit 6a87fb5, on Linux with Docker, in a copy outside
 | AC1 | Pass | The three images built with `--no-cache` in 37 seconds, with the base images already there. Only `docker` and `git` were in the `PATH`. Both Dockerfiles have build stages and separate final stages |
 | AC2 | Pass | With `.env` in the root and `.env` and `.env.local` in six folders that are built, a marker password wasn't in the files, layers, settings or history of the three images. No source code, SDK, Node, `node_modules` or tests were found. The web image has only the page, one script and one style sheet of Convra. The API image has its debug symbols (`.pdb`), which aren't source code |
 | AC3 | Pass | `docker top`: the API runs as 1654, and both nginx processes as 101. The images set 1654, 1654 and 101. `id` in the migrations image gives 1654 |
-| AC4 | Pass on Linux. Windows: pending | With no database, the start command ended with code 0 in 8 seconds, after the build. The API gave an empty list. A browser, opened after a product was added and deleted, showed "There are no products yet." |
+| AC4 | Pass, also on Windows (human) | With no database, the start command ended with code 0 in 8 seconds, after the build. The API gave an empty list. A browser, opened after a product was added and deleted, showed "There are no products yet." |
 | AC5 | Pass | The product and entry flows passed in a browser against the images. No file of `frontend/src`, `backend/src` or the backend tests changed in this story. The screens weren't compared side by side with `npm start` |
 | AC6 | Pass | After stop and start, a dump of the database was identical. Stop left no container. Only the reset removed the data |
 | AC7 | Pass | See "Migrations" |
 | AC8 | Pass | The API image alone, with an empty database: "Healthy", `/products` gives 500, and the database still has 0 tables |
-| AC9 | Pass on Linux. Windows: pending | With and without `-d --wait`, only `database` started. `down` and `down -v` ended with code 0 |
-| AC10 | Pass on Linux. Windows and Visual Studio: pending | The start command ran with the development app running. The database didn't restart, and 8080, 5173 and 5080 gave the same list, also after a change |
+| AC9 | Pass, also on Windows (human) | With and without `-d --wait`, only `database` started. `down` and `down -v` ended with code 0 |
+| AC10 | Pass, also on Windows with Visual Studio (human) | The start command ran with the development app running. The database didn't restart, and 8080, 5173 and 5080 gave the same list, also after a change |
 | AC11 | Pass | `webServer.e2e.ts`. By hand: `POST`, `PUT`, `DELETE`, and errors 400, 404, 409, 415 and 503. For eight addresses, such as `%2F`, `%26` and `//`, the API gave the same answer directly and through the web app. Only the trace id changed |
 | AC12 | Pass | See "The API or the database stops" |
 | AC13 | Pass | See "Requests sent once" |
@@ -29,7 +29,7 @@ Checked on 2026-12-28 at commit 6a87fb5, on Linux with Docker, in a copy outside
 | AC19 | Pass | The app opened on 18090, and on 8080 without the line `WEB_PORT`. Without `.env`, or with an empty password, the command stopped with "copy .env.example to .env and set the password" |
 | AC20 | Pass | Only the ports of `web` and `database` are published, both on `127.0.0.1`. The other addresses of the computer didn't answer |
 | AC21 | Pass, also on GitHub | The 9 tests passed against the images. See "Breaking the web server". In `ci.yml`, the three names and the permission didn't change, and there are no secrets |
-| AC22 | Pass on Linux. Windows: pending | See "End-to-end runs" |
+| AC22 | Pass, also on Windows (human) | See "End-to-end runs" |
 | AC23 | Pass | First run of PR #16, at commit 844e7ab: `e2e` took 2 minutes 3 seconds, which is 3 billed minutes. `frontend` took 40 seconds (1) and `backend` 2 minutes 7 seconds (3), so a run costs 7 |
 | AC24 | Pass | See "READMEs and checks" |
 
@@ -100,6 +100,6 @@ Neither affected the full app, because `compose.yaml` sets the address. **Both w
 
 ## Limits
 
-- **Windows and Visual Studio** weren't checked: see "What the human checks before merging" in the spec.
+- **Windows and Visual Studio** were checked only by the human, with the steps given for PR #16. Not tried there: Ctrl+C and a killed run of the end-to-end tests, a failing migration, and the reset.
 - **`npm run e2e` as one command** wasn't run, because the site of the browser is blocked here. `npx playwright test` was used, with another build of Chromium.
 - **`build --pull` and `docker image prune`** weren't run, because the base images here are special copies for this environment.
