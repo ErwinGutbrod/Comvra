@@ -259,8 +259,8 @@ td.date {
   white-space: pre-line;
 }
 
-.edit {
-  margin-bottom: 0.75rem;
+.action {
+  margin: 0 0.75rem 0.75rem 0;
 }
 
 .scrolls {

@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProduct, getPage, getProduct, isEntry, isProduct, updateProduct } from './api.ts';
+import {
+  createProduct,
+  deleteProduct,
+  getPage,
+  getProduct,
+  isEntry,
+  isProduct,
+  updateProduct,
+} from './api.ts';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -230,6 +238,79 @@ describe('updateProduct', () => {
 
   it('returns unknown for 201', async () => {
     expect(await update(product, 201)).toEqual({ kind: 'unknown' });
+  });
+});
+
+describe('deleteProduct', () => {
+  const remove = (body: string | object | null, status: number) => {
+    const text = typeof body === 'string' || body === null ? body : JSON.stringify(body);
+    fetchMock.mockResolvedValue(new Response(text, { status }));
+    return deleteProduct(1);
+  };
+
+  it('sends one request without a body to the address of the product', async () => {
+    expect(await remove(null, 204)).toBe('deleted');
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/products/1');
+    expect(init!.method).toBe('DELETE');
+    expect(init!.body).toBeUndefined();
+  });
+
+  it('returns notFound only for 404 with the title', async () => {
+    expect(await remove({ title: 'Product not found' }, 404)).toBe('notFound');
+  });
+
+  it('returns hasEntries for 409 with the key, whatever the text is', async () => {
+    expect(await remove({ errors: { entries: ['Another text'] } }, 409)).toBe('hasEntries');
+  });
+
+  it.each<[string, string | object, number]>([
+    ['404 with another title', { title: 'Not Found' }, 404],
+    ['404 with HTML', '<!doctype html>', 404],
+    ['404 without a body', '', 404],
+    ['400 with the title', { title: 'Product not found' }, 400],
+    ['400 with the key', { errors: { entries: ['One'] } }, 400],
+    ['409 with another key', { errors: { sku: ['One'] } }, 409],
+    ['409 without errors', { title: 'Conflict' }, 409],
+    ['409 with wrong errors', { errors: 'entries' }, 409],
+    ['409 with null', 'null', 409],
+    ['409 without a body', '', 409],
+  ])('returns rejected for %s', async (_, body, status) => {
+    expect(await remove(body, status)).toBe('rejected');
+  });
+
+  it.each<[string, string | object, number]>([
+    ['200', product, 200],
+    ['202', '', 202],
+    ['302', '', 302],
+    ['500 with the title', { title: 'Product not found' }, 500],
+    ['500 with the key', { errors: { entries: ['One'] } }, 500],
+  ])('returns unknown for %s', async (_, body, status) => {
+    expect(await remove(body, status)).toBe('unknown');
+  });
+
+  it('returns unknown without a connection', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await deleteProduct(1)).toBe('unknown');
+  });
+
+  it('returns unknown after 5 seconds', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        }),
+    );
+    const done = vi.fn();
+    void deleteProduct(1).then(done);
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalledExactlyOnceWith('unknown');
   });
 });
 

@@ -382,6 +382,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(["201", "400", "409"], GetResponses("/products", "post"));
         Assert.Equal(["200", "404"], GetResponses("/products/{productId}", "get"));
         Assert.Equal(["200", "400", "404", "409"], GetResponses("/products/{productId}", "put"));
+        Assert.Equal(["204", "404", "409"], GetResponses("/products/{productId}", "delete"));
         Assert.Equal(["200", "400", "404"], GetResponses("/products/{productId}/entries", "get"));
 
         IEnumerable<string> GetResponses(string path, string method) =>

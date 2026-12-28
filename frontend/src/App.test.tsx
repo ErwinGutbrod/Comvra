@@ -721,7 +721,11 @@ describe('editing a product', () => {
     const edit = button('Edit “Drill”');
     expect(edit.textContent).toBe('Edit');
     expect(edit.previousElementSibling!.textContent).toBe('Big');
-    expect(edit.nextElementSibling).toBe(screen.getByRole('region', { name: 'Entries of Drill' }));
+    const deleteButton = button('Delete “Drill”');
+    expect(edit.nextElementSibling).toBe(deleteButton);
+    expect(deleteButton.nextElementSibling).toBe(
+      screen.getByRole('region', { name: 'Entries of Drill' }),
+    );
     expect(screen.queryByRole('button', { name: 'Edit “Hammer”' })).toBeNull();
   });
 
@@ -925,6 +929,288 @@ describe('editing a product', () => {
     button('Hammer');
     expect(has('Drill')).toBe(false);
     expect(newRows()).toEqual([]);
+  });
+});
+
+describe('deleting a product', () => {
+  const drill = product(5, { name: 'Drill' });
+  const hammer = product(6, { name: 'Hammer' });
+  const productUrl = (id: number) => `/api/products/${id}`;
+  const afterUrl = (id: number, page = 1) => `${productsUrl(page)}&pageOf=${id}`;
+  const page = (items: Product[], totalCount: number, number: number) =>
+    json({ items, totalCount, page: number });
+  const deleted = () => new Response(null, { status: 204 });
+  const gone = () => json({ title: 'Product not found' }, 404);
+  const blocked = () => json({ errors: { entries: ['Text of the API'] } }, 409);
+  const deletedText = '“Drill” was deleted.';
+  const goneText = '“Drill” no longer exists.';
+  const blockedText =
+    "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.";
+  const unknownText = 'The product may or may not have been deleted. You can try again.';
+  const panel = (name = 'Drill') => screen.queryByRole('group', { name: `Delete “${name}”?` });
+  const has = (text: string) => screen.queryByRole('button', { name: text }) !== null;
+  const newRows = () => [...document.querySelectorAll('tr.new')];
+  const deletions = () =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url);
+
+  async function openPanel(name = 'Drill') {
+    await findButton(name);
+    await click(name);
+    await click(`Delete “${name}”`);
+  }
+
+  // Every text that the status had, without repeating it while it doesn't change.
+  function recordStatus() {
+    const texts: (string | null)[] = [];
+    const observer = new MutationObserver(() => {
+      if (announced() !== texts.at(-1)) {
+        texts.push(announced());
+      }
+    });
+    observer.observe(screen.getByRole('status'), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return texts;
+  }
+
+  it.each([
+    ['deletes the product', deleted, deletedText],
+    ['says that the product no longer exists', gone, goneText],
+  ])('%s, and loads the list without it', async (_, answer, text) => {
+    const deletion = pending();
+    const second = pending();
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [entriesUrl(5)]: [() => list([])],
+      [productUrl(5)]: [() => deletion.promise],
+      [afterUrl(5)]: [() => second.promise],
+    });
+    render(<App />);
+    await findButton('Drill');
+    await click('Drill');
+    const statuses = recordStatus();
+    await click('Delete “Drill”');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Delete “Drill”?' }));
+    expect(deletions()).toEqual([]);
+
+    await click('Delete');
+    expect(announced()).toBe('Deleting…');
+    await deletion.answer(answer());
+    expect(panel()).toBeNull();
+    expect(screen.getAllByText(text)).toHaveLength(2);
+    expect(document.activeElement).toBe(button('Add product'));
+    // The list is loading, but the status keeps the confirmation.
+    screen.getByText('Loading products…');
+    expect(announced()).toBe(text);
+
+    await second.answer(page([hammer], 1, 1));
+    button('Hammer');
+    expect(has('Drill')).toBe(false);
+    expect(newRows()).toEqual([]);
+    expect(scrollMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(statuses.filter(Boolean)).toEqual(['Deleting…', text]);
+    expect(requests()).toEqual([productsUrl(), entriesUrl(5), productUrl(5), afterUrl(5)]);
+    expect(deletions()).toEqual([productUrl(5)]);
+
+    // Opening the panel again removes the confirmation for good.
+    await click('Hammer');
+    await click('Delete “Hammer”');
+    await click('Cancel');
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('stays on the same page', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(10), 45)],
+      [productsUrl(2)]: [() => list([drill, hammer], 45)],
+      [productUrl(5)]: [deleted],
+      [afterUrl(5, 2)]: [() => page([hammer], 44, 2)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 3');
+    await click('Next');
+    await openPanel();
+    await click('Delete');
+    screen.getByText('Page 2 of 3');
+    button('Hammer');
+    expect(newRows()).toEqual([]);
+  });
+
+  it('goes to the new last page when its page no longer exists', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(10), 21)],
+      [productsUrl(2)]: [() => list([drill], 21)],
+      [productUrl(5)]: [deleted],
+      [afterUrl(5, 2)]: [() => page([], 20, 2)],
+      [afterUrl(5, 1)]: [() => page(twentyFrom(10), 20, 1)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2');
+    await click('Next');
+    await openPanel();
+    const statuses = recordStatus();
+    await click('Delete');
+    button('Product 10');
+    expect(screen.queryByText(/^Page/)).toBeNull();
+    expect(newRows()).toEqual([]);
+    expect(announced()).toBe(deletedText);
+    await waitFor(() => expect(statuses).toContain(deletedText));
+    expect(statuses).not.toContain('Loading products…');
+  });
+
+  it('says that there are no products left, and then only highlights an added one', async () => {
+    const nail = product(7, { name: 'Nail' });
+    answerWith({
+      [productsUrl()]: [() => list([drill])],
+      [productUrl(5)]: [deleted],
+      [afterUrl(5)]: [() => page([], 0, 1)],
+      '/api/products': [() => json(nail, 201)],
+      [afterUrl(7)]: [() => page([nail, product(8)], 2, 1)],
+    });
+    render(<App />);
+    await openPanel();
+    await click('Delete');
+    screen.getByText(deletedText);
+    expect(announced()).toBe('There are no products yet.');
+    expect(screen.queryByRole('table')).toBeNull();
+
+    await click('Add product');
+    fireEvent.change(screen.getByLabelText(/^SKU/), { target: { value: 'N' } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Nail' } });
+    await click('Save');
+    expect(newRows()).toEqual([button('Nail').closest('tr')]);
+  });
+
+  it('returns to the "Delete" button on "Cancel", and changes nothing', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list(twentyFrom(10), 22)],
+      [productsUrl(2)]: [() => list([drill, hammer], 22)],
+      [entriesUrl(5)]: [() => list([entry(1)])],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2');
+    await click('Next');
+    await openPanel();
+    const statuses = recordStatus();
+    await click('Cancel');
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(button('Delete “Drill”'));
+    screen.getByText('Page 2 of 2');
+    screen.getByText('Shelf 1');
+    expect(isOpen('Drill')).toBe(true);
+    expect(statuses).toEqual([]);
+    expect(requests()).toEqual([productsUrl(1), productsUrl(2), entriesUrl(5)]);
+  });
+
+  it('keeps the panel and its product while the list is used', async () => {
+    answerWith({
+      [productsUrl(1)]: [() => list([drill, ...twentyFrom(10).slice(1)], 21)],
+      [productsUrl(2)]: [() => list([hammer], 21)],
+      [productUrl(5)]: [blocked],
+    });
+    const hidden = (name: string) =>
+      ['Add product', `Edit “${name}”`, `Delete “${name}”`].every((text) => !has(text));
+    render(<App />);
+    await openPanel();
+    expect(hidden('Drill')).toBe(true);
+
+    await click('Next');
+    await click('Hammer');
+    expect(isOpen('Hammer')).toBe(true);
+    expect(hidden('Hammer')).toBe(true);
+    expect(panel()).not.toBeNull();
+
+    await click('Delete');
+    expect(deletions()).toEqual([productUrl(5)]);
+    expect(panel()).not.toBeNull();
+    expect(hidden('Hammer')).toBe(true);
+  });
+
+  it('goes to "Add product" on "Cancel" when the product was closed', async () => {
+    answerWith({ [productsUrl()]: [() => list([drill])] });
+    render(<App />);
+    await openPanel();
+    await click('Drill');
+    await click('Cancel');
+    expect(document.activeElement).toBe(button('Add product'));
+  });
+
+  it('hides "Delete" while a product is added or edited', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill])],
+      [productUrl(5)]: [() => json(drill)],
+    });
+    render(<App />);
+    await findButton('Drill');
+    await click('Drill');
+    for (const text of ['Add product', 'Edit “Drill”']) {
+      await click(text);
+      expect(has('Delete “Drill”')).toBe(false);
+      await click('Cancel');
+      expect(has('Delete “Drill”')).toBe(true);
+    }
+  });
+
+  it.each([
+    ['has entries', blocked, blockedText],
+    ['may have been deleted', () => json({}, 500), unknownText],
+    ['was not deleted', () => json({}, 400), 'The product was not deleted.'],
+  ])('loads the list again on "Cancel" when the product %s', async (_, answer, text) => {
+    const second = pending();
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer]), () => second.promise],
+      [entriesUrl(5)]: [() => list([])],
+      [productUrl(5)]: [answer],
+    });
+    render(<App />);
+    await openPanel();
+    await click('Delete');
+    within(panel()!).getByText(text);
+    expect(announced()).toBe(text);
+
+    await click('Cancel');
+    expect(panel()).toBeNull();
+    expect(announced()).toBe('Loading products…');
+    expect(document.activeElement).toBe(button('Add product'));
+    await second.answer(list([{ ...drill, totalQuantity: 99 }, hammer]));
+    screen.getByText('99');
+    expect(document.activeElement).toBe(button('Add product'));
+    expect(requests()).toEqual([productsUrl(), entriesUrl(5), productUrl(5), productsUrl()]);
+  });
+
+  it('keeps the confirmation when the list fails after deleting', async () => {
+    answerWith({
+      [productsUrl()]: [() => list([drill, hammer])],
+      [productUrl(5)]: [deleted],
+      [afterUrl(5)]: [() => json({}, 500), () => page([hammer], 1, 1)],
+    });
+    render(<App />);
+    await openPanel();
+    await click('Delete');
+    screen.getByText(deletedText);
+    expect(announced()).toBe('The products could not be loaded.');
+
+    await click('Try again');
+    button('Hammer');
+    screen.getByText(deletedText);
+    expect(newRows()).toEqual([]);
+  });
+
+  it('shows a name that looks like HTML as written', async () => {
+    const name = '<b>Drill</b>';
+    answerWith({
+      [productsUrl()]: [() => list([{ ...drill, name }])],
+      [productUrl(5)]: [deleted],
+      [afterUrl(5)]: [() => page([], 0, 1)],
+    });
+    render(<App />);
+    await openPanel(name);
+    expect(panel(name)).not.toBeNull();
+    await click('Delete');
+    screen.getByText(`“${name}” was deleted.`);
   });
 });
 

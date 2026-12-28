@@ -7,6 +7,7 @@ export type Announce = (text: string) => () => void;
 
 export type PagedListHandle = {
   // Repeats the current page, or goes to the page that has the item with the id `pageOf`.
+  // If that item doesn't exist, it repeats the current page without announcing "Loading…".
   reload: (pageOf?: number) => void;
 };
 
@@ -45,7 +46,8 @@ export function PagedList<T>({
   const section = useRef<HTMLElement>(null);
   const message = getMessage(answer, texts);
 
-  // "Loading…" would cut off the message that confirms the new item, but "Try again" needs it.
+  // "Loading…" would cut off the message about an item that was added, changed or deleted, but
+  // "Try again" needs it.
   const isQuiet = pageOf !== undefined && !answer && !isRetry;
   const announcement = isQuiet ? '' : message;
 
