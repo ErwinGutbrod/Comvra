@@ -35,7 +35,7 @@ The page shows the products with their total quantity, 20 per page. Select a pro
 | Error                   | The products could not be loaded. | The entries could not be loaded. |
 | The product was deleted | -                                 | This product no longer exists.   |
 
-After a change in the entries of a product, only its total is loaded again. If that fails, the total says "The total could not be loaded.", with its own "Try again".
+After a change in the entries of a product, only its total is loaded again. If that fails, the total says "The total could not be loaded.", with its own "Try again". If someone else deleted the product, it says "This product no longer exists."
 
 An error means that the API failed, or gave no valid answer within 5 seconds. To solve it:
 

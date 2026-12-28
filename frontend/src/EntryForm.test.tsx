@@ -279,6 +279,17 @@ describe('EntryForm', () => {
     },
   );
 
+  it('keeps the warning after a save that sends nothing', async () => {
+    fetchMock.mockImplementation(async () => json({}, 500));
+    open();
+    await click('Save');
+    type(cost(), '1.250');
+    await click('Save');
+    expect(errorOf(cost())).not.toBe('');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    screen.getByText(canAddTwice);
+  });
+
   it('warns after 5 seconds', async () => {
     vi.useFakeTimers();
     fetchMock.mockImplementation(neverAnswer);

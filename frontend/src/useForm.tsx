@@ -37,12 +37,13 @@ export function useForm<Field extends string>(
     if (isBusy.current) {
       return false;
     }
-    setGeneralError('');
     setFocusedError(undefined);
     if (Object.keys(newErrors).length > 0) {
       showFieldErrors(newErrors);
       return false;
     }
+    // Only now: a warning about the earlier attempt is still true if nothing is sent.
+    setGeneralError('');
     isBusy.current = true;
     setErrors({});
     setIsSaving(true);
