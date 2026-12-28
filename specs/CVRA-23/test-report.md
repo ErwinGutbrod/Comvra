@@ -5,7 +5,7 @@
 Checked on 2026-12-28, on Linux with Docker, by running the commands of `deploy/README.md` in bash. No tests were added.
 
 - **First round,** at commit c8921fa: all the criteria.
-- **Second round,** at commit d5f24d8 with the new command 5, not committed yet: only commands 1 to 10 in a new cluster, one update, and command 5 repeated. The application code and the Kubernetes files were the same.
+- **Second round,** at commit d5f24d8 with the new command 5, which was committed afterwards in d600103: only commands 1 to 10 in a new cluster, one update, and command 5 repeated. The application code and the Kubernetes files were the same.
 
 "Developer's run" means results on the same code that the tester didn't repeat. "The three ways" are the cluster, the full app on 8080 and daily development (`dotnet run` on 5080, `npm start` on 5173).
 

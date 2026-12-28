@@ -25,7 +25,7 @@
    - **First time:** 1 to 10. **Update after a change in the code:** 4, 5, 8, 9, 10, 6, 11, 7.
    - **Stop, keeping the data:** `k3d cluster stop convra`. **Start:** `k3d cluster start convra`.
    - **Delete, with all its data:** `k3d cluster delete convra`.
-5. **One exception to the agent limits:** `backend-dev` also changes `README.md`. No other file outside `backend/` and `deploy/` changes. `frontend-dev` has no work.
+5. **One exception to the agent limits:** `backend-dev` also changes `README.md`. No other file outside `backend/` and `deploy/` changes. `frontend-dev` has no work. After the review, `frontend/README.md` also got a mention of `deploy/base/web.yaml`.
 
 **Please notice:**
 
