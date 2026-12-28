@@ -87,7 +87,7 @@ Tests and documentation:
 - **The rule for CVRA-23:** the web app container removes `/api`. The Kubernetes Ingress must not remove it again.
 
 ## Open questions
-Waiting for the human. The criteria above follow the recommendations.
+Answered with the recommendations below; approved by the human on 2026-12-28.
 
 1. **Who creates the tables when the full app starts?** The API never does it, and its image has no tool for it. Without this step, a new database gives "The products could not be loaded." Recommended: the start command runs a small extra container, which applies the missing migrations and ends. Then the API starts.
    - Consequence: one command is enough, also on a PC without .NET. The rule of CVRA-14 stays: the API never changes tables, and you are the one who runs the command. But running it also updates the tables of your development database, if a migration is missing. CVRA-25 can probably reuse this container in Kubernetes.
