@@ -73,7 +73,7 @@ Jira criterion 3, probes:
 
 Jira criterion 4, usable through the Ingress:
 - **AC14** Given the app address, when a person adds, edits and deletes a product and an entry, then the screens and messages are the same as in the other two ways.
-- **AC15** Given the app address, when `/api/health` is opened, then the answer is the one of the API's `/health`. The method, body, parameters and special characters of any `/api/...` address reach the API unchanged, with `/api` removed once. Errors 400, 404 and 409 reach the browser unchanged.
+- **AC15** Given the app address, when `/api/health` is opened, then the answer is the one of the API's `/health`. The method, body, parameters and special characters of any `/api/...` address reach the API unchanged, with `/api` removed once. Errors 400, 404 and 409 reach the browser unchanged. Exception, approved with the plan: Traefik changes `//` to `/`, `/a/../b` to `/b`, and a literal `;` in the parameters to `&`. The web app sends none of them.
 - **AC16** Given a request that saves something, when the API fails or is slow, then neither the Ingress nor `web` sends it a second time.
 - **AC17** Given the API pod deleted, when Kubernetes has started another, then the app works again without restarting `web`.
 
