@@ -1,6 +1,6 @@
 # CVRA-20: test report
 
-**Final result: 41 of 41 criteria pass, without defects against the spec. AC41 rests on the developers' run of the test suites, which the tester didn't repeat. A real screen reader and Windows weren't tested.**
+**Final result: 41 of 41 criteria pass, without defects against the spec. AC41 rests on the developers' run of the test suites, which the tester didn't repeat. The human's six checks on Windows also passed, on 2026-12-28. A real screen reader wasn't tested.**
 
 Checked on 2026-12-28 at commit a84be63, on Linux, with the real stack: PostgreSQL 18 in Docker, the migration, the API in Development, the Vite development server, and Chromium through Playwright.
 
@@ -66,7 +66,7 @@ Screenshots of the real app, in the project files and not in the repository: `CV
 
 ## Not verified
 - **A real screen reader.** Only the roles, names, descriptions and status text were checked.
-- Windows and Visual Studio. The human does the checks at the end of the [spec](spec.md).
+- Windows, by the tester. The human did the checks at the end of the [spec](spec.md) there, and also added, changed and deleted a product. All passed.
 - Browsers other than Chromium.
 - Production mode by hand. The tests cover its errors.
 

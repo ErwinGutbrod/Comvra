@@ -198,7 +198,7 @@ For developers, the messages are explained in [frontend/README.md](../../fronten
 
 ## Known limits
 
-- **Windows: not checked yet.** The human does the six checks at the end of the [spec](spec.md) before merging. Result: pending.
+- **Windows:** on 2026-12-28, the human did the six checks at the end of the [spec](spec.md), and also added, changed and deleted a product. All passed.
 - **Not tested:** a real screen reader, and browsers other than Chromium on Linux.
 - There is no history of changes, and a deleted entry can't be restored. An entry can't be moved to another product.
 - An entry without a serial number can be added twice if the user saves again after no clear answer. The same happens if they change or remove the serial number before saving again.
@@ -218,7 +218,7 @@ Backend: 366 tests (55 unit and 311 integration). Frontend: 410 tests. All 41 ac
 
 ## Publishing map
 
-On 2026-12-28, the pages marked "Read" below were read again. Publish only after the merge, and link CVRA-20 and PR #14. In Confluence, link to the READMEs on develop in GitHub. Before publishing, update the Windows result in Known limits. The review of PR #14 found nothing that had to be fixed; its one optional finding was fixed.
+On 2026-12-28, the pages marked "Read" below were read again. Publish only after the merge, and link CVRA-20 and PR #14. In Confluence, link to the READMEs on develop in GitHub. The review of PR #14 found nothing that had to be fixed; its one optional finding was fixed.
 
 **Edit as HTML, and keep the dates:** CVRA-14, CVRA-16, CVRA-17, CVRA-18, CVRA-19 and the Release notes. Reading them as Markdown drops their dates. The other pages marked "Read" lose nothing.
 
