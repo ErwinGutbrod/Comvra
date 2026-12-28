@@ -1,0 +1,52 @@
+# The entrypoint of the image replaces API_URL and NGINX_LOCAL_RESOLVERS when the container starts.
+
+# The address as the browser sent it, without the first /api. With $uri, nginx would decode it.
+map $request_uri $api_path {
+    ~^/api(?<rest>/.*)$ $rest;
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+
+    # Asks again for the API's address, which changes when its container is created again.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=1s;
+    resolver_timeout 5s;
+
+    location / {
+        try_files $uri =404;
+    }
+
+    # The page names the current files of /assets/, so the browser must always check it.
+    location = / {
+        rewrite ^ /index.html last;
+    }
+    location = /index.html {
+        add_header Cache-Control no-cache;
+    }
+
+    # Their names change with their content.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Without this, nginx answers with a redirect to /api/.
+    location = /api {
+        return 404;
+    }
+
+    location /api/ {
+        if ($api_path = "") {
+            return 404;
+        }
+        proxy_pass ${API_URL}$api_path;
+        # Less than the 5 seconds that the web app waits, when the container has just stopped.
+        proxy_connect_timeout 3s;
+        # Never sends a request twice.
+        proxy_next_upstream off;
+        proxy_redirect off;
+        # More than the API accepts, so that the API gives the answer.
+        client_max_body_size 30m;
+    }
+}

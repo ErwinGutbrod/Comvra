@@ -13,7 +13,7 @@ export default defineConfig({
   retries: 0,
   forbidOnly: isCi,
   // Less than the limit of the job, so that a blocked test still leaves a report.
-  globalTimeout: isCi ? 4 * 60_000 : undefined,
+  globalTimeout: isCi ? 6 * 60_000 : undefined,
   // Windows can take about 2 seconds to give up on each request to the stopped API.
   timeout: 60_000,
   // More than the 5 seconds that the app waits for the API.

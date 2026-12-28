@@ -18,7 +18,7 @@ test('the API stops, and starts again', async ({ page, request, api }) => {
     await page.goto('/');
     await button(page, 'Drill').click();
     await expect(button(page, /^Delete entry:/)).toBeVisible();
-    await api.stop();
+    api.stop();
   });
 
   await test.step('delete the entry', async () => {
@@ -82,7 +82,7 @@ test('the API stops, and starts again', async ({ page, request, api }) => {
   });
 
   await test.step('start the API, and load the products again', async () => {
-    await api.start();
+    api.start();
     await button(page, 'Try again').click();
     await expect(page.getByRole('cell')).toHaveText(['DR-1', 'Drill', '1']);
   });

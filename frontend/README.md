@@ -29,9 +29,9 @@ On Windows, stop the web app before `npm ci`. If it is running, `npm ci` can fai
 
 ## End-to-end tests
 
-These tests use Convra as a person does, in a real browser with the web app, the API and a database. They are in `e2e/`, as `name.e2e.ts`.
+These tests use Convra as a person does, in a real browser. They build the images of the web app, the API and the migrations, and start the full app from them, with its own empty database. They are in `e2e/`, as `name.e2e.ts`.
 
-They need Node, the .NET 10 SDK, and Docker running. Then run these commands from the `frontend/` folder, in PowerShell or Linux:
+They need Node, and Docker running. Then run these commands from the `frontend/` folder, in PowerShell or Linux:
 
 | Task                                        | Command                                          |
 | ------------------------------------------- | ------------------------------------------------ |
@@ -39,7 +39,7 @@ They need Node, the .NET 10 SDK, and Docker running. Then run these commands fro
 | Run one file, for example `products.e2e.ts` | `npm run e2e products`                           |
 | Open the report of the last run             | `npx playwright show-report test-results/report` |
 
-The first run is slower, because it downloads the browser and the database image. The tests start their own database, API and web app on free ports, and stop them at the end. They don't use your development data, `.env` or `.env.local`, and the development app can keep running, also from Visual Studio. Two runs at once on the same computer aren't supported.
+The first run is slower, because it downloads the browser and the base images. A run after a change in the code builds the images again. The tests use free ports, and at the end they remove their containers, data and images. Docker keeps the base images and its build cache, which make the next run faster. The tests don't use your development data, `.env` or `.env.local`. The full app and the development app can keep running, also from Visual Studio. Two runs at once on the same computer aren't supported.
 
 **When a test fails**, the output names the test and the step. The report also has a picture of the screen, and a trace, which is a recording of each step. For a failure on GitHub:
 
@@ -47,17 +47,10 @@ The first run is slower, because it downloads the browser and the database image
 2. Extract it into a new folder.
 3. Run `npx playwright show-report` with the path of that folder.
 
-**If a run is cut off**, for example by closing the window, its database and API can stay. The next run removes the database and works. To remove them by hand:
+**If a run is cut off**, for example by closing the window, its containers, data and images can stay. The next run removes them and works. To remove them by hand:
 
 ```
-# The database, in PowerShell or Linux
-docker rm --force convra-e2e
-
-# The API, in PowerShell
-Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%Convra.Api.dll --urls%' AND Name = 'dotnet.exe'" | Invoke-CimMethod -MethodName Terminate
-
-# The API, in Linux
-pkill -f "Convra.Api.dll --urls"
+docker compose --project-name convra-e2e --profile app down --volumes --remove-orphans --rmi local
 ```
 
 ## Inventory list
@@ -73,7 +66,7 @@ The page shows the products with their total quantity, 20 per page. Select a pro
 
 After a change in the entries of a product, only its total is loaded again. If that fails, the total says "The total could not be loaded.", with its own "Try again". If someone else deleted the product, it says "This product no longer exists."
 
-An error means that the API failed, or gave no valid answer within 5 seconds. To solve it:
+An error means that the API failed, or gave no valid answer within 5 seconds. To solve it in the full app, see "Run the full app" in the [README of the repository](../README.md#run-the-full-app). In the development app:
 
 1. Start the database and the API, and apply the migrations; see [backend/README.md](../backend/README.md).
 2. Open `http://localhost:5173/api/health`. "Healthy" means that the API reaches the database, but not that the migrations are applied.
@@ -179,6 +172,12 @@ An error in a field is shown below it. The other messages are:
 
 To change it, run `cp .env.example .env.local`, which works in PowerShell and Linux, edit the copy and restart the app.
 
-The browser calls `/api/...` on the app's own address, and the development server removes `/api` and forwards the rest to `API_URL`. The built files need a server with the same rule, which CVRA-22 adds.
+The browser calls `/api/...` on the app's own address, and the development server removes `/api` and forwards the rest to `API_URL`. In the image, nginx has the same rule.
+
+The image also has a setting named `API_URL`, with other rules. The root `compose.yaml` sets it for the full app, so you only need it to run the image in another way:
+
+| Variable  | Default        | Rules                                                                                                                                                                                                                                                                                    |
+| --------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_URL` | None, required | Read when the container starts, so another address doesn't need another build. It is `http://` and a host, with an optional port, and without a path or a final slash, for example `http://api:8080`. A value that is missing or wrong stops the container, and its log names `API_URL`. |
 
 Never put secrets in variables that start with `VITE_`: Vite copies them into the public JavaScript.

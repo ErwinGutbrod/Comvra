@@ -26,6 +26,8 @@ PostgreSQL 18 runs in Docker. Run these commands from the repository root; they 
 | Stop, keeping the data | `docker compose down` |
 | Reset, **deleting all the data** | `docker compose down -v` |
 
+If the [full app](../README.md#run-the-full-app) is running, use its own stop and reset commands: these leave its API and web app running.
+
 Use only letters and digits in the password, because Compose and the API read other characters differently.
 
 **Change the port**, for example because another PostgreSQL uses 5432: edit `POSTGRES_PORT` in `.env`, writing only the number, then run the start command and restart the API.
@@ -35,11 +37,15 @@ Use only letters and digits in the password, because Compose and the API read ot
 1. With the database running, run `docker compose exec database psql -U convra -c "ALTER USER convra PASSWORD 'NewPassword'"`, with your new password.
 2. Put the same password in `.env` and restart the API.
 
+If you use the full app, also run [its start command](../README.md#run-the-full-app) again, in both cases.
+
 After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. The next one is correct. The same can happen to the inventory list: press "Try again".
 
 ### Tables
 
-The API doesn't create or change tables. Apply the migrations yourself after you create or reset the database, and after you get code with a new migration. The database must be running. On Windows, stop the API first, because it locks the files that the command builds.
+The API doesn't create or change tables. The [full app](../README.md#run-the-full-app) applies the missing migrations each time you run its start command, also to your development data, because it is the same database.
+
+For daily development, apply the migrations yourself after you create or reset the database, and after you get code with a new migration. The database must be running. On Windows, stop the API first, because it locks the files that the command builds.
 
 | Task | Command |
 |---|---|
@@ -189,3 +195,9 @@ Set them as environment variables. In Development, the `POSTGRES_*` values can a
 - The defaults of `URLS` and the log level are in `src/Convra.Api/appsettings.json`.
 - Use `URLS`, not `ASPNETCORE_URLS`, which has no effect here because `appsettings.json` has priority over it.
 - The start command always uses Development. To run as Production, add `--no-launch-profile`.
+
+**In the image of the API**, which the full app uses:
+
+- `URLS` is `http://+:8080`, and the environment is Production.
+- It doesn't read `.env`. Compose reads that file and gives the password to the container. The host is `database`, and the port is always 5432.
+- The logs of `api` and `migrations` show that `libgssapi_krb5.so.2` can't be loaded. This is expected and does no harm: Convra signs in to the database with a password, and doesn't need that library.
