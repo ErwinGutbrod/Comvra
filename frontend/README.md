@@ -23,7 +23,7 @@ Run them from the `frontend/` folder.
 
 The app opens at `http://localhost:5173`. The start command doesn't open a browser. If the port is in use, it stops with an error.
 
-If PowerShell blocks `npm`, use `npm.cmd` instead, for example `npm.cmd start`.
+If PowerShell blocks `npm` or `npx`, use `npm.cmd` or `npx.cmd` instead, for example `npm.cmd start`.
 
 ## End-to-end tests
 
