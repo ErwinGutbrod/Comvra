@@ -34,7 +34,7 @@ test('add, edit and delete a product', async ({ page }) => {
     await page.getByLabel('Name (required)').fill('Hammer drill');
     await page.getByLabel('Description (optional)').fill('With a case');
     await button(page, 'Save').click();
-    await expect(message(page, '“Hammer drill” was broken on purpose.')).toBeVisible();
+    await expect(message(page, '“Hammer drill” was saved.')).toBeVisible();
     await expect(cells).toHaveText(['HD-2', 'Hammer drill', '0']);
   });
 
