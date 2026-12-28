@@ -1,0 +1,12 @@
+# Only what the build needs, so that no secret, test or build output gets in.
+*
+!package.json
+!package-lock.json
+!index.html
+!tsconfig*.json
+!vite.config.ts
+!apiUrl.ts
+!src
+!nginx
+**/*.test.ts
+**/*.test.tsx

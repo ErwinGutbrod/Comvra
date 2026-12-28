@@ -1,119 +1,27 @@
 import { test as base, type APIRequestContext, type Page } from '@playwright/test';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
-import path from 'node:path';
-import { createLogger, createServer } from 'vite';
-import { containerName } from './globalSetup.ts';
+import { compose } from './globalSetup.ts';
 
 export { expect } from '@playwright/test';
 
-class Api {
-  // 0 is any free port. After the first start, it is always the same one.
-  private port = 0;
-  private process?: ChildProcess;
+const api = {
+  stop() {
+    compose('rm', '--stop', '--force', 'api');
+  },
+  /** Creates the container again, with another address, as after an update. */
+  start() {
+    // Takes the old address, so that the new container gets another one.
+    compose('run', '--detach', '--no-deps', '--entrypoint=sleep', 'api', '300');
+    compose('up', '--detach', '--no-deps', '--wait', 'api');
+  },
+};
 
-  get url() {
-    return `http://127.0.0.1:${this.port}`;
-  }
-
-  async start() {
-    // Not `dotnet run`, which on Windows would leave the API running when it is stopped.
-    const api = spawn('dotnet', ['Convra.Api.dll', '--urls', this.url], {
-      cwd: process.env.E2E_API_FOLDER,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    this.process = api;
-    this.port = await readPort(api);
-  }
-
-  async stop() {
-    const api = this.process;
-    if (api?.pid && api.exitCode === null && api.signalCode === null) {
-      const exit = once(api, 'exit');
-      api.kill('SIGKILL');
-      await exit;
-    }
-  }
-}
-
-// Waits until the API writes its address in the log.
-function readPort(api: ChildProcess) {
-  return new Promise<number>((resolve, reject) => {
-    let log = '';
-    const timer = setTimeout(() => api.kill('SIGKILL'), 30_000);
-    const read = (text: Buffer) => {
-      log += text.toString();
-      const address = /Now listening on: http:\/\/127\.0\.0\.1:(\d+)\s/.exec(log);
-      if (address) {
-        clearTimeout(timer);
-        resolve(Number(address[1]));
-      }
-    };
-    api.stdout!.on('data', read);
-    api.stderr!.on('data', read);
-    api.once('error', reject);
-    // Not `exit`, which can arrive before the end of the log.
-    api.once('close', () => {
-      clearTimeout(timer);
-      reject(new Error(`The API didn't start. Its log:\n${log}`));
-    });
-  });
-}
-
-async function startWebApp(apiUrl: string) {
-  // The environment has priority over `.env.local`.
-  process.env.API_URL = apiUrl;
-  const root = path.join(import.meta.dirname, '..');
-  const logger = createLogger('error');
-  const { error } = logger;
-  logger.error = (message, options) => {
-    // Expected when a test stops the API.
-    if (!message.includes('http proxy error')) {
-      error(message, options);
-    }
-  };
-  const server = await createServer({
-    root,
-    configFile: path.join(root, 'vite.config.ts'),
-    cacheDir: path.join(root, 'test-results', 'vite'),
-    customLogger: logger,
-    // Editing a file doesn't reload the page in a test.
-    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-  });
-  await server.listen();
-  const { port } = server.httpServer!.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
-}
-
-type WorkerFixtures = { api: Api; webAppUrl: string };
-
-export const test = base.extend<{ emptyTables: void }, WorkerFixtures>({
-  api: [
-    async ({}, use) => {
-      const api = new Api();
-      try {
-        await api.start();
-        await use(api);
-      } finally {
-        await api.stop();
-      }
-    },
-    { scope: 'worker' },
-  ],
-  webAppUrl: [
-    async ({ api }, use) => {
-      const webApp = await startWebApp(api.url);
-      await use(webApp.url);
-      await webApp.close();
-    },
-    { scope: 'worker' },
-  ],
-  baseURL: ({ webAppUrl }, use) => use(webAppUrl),
+export const test = base.extend<{ api: typeof api; emptyTables: void }>({
+  api: ({}, use) => use(api),
+  baseURL: ({}, use) => use(process.env.E2E_WEB_URL),
   emptyTables: [
     async ({}, use) => {
       const sql = 'TRUNCATE products, inventory_entries RESTART IDENTITY';
-      execFileSync('docker', ['exec', containerName, 'psql', '-U', 'convra', '-c', sql]);
+      compose('exec', '-T', 'database', 'psql', '-U', 'convra', '-c', sql);
       await use();
     },
     { auto: true },
