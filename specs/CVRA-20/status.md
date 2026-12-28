@@ -1,6 +1,6 @@
 # CVRA-20 status
 
-Phase: review. All 41 criteria passed (see [test-report.md](test-report.md)). The reviewer checks the pull request.
+Phase: ready to publish. All 41 criteria passed (see [test-report.md](test-report.md)), and the review of PR #14 found nothing that must be fixed. Its one optional finding was fixed. Waiting for the human's checks on Windows and the merge.
 
 Approvals:
 - Spec: approved by the human on 2026-12-27, with the recommended answers to the five open questions, and pushes from the cloud session to this branch.
