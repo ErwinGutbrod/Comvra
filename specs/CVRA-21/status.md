@@ -1,7 +1,7 @@
 # CVRA-21 status
 
-Phase: spec waiting for approval. See [spec.md](spec.md), with four open questions for the human.
+Phase: plan in progress. See [spec.md](spec.md).
 
 Approvals:
-- Spec: pending.
-- Plan: not started.
+- Spec: approved by the human on 2026-12-28, with the recommended answers to the four open questions, and pushes from the cloud session to this branch.
+- Plan: pending.

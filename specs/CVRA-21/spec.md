@@ -72,7 +72,7 @@ All criteria:
 - **The first run on a computer:** it is slower, because it downloads the browser and the database image.
 
 ## Open questions
-Answer each one with "yes" to the recommendation, or choose the alternative.
+Answered with the recommendations below; approved by the human on 2026-12-28.
 
 1. **Is it a new check, or part of an existing one?** Recommended: a new, separate check, next to `frontend` and `backend`.
    - Consequence: the pull request shows at once whether a flow is broken, and the checks run at the same time. **Estimate, not measured:** it adds 2 to 3 billed minutes to the current 3, so a run costs 5 to 6. The 2,000 free minutes are then enough for about 330 to 400 runs per month, instead of about 660.
