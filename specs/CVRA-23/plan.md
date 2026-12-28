@@ -13,7 +13,7 @@
    | 2 | Create the namespace | `kubectl --context k3d-convra create namespace convra` |
    | 3 | Copy the password | `kubectl --context k3d-convra -n convra create secret generic database --from-env-file .env` |
    | 4 | Build the images | `docker compose --profile app build` |
-   | 5 | Load the images | `k3d image import --cluster convra convra-api convra-migrations convra-web` |
+   | 5 | Load the images | `k3d image import --mode direct --cluster convra convra-api convra-migrations convra-web` |
    | 6 | Deploy | `kubectl --context k3d-convra apply -k deploy/base` |
    | 7 | Wait until it is ready | `kubectl --context k3d-convra -n convra rollout status "statefulset,deployment" --timeout 5m` |
    | 8 | Create or update the tables | `kubectl --context k3d-convra -n convra replace --force -f deploy/migrations.yaml` |
@@ -21,6 +21,7 @@
    | 10 | See if it worked | `kubectl --context k3d-convra -n convra wait --for condition=Complete --timeout 10s job/migrations` |
    | 11 | Start new pods, only in an update | `kubectl --context k3d-convra -n convra rollout restart deployment` |
 
+   - **Changed after the review:** command 5 has `--mode direct`. Without it, k3d 5.9.0 can fail to load the images and still say that it worked.
    - **First time:** 1 to 10. **Update after a change in the code:** 4, 5, 8, 9, 10, 6, 11, 7.
    - **Stop, keeping the data:** `k3d cluster stop convra`. **Start:** `k3d cluster start convra`.
    - **Delete, with all its data:** `k3d cluster delete convra`.

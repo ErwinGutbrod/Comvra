@@ -174,7 +174,7 @@ To change it, run `cp .env.example .env.local`, which works in PowerShell and Li
 
 The browser calls `/api/...` on the app's own address, and the development server removes `/api` and forwards the rest to `API_URL`. In the image, nginx has the same rule.
 
-The image also has a setting named `API_URL`, with other rules. The root `compose.yaml` sets it for the full app, so you only need it to run the image in another way:
+The image also has a setting named `API_URL`, with other rules. The root `compose.yaml` sets it for the full app, and `deploy/base/web.yaml` for the local cluster, so you only need it to run the image in another way:
 
 | Variable  | Default        | Rules                                                                                                                                                                                                                                                                                    |
 | --------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

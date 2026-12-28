@@ -1,8 +1,11 @@
 # CVRA-23: test report
 
-**Result: the 20 criteria pass on Linux, AC8 only since a correction of `deploy/README.md`. Before it, 19 passed: once, command 5 didn't load the new images, but k3d said that it did, and the update ended without an error with the old version running. The guide now says to run command 5 again if it shows `ERRO`. No application code or Kubernetes file needed a change.**
+**Result: the 20 criteria pass on Linux, AC8 only since command 5 of `deploy/README.md` was corrected. In the first round, 19 passed: once, command 5 didn't load the new images, but k3d said that it did, and the update ended without an error with the old version running. Command 5 now has `--mode direct`, and in the second round the whole update worked. No application code or Kubernetes file needed a change.**
 
-Checked on 2026-12-28 at commit c8921fa, before the correction, which changes only text, on Linux with Docker, by running the commands of `deploy/README.md` in bash. No tests were added.
+Checked on 2026-12-28, on Linux with Docker, by running the commands of `deploy/README.md` in bash. No tests were added.
+
+- **First round,** at commit c8921fa: all the criteria.
+- **Second round,** at commit d5f24d8 with the new command 5, not committed yet: only commands 1 to 10 in a new cluster, one update, and command 5 repeated. The application code and the Kubernetes files were the same.
 
 "Developer's run" means results on the same code that the tester didn't repeat. "The three ways" are the cluster, the full app on 8080 and daily development (`dotnet run` on 5080, `npm start` on 5173).
 
@@ -15,7 +18,7 @@ Checked on 2026-12-28 at commit c8921fa, before the correction, which changes on
 | AC5 | Pass | The files have the four kinds of objects and no password. Without the Secret, the API and the database waited with `CreateContainerConfigError`, and `describe pods` said `secret "database" not found`. After command 3 they continued by themselves |
 | AC6 | Pass | In the pods, every process of the API runs as 1654, of the database as 999 and of `web` as 101. The migrations image sets 1654. The four pods have `runAsNonRoot` |
 | AC7 | Pass | A dump of the database was identical after deleting its pod, and after stop and start. The app returned 29 seconds after the start command. Restarting the cluster's containers also kept a product. **Windows pending:** restarting Docker Desktop |
-| AC8 | Pass, after the correction | It failed once. See "Update" |
+| AC8 | Pass in the second round | It failed once in the first round, with the old command 5. See "Update" |
 | AC9 | Pass | `POSTGRES_PORT` is 5432 in the API's pod, without variables of the Convra Services. `/api/health` is "Healthy" |
 | AC10 | Pass | See "Tables" |
 | AC11 | Pass | `HealthTests`: developer's run, 55 unit and 313 integration tests. By hand, without the database, the API pod wasn't restarted and `/health` gave 503 to its probe |
@@ -27,21 +30,27 @@ Checked on 2026-12-28 at commit c8921fa, before the correction, which changes on
 | AC17 | Pass | After deleting the API pod, the first request worked. `web` was the same pod |
 | AC18 | Pass. **Windows pending** | See "The three ways at the same time" |
 | AC19 | Pass | Existing cluster: the two commands, in order, moved it to 8082 and the data stayed. New cluster: 8090 in command 1. The README says that the data stays |
-| AC20 | Pass | See "READMEs and checks" |
+| AC20 | Pass | See "READMEs and checks". In the second round, commands 1 to 10 worked in a new cluster with the new command 5 |
 
 ## Update (AC8)
 
-The change was a new title of the page, another text in the API's 404, and a migration, in a copy outside the repository.
+The change was a new title of the page and another text in the API's 404, in a copy outside the repository. The first round also had a migration.
 
-| Run | Result |
-|---|---|
-| First | **All the commands ended with code 0, but the old version stayed.** Command 5 showed `ERRO ... ctr: open /k3d/images/k3d-convra-images-....tar: no such file or directory`, and then "Successfully imported 3 image(s) into 1 cluster(s)" |
-| Second | The new title, the new text and the new table appeared. The products were the same |
+| Round | Command 5 | Result |
+|---|---|---|
+| First, update 1 | Without `--mode direct` | **All the commands ended with code 0, but the old version stayed.** Command 5 showed `ERRO ... ctr: open /k3d/images/k3d-convra-images-....tar: no such file or directory`, and then "Successfully imported 3 image(s) into 1 cluster(s)" |
+| First, update 2 | The same | The new title, the new text and the new table appeared. The products were the same |
+| Second | With `--mode direct` | The new title and the new text appeared. The saved product and its entry were the same |
 
-- **How often:** 1 of about 65 runs of command 5, on this computer. It couldn't be repeated on purpose, also with a busy processor. How often it happens on Windows isn't known.
-- **Cause, from reading the source of k3d 5.9.0:** when an image can't be loaded into the cluster, k3d writes the error and still ends with success. This is certain. Probably, it also started to load the file before it was saved: it checks a command so soon that "not started" looks like "finished".
-- **What helps:** running command 5 again. It worked at once.
-- **Correction:** `deploy/README.md` now says so below the commands, and in the row "The change in the code doesn't appear". The update wasn't repeated after it, because the solution was already tried.
+- **How often the old command failed:** 1 of about 65 runs, on this computer. The tester couldn't repeat it on purpose.
+- **The new command:** 14 of 14 runs loaded the three images. In 12 of them, two versions took turns, and each time the images in the cluster were compared with the ones on the computer.
+- **Cause, from reading the source of k3d 5.9.0:** by default, when an image can't be loaded into the cluster, k3d writes the error and still ends with success. This is certain. Probably, it also started to load the file before it was saved, because it checks each step too soon.
+
+**What the reviewer found,** in [PR #17](https://github.com/ErwinGutbrod/Convra/pull/17#pullrequestreview-6534335631). The tester didn't repeat it:
+
+- With a copy of k3d changed to check too soon, the old command could load nothing and show only "Successfully imported", without `ERRO`. The first correction, a warning about `ERRO`, wasn't enough for that.
+- When the load was forced to fail, the old command ended with code 0. With `--mode direct`, it ended with code 1, and in the changed copy it showed `ERRO` and no "Successfully imported".
+- With the normal k3d, `--mode direct` loaded the three images in 40 of 40 runs.
 
 ## Tables (AC10)
 
@@ -78,11 +87,11 @@ The full app and daily development ran during all the tests, while two clusters 
 
 ## Observation
 
-**After the database returns, "Try again" can fail more than once:** up to 3 times here, during 1 to 5 seconds. `backend/README.md` says that only the first request can fail. `deploy/README.md` now says to wait some seconds, or to press "Try again" more than once.
+**After the database returns, "Try again" can fail more than once:** up to 3 times here, during 1 to 5 seconds. `backend/README.md` said that only the first request can fail. Both guides were corrected.
 
 ## Limits
 
-- **Only Windows can prove:** installing k3d, the commands in PowerShell 5.1, k3d's own helper images, and restarting Docker Desktop. The steps are in the [spec](spec.md#what-the-human-checks-on-windows-before-merging). In step 4, look for `ERRO` in the output of command 5.
+- **Only Windows can prove:** installing k3d, the commands in PowerShell 5.1, k3d's own helper images, and restarting Docker Desktop. The steps are in the [spec](spec.md#what-the-human-checks-on-windows-before-merging). `--mode direct` wasn't tried on Windows either. In step 4, command 5 must end with "Successfully imported" and without `ERRO`. If it shows `ERRO`, run it again.
 - **Different from a normal PC:** the network here refuses k3d's two helper images, so they were built from its source, and k3d too. The cluster needed extra options for the proxy, cgroups version 1 and process priorities. The images were built from base images with the proxy's certificate.
 - **`npm run e2e` as one command** wasn't run, because it downloads a browser. `npx playwright test` was used, with another build of Chromium.
 - **Restarting Docker itself** wasn't tried here, because other work used it. The plan's trial did it.

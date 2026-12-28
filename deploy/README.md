@@ -34,7 +34,7 @@ Run them one at a time from the repository root; they work in PowerShell and Lin
 | 2 | Create the namespace | `kubectl --context k3d-convra create namespace convra` |
 | 3 | Copy the password | `kubectl --context k3d-convra -n convra create secret generic database --from-env-file .env` |
 | 4 | Build the images | `docker compose --profile app build` |
-| 5 | Load the images | `k3d image import --cluster convra convra-api convra-migrations convra-web` |
+| 5 | Load the images | `k3d image import --mode direct --cluster convra convra-api convra-migrations convra-web` |
 | 6 | Deploy | `kubectl --context k3d-convra apply -k deploy/base` |
 | 7 | Wait until it is ready | `kubectl --context k3d-convra -n convra rollout status "statefulset,deployment" --timeout 5m` |
 | 8 | Create or update the tables | `kubectl --context k3d-convra -n convra replace --force -f deploy/migrations.yaml` |
@@ -44,7 +44,7 @@ Run them one at a time from the repository root; they work in PowerShell and Lin
 
 - **First time:** run 1 to 10, in order.
 - **Update after a change in the code:** run 4, 5, 8, 9, 10, 6, 11 and 7, in that order. The app can fail for a few seconds.
-- **If command 5 shows `ERRO`, run it again before continuing**, even if it ends with "Successfully imported". Otherwise, the old version keeps running.
+- **If command 5 shows `ERRO`, run it again before continuing.** Otherwise, the old version keeps running. Keep `--mode direct`: without it, k3d can say "Successfully imported" when it loaded nothing.
 
 Command 9 ends with "Done.", and command 10 with "condition met". Then open `http://localhost:8081`. After the first deployment, the page can need one more minute, while the cluster installs Traefik, the program that receives the requests.
 
