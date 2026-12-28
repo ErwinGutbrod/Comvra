@@ -108,6 +108,7 @@ When the check `e2e` fails on a pull request:
 | Problem | What to do |
 |---|---|
 | "Docker is needed." or "The .NET 10 SDK is needed." | Install or start it, and run the tests again |
+| On Windows, `npm ci` fails with `EPERM` | A running web app locks its files. Stop it, and run `npm ci` again |
 | "The API didn't start." | Read the API's log, below the message |
 | The log shows that Docker Hub or a package or browser server didn't answer | The code may be correct. Run the check again from its page on GitHub |
 | A run was cut off, for example by closing the window | Run the tests again: it works. To remove what stayed, see [End-to-end tests](../../frontend/README.md#end-to-end-tests) |
@@ -115,7 +116,7 @@ When the check `e2e` fails on a pull request:
 
 ## Known limits
 
-- **Windows: to be updated.** The human's checks are pending: the tests with the API open in Visual Studio, and that nothing stays in Docker Desktop. Until then, the tests are proven only on Linux.
+- **Windows** was checked by the human on 2026-12-28, and the tests worked as expected. Not tried there: Ctrl+C, a run that is killed, and the PowerShell clean-up command.
 - **The report of a failed run on GitHub** was uploaded in a test, but not downloaded and opened. The same report made locally opens correctly.
 - **Monthly limit:** a run now uses 6 billed minutes, so the 2,000 free minutes are enough for about 330 runs per month. Measured on the first run of PR #15:
 
@@ -137,7 +138,7 @@ End-to-end: 6 tests. Frontend: 415 tests. The backend didn't change.
 
 ## Publishing map
 
-On 2026-12-28, the pages marked "Read" were read. Publish only after the merge, and link CVRA-21 and PR #15. In Confluence, link to the READMEs on develop in GitHub. Before publishing, replace the "to be updated" limit about Windows with the result.
+On 2026-12-28, the pages marked "Read" were read. Publish only after the merge, and link CVRA-21 and PR #15. In Confluence, link to the READMEs on develop in GitHub.
 
 **Edit as HTML, and keep the dates:** CVRA-10, CVRA-12, CVRA-15, CVRA-16, CVRA-20 and the Release notes. Reading them as Markdown drops their dates. Architecture and the Repository guide lose nothing.
 

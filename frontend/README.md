@@ -25,6 +25,8 @@ The app opens at `http://localhost:5173`. The start command doesn't open a brows
 
 If PowerShell blocks `npm` or `npx`, use `npm.cmd` or `npx.cmd` instead, for example `npm.cmd start`.
 
+On Windows, stop the web app before `npm ci`. If it is running, `npm ci` can fail with `EPERM`, because Windows locks files in use.
+
 ## End-to-end tests
 
 These tests use Convra as a person does, in a real browser with the web app, the API and a database. They are in `e2e/`, as `name.e2e.ts`.

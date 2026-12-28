@@ -1,6 +1,6 @@
 # CVRA-21: test report
 
-**Result: all 17 criteria pass, and no defects were found. AC10 to AC12 passed on Linux; the human checks them on Windows before merging.**
+**Result: all 17 criteria pass, and no defects were found. AC10 to AC12 were tested in detail on Linux, and the human's check on Windows passed on 2026-12-28.**
 
 Checked on 2026-12-28 at commit 63074c6, on Linux, in a copy outside the repository. No tests were added, because none were missing. The checks on GitHub were read on the same day, on [PR #15](https://github.com/ErwinGutbrod/Convra/pull/15).
 
@@ -18,7 +18,7 @@ Checked on 2026-12-28 at commit 63074c6, on Linux, in a copy outside the reposit
 | AC8 | Pass | See "The run that failed". GitHub showed `e2e` as failed, and still reported the pull request as mergeable, with state "unstable" and not "blocked" |
 | AC9 | Pass | See "Time on GitHub": 2 billed minutes, with a limit of 6 minutes for the job |
 | AC10 | Pass on Linux | The `POSTGRES_*` variables had the address and the real password of the development database, `.env` too, and `.env.local` had the address of the development API. After runs that passed and failed, a dump of the database was identical |
-| AC11 | Pass on Linux. Windows: the human | The same runs, with the development app running. It still answered with its products, it didn't restart, and the files of its normal build had the same content and dates |
+| AC11 | Pass. Windows: the human's check | The same runs, with the development app running. It still answered with its products, it didn't restart, and the files of its normal build had the same content and dates |
 | AC12 | Pass on Linux | See "Runs that end early" |
 | AC13 | Pass | `errors.e2e.ts` passed. It really stops the API process, checks each message and what was typed, and then "Try again" and "Save" work |
 | AC14 | Pass | `errors.e2e.ts` passed. It checks the complete warning, and that the entry was really added |
@@ -62,7 +62,7 @@ The tester changed the 30 texts of the spec's table that are in the web app, one
 
 ## Limits
 
-- **Windows:** file locks, Visual Studio, Ctrl+C and the PowerShell cleanup command weren't tested.
+- **Windows:** the human followed the steps of the spec and reported that the tests work as expected. `npm ci` first failed with `EPERM`, because running programs locked its files, and worked after closing them. Ctrl+C, a killed run and the PowerShell cleanup command weren't reported.
 - **`npm run e2e` as one command** was proven only on GitHub. The site that has the browser is blocked in the environment of the tester, so locally `npx playwright test` was used, with another build of Chromium.
 - **The report downloaded from GitHub** was not opened.
 - **Not checked in a browser with the API stopped:** saving changes of a product or an entry. The component tests check those messages.
