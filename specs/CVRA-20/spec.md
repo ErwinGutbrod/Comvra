@@ -129,7 +129,7 @@ All criteria:
 - **A text that looks like HTML:** it is shown as written.
 
 ## Open questions
-Waiting for the human's answers.
+Answered with the recommendations below; approved by the human on 2026-12-27.
 
 1. **Where do the entry form and the confirmation open?** Recommended: above the list, in the same place as those of a product.
    - Consequence: there is one place for every form, and changing page doesn't lose what was typed. For a product low in the list, the page moves up to the form and back down after saving, so the title names the product.

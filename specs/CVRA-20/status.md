@@ -1,7 +1,7 @@
 # CVRA-20 status
 
-Phase: spec waiting for approval. The human answers the five open questions in [spec.md](spec.md) and approves it. Then the architect writes the plan.
+Phase: plan. The spec is approved, and the architect writes the plan.
 
 Approvals:
-- Spec: not approved yet.
+- Spec: approved by the human on 2026-12-27, with the recommended answers to the five open questions, and pushes from the cloud session to this branch.
 - Plan: not written yet.
