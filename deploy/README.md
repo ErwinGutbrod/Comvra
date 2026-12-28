@@ -44,6 +44,7 @@ Run them one at a time from the repository root; they work in PowerShell and Lin
 
 - **First time:** run 1 to 10, in order.
 - **Update after a change in the code:** run 4, 5, 8, 9, 10, 6, 11 and 7, in that order. The app can fail for a few seconds.
+- **If command 5 shows `ERRO`, run it again before continuing**, even if it ends with "Successfully imported". Otherwise, the old version keeps running.
 
 Command 9 ends with "Done.", and command 10 with "condition met". Then open `http://localhost:8081`. After the first deployment, the page can need one more minute, while the cluster installs Traefik, the program that receives the requests.
 
@@ -95,7 +96,7 @@ Daily development and the full app read the same `.env`, but have another databa
 | Logs | `kubectl --context k3d-convra -n convra logs deployment/api`, or `deployment/web`, `statefulset/database`, `job/migrations` |
 | Stop only the database | `kubectl --context k3d-convra -n convra scale statefulset/database --replicas 0`. Start it with `--replicas 1` |
 
-While the database is stopped, the API gets no requests, so `/api/health` gives a 502 from the web app. The API isn't restarted.
+While the database is stopped, the API gets no requests, so `/api/health` gives a 502 from the web app. The API isn't restarted. After you start the database again, wait some seconds, or press "Try again" more than once.
 
 ## Solve problems
 
@@ -106,5 +107,5 @@ While the database is stopped, the API gets no requests, so `/api/health` gives 
 | The page opens, but the lists show an error | The tables are missing. Run commands 8 to 10 |
 | Command 10 says "timed out" | The migration failed. The reason is in command 9. Solve it and run 8 to 10 again |
 | "password authentication failed" | The password in `.env` isn't the one of the database: see [Change the password](#change-the-password) |
-| The change in the code doesn't appear | Run all the update steps. Loading an image isn't enough |
+| The change in the code doesn't appear | Run all the update steps, and check that command 5 doesn't show `ERRO`. Loading an image isn't enough |
 | The port is refused when creating the cluster | If it is 8081, use another number. If it is 6550, change `hostPort` in `cluster.yaml` |
