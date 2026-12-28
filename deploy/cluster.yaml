@@ -1,0 +1,17 @@
+# The local cluster. The port of the app is in the command that creates it: see README.md.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: convra
+image: rancher/k3s:v1.36.8-k3s1
+# The port that manages the cluster. Without hostIP, other computers could reach it.
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+options:
+  k3d:
+    timeout: 5m
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    # Another cluster may be the selected one. Every command names its cluster.
+    switchCurrentContext: false

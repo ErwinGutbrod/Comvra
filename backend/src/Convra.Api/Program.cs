@@ -48,6 +48,9 @@ app.MapHealthChecks("/health", new HealthCheckOptions
         }),
 });
 
+// Only that the API answers. It runs no checks, so a database problem doesn't restart the API.
+app.MapHealthChecks("/alive", new HealthCheckOptions { Predicate = _ => false });
+
 app.MapInventory();
 
 if (app.Environment.IsDevelopment())

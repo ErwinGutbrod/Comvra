@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+spec:
+  selector:
+    app.kubernetes.io/name: database
+  ports:
+    - port: 5432
+---
+# Not a Deployment: that can start a second PostgreSQL on the same data while the first one ends.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: database
+spec:
+  serviceName: database
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: database
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: database
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # The user postgres of the image, which starts as root by default.
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: database
+          image: postgres:18
+          env:
+            - name: POSTGRES_DB
+              value: convra
+            - name: POSTGRES_USER
+              value: convra
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: database
+                  key: POSTGRES_PASSWORD
+          ports:
+            - containerPort: 5432
+          # Over TCP, because the image first runs a temporary server that listens only on a socket.
+          # There is no liveness probe: Kubernetes already restarts it if the process ends, and a
+          # restart during a slow recovery would make it start again.
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, convra, -d, convra]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # From version 18 on, the image keeps its data in a subfolder of this path.
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: temporary
+              mountPath: /var/run/postgresql
+              subPath: run
+            - name: temporary
+              mountPath: /tmp
+              subPath: tmp
+      volumes:
+        - name: temporary
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

@@ -1,0 +1,55 @@
+# Creates or updates the tables once, and ends. It isn't part of base/: README.md has its command.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrations
+spec:
+  # Don't repeat a migration that failed.
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrations
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrations
+          image: convra-migrations:latest
+          imagePullPolicy: Never
+          env:
+            - name: POSTGRES_HOST
+              value: database
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: database
+                  key: POSTGRES_PASSWORD
+            # Where the program unpacks its files, because the rest of the disk is read-only.
+            - name: DOTNET_BUNDLE_EXTRACT_BASE_DIR
+              value: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: temporary
+              mountPath: /tmp
+      volumes:
+        - name: temporary
+          emptyDir: {}

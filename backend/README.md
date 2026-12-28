@@ -43,7 +43,7 @@ After the database restarts, the first `/health` request can still answer "Unhea
 
 ### Tables
 
-The API doesn't create or change tables. The [full app](../README.md#run-the-full-app) applies the missing migrations each time you run its start command, also to your development data, because it is the same database.
+The API doesn't create or change tables. The [full app](../README.md#run-the-full-app) applies the missing migrations each time you run its start command, also to your development data, because it is the same database. The [local cluster](../deploy/README.md) has its own database, and its own command that creates and updates the tables.
 
 For daily development, apply the migrations yourself after you create or reset the database, and after you get code with a new migration. The database must be running. On Windows, stop the API first, because it locks the files that the command builds.
 
@@ -89,6 +89,7 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 |---|---|
 | `http://localhost:5080/health` | 200 `{"status":"Healthy","checks":{"database":"Healthy"}}` when the database answers a query |
 | | 503 `{"status":"Unhealthy","checks":{"database":"Unhealthy"}}` after any failure, or no answer in 2 seconds |
+| `http://localhost:5080/alive` | 200 `Healthy`, as plain text, when the API is running. It doesn't check the database |
 | `http://localhost:5080/products` | 200 with a page of products and their total quantity, by name |
 | `POST http://localhost:5080/products` | 201 with the saved product |
 | | 400 when a value breaks a rule, or the request can't be read |
@@ -196,8 +197,8 @@ Set them as environment variables. In Development, the `POSTGRES_*` values can a
 - Use `URLS`, not `ASPNETCORE_URLS`, which has no effect here because `appsettings.json` has priority over it.
 - The start command always uses Development. To run as Production, add `--no-launch-profile`.
 
-**In the image of the API**, which the full app uses:
+**In the image of the API**, which the full app and the [local cluster](../deploy/README.md) use:
 
 - `URLS` is `http://+:8080`, and the environment is Production.
-- It doesn't read `.env`. Compose reads that file and gives the password to the container. The host is `database`, and the port is always 5432.
+- It doesn't read `.env`. Compose reads that file and gives the password to the container. In the cluster, Kubernetes gives it, from a Secret made from that file. The host is `database`, and the port is always 5432.
 - The logs of `api` and `migrations` show that `libgssapi_krb5.so.2` can't be loaded. This is expected and does no harm: Convra signs in to the database with a password, and doesn't need that library.
