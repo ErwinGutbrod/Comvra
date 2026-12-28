@@ -26,6 +26,8 @@ PostgreSQL 18 runs in Docker. Run these commands from the repository root; they 
 | Stop, keeping the data | `docker compose down` |
 | Reset, **deleting all the data** | `docker compose down -v` |
 
+If the [full app](../README.md#run-the-full-app) is running, use its own stop and reset commands: these leave its API and web app running.
+
 Use only letters and digits in the password, because Compose and the API read other characters differently.
 
 **Change the port**, for example because another PostgreSQL uses 5432: edit `POSTGRES_PORT` in `.env`, writing only the number, then run the start command and restart the API.

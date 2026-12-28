@@ -1,6 +1,6 @@
 # CVRA-22: test report
 
-**Result: 23 of the 24 criteria pass on Linux, and no defect blocks the story. AC23 is pending until the pull request runs. The Windows part of AC4, AC9, AC10 and AC22 is pending until the human's check. The tester made two small observations about AC16, and both were corrected afterwards.**
+**Result: the 24 criteria pass, and no defect blocks the story. The Windows part of AC4, AC9, AC10 and AC22 is pending until the human's check. The tester made two small observations about AC16, and both were corrected afterwards.**
 
 Checked on 2026-12-28 at commit 6a87fb5, on Linux with Docker, in a copy outside the repository. No tests were added: each deliberate break of the web server that was tried made the end-to-end tests fail.
 
@@ -28,9 +28,9 @@ Checked on 2026-12-28 at commit 6a87fb5, on Linux with Docker, in a copy outside
 | AC18 | Pass | With `POSTGRES_PORT=15432`, the app worked, and `psql` connected on 15432. The API's container had 5432 |
 | AC19 | Pass | The app opened on 18090, and on 8080 without the line `WEB_PORT`. Without `.env`, or with an empty password, the command stopped with "copy .env.example to .env and set the password" |
 | AC20 | Pass | Only the ports of `web` and `database` are published, both on `127.0.0.1`. The other addresses of the computer didn't answer |
-| AC21 | Pass locally. GitHub: pending | The 9 tests passed against the images. See "Breaking the web server". In `ci.yml`, the three names and the permission didn't change, and there are no secrets |
+| AC21 | Pass, also on GitHub | The 9 tests passed against the images. See "Breaking the web server". In `ci.yml`, the three names and the permission didn't change, and there are no secrets |
 | AC22 | Pass on Linux. Windows: pending | See "End-to-end runs" |
-| AC23 | **Pending** | Only the pull request can measure it. Here, with the build cache, a run took 43 seconds, which says nothing about GitHub |
+| AC23 | Pass | First run of PR #16, at commit 844e7ab: `e2e` took 2 minutes 3 seconds, which is 3 billed minutes. `frontend` took 40 seconds (1) and `backend` 2 minutes 7 seconds (3), so a run costs 7 |
 | AC24 | Pass | See "READMEs and checks" |
 
 ## Migrations (AC7)
