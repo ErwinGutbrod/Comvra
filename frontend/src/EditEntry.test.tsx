@@ -1,0 +1,126 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EditEntry } from './EditEntry.tsx';
+
+const fetchMock = vi.fn<typeof fetch>();
+const onSaved = vi.fn();
+const onCancel = vi.fn();
+const announce = vi.fn(() => () => {});
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+  announce.mockImplementation(() => () => {});
+});
+
+const product = { id: 1, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const saved = {
+  id: 46,
+  quantity: 7,
+  cost: 1,
+  price: 2,
+  expiryDate: null,
+  serialNumber: null,
+  location: 'Shelf B',
+};
+const loading = 'Loading entry…';
+const failed = 'The entry could not be loaded.';
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const title = () => screen.getByRole('heading', { level: 2 });
+const quantity = () => screen.getByLabelText<HTMLInputElement>(/^Quantity/);
+const buttons = () => screen.getAllByRole('button').map((button) => button.textContent);
+const click = (name: string) =>
+  act(async () => fireEvent.click(screen.getByRole('button', { name })));
+
+const open = () =>
+  act(async () =>
+    render(
+      <EditEntry
+        product={product}
+        entryId={46}
+        announce={announce}
+        onSaved={onSaved}
+        onCancel={onCancel}
+      />,
+    ),
+  );
+
+describe('EditEntry', () => {
+  it('waits without fields, then shows the values that are saved now', async () => {
+    let answer!: (response: Response) => void;
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    expect(title().textContent).toBe('Edit entry of “Drill”');
+    expect(document.activeElement).toBe(title());
+    screen.getByText(loading);
+    expect(screen.queryAllByRole('textbox')).toEqual([]);
+    expect(buttons()).toEqual(['Cancel']);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/api/products/1/entries/46',
+      expect.objectContaining({ method: 'GET' }),
+    );
+
+    await act(async () => answer(json(saved)));
+    screen.getByRole('form', { name: 'Edit entry of “Drill”' });
+    expect(quantity().value).toBe('7');
+    expect(document.activeElement).toBe(quantity());
+    expect(announce.mock.calls).toEqual([[loading]]);
+
+    await click('Cancel');
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it.each([
+    ['status 500', () => Promise.resolve(json({}, 500))],
+    ['404 with another title', () => Promise.resolve(json({ title: 'Not Found' }, 404))],
+    ['404 with HTML', () => Promise.resolve(new Response('<!doctype html>', { status: 404 }))],
+    ['a wrong body', () => Promise.resolve(json({}))],
+    ['no connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('shows an error for %s, and tries again', async (_, failure) => {
+    fetchMock.mockImplementationOnce(failure).mockResolvedValueOnce(json(saved));
+    await open();
+    screen.getByText(failed);
+    expect(buttons()).toEqual(['Try again', 'Cancel']);
+
+    await click('Try again');
+    expect(quantity().value).toBe('7');
+    expect(announce.mock.calls).toEqual([[loading], [failed], [loading]]);
+  });
+
+  it('shows an error after 5 seconds', async () => {
+    vi.useFakeTimers();
+    // Like fetch, fails when the request is cancelled.
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        }),
+    );
+    await open();
+    await act(() => vi.advanceTimersByTimeAsync(4999));
+    screen.getByText(loading);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    screen.getByText(failed);
+    await click('Cancel');
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it.each([
+    ['Entry not found', 'This entry no longer exists.'],
+    ['Product not found', 'This product no longer exists.'],
+  ])('says what is missing for "%s"', async (missing, text) => {
+    fetchMock.mockResolvedValue(json({ title: missing }, 404));
+    await open();
+    screen.getByText(text);
+    expect(announce).toHaveBeenLastCalledWith(text);
+    expect(buttons()).toEqual(['Cancel']);
+    await click('Cancel');
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
+  });
+});

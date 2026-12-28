@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createEntry,
   createProduct,
+  deleteEntry,
   deleteProduct,
+  getEntry,
   getPage,
   getProduct,
   isEntry,
   isProduct,
+  updateEntry,
   updateProduct,
 } from './api.ts';
 
@@ -311,6 +315,101 @@ describe('deleteProduct', () => {
     expect(done).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(done).toHaveBeenCalledExactlyOnceWith('unknown');
+  });
+});
+
+describe('entries', () => {
+  const { id: _, ...values } = entry;
+  const url = '/api/products/1/entries';
+  const answer = (body: string | object | null, status: number) => {
+    const text = typeof body === 'string' || body === null ? body : JSON.stringify(body);
+    fetchMock.mockResolvedValue(new Response(text, { status }));
+  };
+  const get = () => getEntry(1, 7, new AbortController().signal);
+  const create = () => createEntry(1, values);
+  const update = () => updateEntry(1, 7, values);
+  const remove = () => deleteEntry(1, 7);
+  const rejected = (errors = {}, isConflict = false) => ({ kind: 'rejected', errors, isConflict });
+
+  it.each([
+    ['getEntry', get, 'GET', `${url}/7`, 200, { kind: 'ready', entry }],
+    ['createEntry', create, 'POST', url, 201, { kind: 'saved', entry }],
+    ['updateEntry', update, 'PUT', `${url}/7`, 200, { kind: 'saved', entry }],
+    ['deleteEntry', remove, 'DELETE', `${url}/7`, 204, 'deleted'],
+  ])(
+    '%s sends one request and reads its answer',
+    async (_, send, method, address, status, result) => {
+      answer(status === 204 ? null : entry, status);
+      expect(await send()).toEqual(result);
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+        address,
+        expect.objectContaining({ method }),
+      );
+      const { body } = fetchMock.mock.calls[0][1]!;
+      const hasBody = method === 'POST' || method === 'PUT';
+      expect(body).toBe(hasBody ? JSON.stringify(values) : undefined);
+    },
+  );
+
+  it.each([
+    ['Product not found', 'productNotFound'],
+    ['Entry not found', 'entryNotFound'],
+  ])('tell "%s" from the other 404', async (title, kind) => {
+    for (const send of [get, create, update]) {
+      answer({ title }, 404);
+      expect(await send()).toEqual({ kind });
+    }
+    answer({ title }, 404);
+    expect(await remove()).toBe(kind);
+  });
+
+  it.each<[string, string | object, number]>([
+    ['404 with another title', { title: 'Not Found' }, 404],
+    ['404 with HTML', '<!doctype html>', 404],
+    ['404 without a body', '', 404],
+    ['400 with the title', { title: 'Entry not found' }, 400],
+  ])('do not say that something is missing for %s', async (_, body, status) => {
+    answer(body, status);
+    expect(await get()).toEqual({ kind: 'error' });
+    for (const send of [create, update]) {
+      answer(body, status);
+      expect(await send()).toEqual(rejected());
+    }
+    answer(body, status);
+    expect(await remove()).toBe('rejected');
+  });
+
+  it('return the known fields of a rejection, and whether it is 409', async () => {
+    const errors = { quantity: ['One', 'Two'], expiryDate: ['Three'], sku: ['Four'] };
+    answer({ errors }, 400);
+    expect(await create()).toEqual(rejected({ quantity: 'One', expiryDate: 'Three' }));
+    answer({ errors: { serialNumber: ['One'] } }, 409);
+    expect(await update()).toEqual(rejected({ serialNumber: 'One' }, true));
+  });
+
+  it.each<[string, string | object, number]>([
+    ['500 with the title', { title: 'Entry not found' }, 500],
+    ['202', entry, 202],
+    ['200 with a wrong body', { ...entry, id: null }, 200],
+    ['201 with a wrong body', { ...entry, id: null }, 201],
+    ['HTML', '<!doctype html>', 200],
+  ])('have no clear answer for %s', async (_, body, status) => {
+    answer(body, status);
+    expect(await get()).toEqual({ kind: 'error' });
+    for (const send of [create, update]) {
+      answer(body, status);
+      expect(await send()).toEqual({ kind: 'unknown' });
+    }
+    answer(body, status);
+    expect(await remove()).toBe('unknown');
+  });
+
+  it('do not throw without a connection', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await get()).toEqual({ kind: 'error' });
+    expect(await create()).toEqual({ kind: 'unknown' });
+    expect(await update()).toEqual({ kind: 'unknown' });
+    expect(await remove()).toBe('unknown');
   });
 });
 

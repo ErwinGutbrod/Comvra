@@ -1,6 +1,7 @@
-import { isEntry, type Product } from './api.ts';
-import { formatDate, formatMoney, formatWholeNumber } from './format.ts';
-import { PagedList, type Announce } from './PagedList.tsx';
+import type { Ref } from 'react';
+import { isEntry, type Entry, type Product } from './api.ts';
+import { describeEntry, entryColumns } from './entryColumns.ts';
+import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
 
 const texts = {
   loading: 'Loading entries…',
@@ -9,11 +10,20 @@ const texts = {
   notFound: 'This product no longer exists.',
 };
 
-type Props = { product: Product; announce: Announce };
+export type OpenEntry = (kind: 'editEntry' | 'deleteEntry', entry: Entry) => void;
 
-export function Entries({ product, announce }: Props) {
+type Props = {
+  ref?: Ref<PagedListHandle>;
+  product: Product;
+  announce: Announce;
+  // Without it, there are no "Edit" and "Delete" buttons.
+  onOpen?: OpenEntry;
+};
+
+export function Entries({ ref, product, announce, onOpen }: Props) {
   return (
     <PagedList
+      ref={ref}
       label={`Entries of ${product.name}`}
       path={`/products/${product.id}/entries`}
       isItem={isEntry}
@@ -21,42 +31,61 @@ export function Entries({ product, announce }: Props) {
       announce={announce}
       scrolls
     >
-      {(entries) => (
+      {(entries, newId) => (
         <table className="entries">
           <thead>
             <tr>
-              <th scope="col" className="number">
-                Quantity
-              </th>
-              <th scope="col" className="number">
-                Cost
-              </th>
-              <th scope="col" className="number">
-                Price
-              </th>
-              <th scope="col">Expiry date</th>
-              <th scope="col" className="text">
-                Serial number
-              </th>
-              <th scope="col" className="text">
-                Location
-              </th>
+              {entryColumns.map(({ title, headerClass }) => (
+                <th key={title} scope="col" className={headerClass}>
+                  {title}
+                </th>
+              ))}
+              {onOpen && (
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => (
-              <tr key={entry.id}>
-                <td className="number">{formatWholeNumber(entry.quantity)}</td>
-                <td className="number">{formatMoney(entry.cost)}</td>
-                <td className="number">{formatMoney(entry.price)}</td>
-                <td className="date">{entry.expiryDate ? formatDate(entry.expiryDate) : '-'}</td>
-                <td>{entry.serialNumber || '-'}</td>
-                <td>{entry.location || '-'}</td>
+              // Not scrolled into view, which could hide the message next to "Add entry".
+              <tr key={entry.id} className={entry.id === newId ? 'new' : undefined}>
+                {entryColumns.map(({ title, cellClass, text }) => (
+                  <td key={title} className={cellClass}>
+                    {text(entry) || '-'}
+                  </td>
+                ))}
+                {onOpen && <EntryButtons entry={entry} onOpen={onOpen} />}
               </tr>
             ))}
           </tbody>
         </table>
       )}
     </PagedList>
+  );
+}
+
+function EntryButtons({ entry, onOpen }: { entry: Entry; onOpen: OpenEntry }) {
+  const description = describeEntry(entry);
+  return (
+    <td className="actions">
+      <button
+        id={`editEntry-${entry.id}`}
+        type="button"
+        aria-label={`Edit entry: ${description}`}
+        onClick={() => onOpen('editEntry', entry)}
+      >
+        Edit
+      </button>
+      <button
+        id={`deleteEntry-${entry.id}`}
+        type="button"
+        aria-label={`Delete entry: ${description}`}
+        onClick={() => onOpen('deleteEntry', entry)}
+      >
+        Delete
+      </button>
+    </td>
   );
 }

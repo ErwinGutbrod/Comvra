@@ -25,7 +25,7 @@ const texts = {
 };
 
 // Control characters, line breaks and half of an emoji.
-const notInOneLine = /[\p{Cc}\u2028\u2029\p{Surrogate}]/u;
+export const notInOneLine = /[\p{Cc}\u2028\u2029\p{Surrogate}]/u;
 // The same, except tabs and line breaks.
 const notInDescription = /[^\P{Cc}\t\n\r]|\p{Surrogate}/u;
 

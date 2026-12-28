@@ -7,8 +7,9 @@ export type Announce = (text: string) => () => void;
 
 export type PagedListHandle = {
   // Repeats the current page, or goes to the page that has the item with the id `pageOf`.
-  // If that item doesn't exist, it repeats the current page without announcing "Loading…".
-  reload: (pageOf?: number) => void;
+  // If that item doesn't exist, it repeats the current page. A quiet request doesn't announce
+  // "Loading…". By default, it is quiet when there is a `pageOf`.
+  reload: (pageOf?: number, isQuiet?: boolean) => void;
 };
 
 type Texts = {
@@ -42,16 +43,16 @@ export function PagedList<T>({
   scrolls = false,
   children,
 }: Props<T>) {
-  const { page, pageOf, isRetry, pageCount, answer, goTo, retry } = usePagedList(path, isItem);
+  const { page, pageOf, isQuiet, pageCount, answer, goTo, retry } = usePagedList(path, isItem);
   const section = useRef<HTMLElement>(null);
   const message = getMessage(answer, texts);
 
-  // "Loading…" would cut off the message about an item that was added, changed or deleted, but
-  // "Try again" needs it.
-  const isQuiet = pageOf !== undefined && !answer && !isRetry;
-  const announcement = isQuiet ? '' : message;
+  // "Loading…" would cut off the message about an item that was added, changed or deleted.
+  const announcement = isQuiet && !answer ? '' : message;
 
-  useImperativeHandle(ref, () => ({ reload: (newPageOf) => goTo(page, newPageOf) }));
+  useImperativeHandle(ref, () => ({
+    reload: (newPageOf, newIsQuiet = newPageOf !== undefined) => goTo(page, newPageOf, newIsQuiet),
+  }));
 
   useEffect(() => (announcement ? announce(announcement) : undefined), [announce, announcement]);
 

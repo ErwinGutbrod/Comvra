@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatMoney, formatWholeNumber } from './format.ts';
+import { formatAmountToEdit, formatDate, formatMoney, formatWholeNumber } from './format.ts';
 
 const useLanguage = (language: string) =>
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([language]);
@@ -27,5 +27,25 @@ describe('format', () => {
     // Proves that the time zone is active.
     expect(new Date('2026-12-31').getDate()).toBe(30);
     expect(formatDate('2026-12-31')).toBe('12/31/2026');
+  });
+
+  it.each([
+    ['en-US', '.'],
+    ['es-AR', ','],
+    // Its own digits and separator, which the form rejects.
+    ['ar-EG', '.'],
+  ])('writes amounts to edit in %s, which read as the same number', (language, separator) => {
+    useLanguage(language);
+    const cents = [0, 1, 10, 1250, 123450, 999_999_999_999];
+    for (let i = 1; i < 2000; i++) {
+      cents.push(i * 499_999_997, 999_999_999_999 - i);
+    }
+    for (const value of cents) {
+      const text = `${Math.floor(value / 100)}.${String(value % 100).padStart(2, '0')}`;
+      const amount = Number(text);
+      const toEdit = formatAmountToEdit(amount);
+      expect(toEdit).toBe(text.replace('.', separator));
+      expect(Number(toEdit.replace(',', '.'))).toBe(amount);
+    }
   });
 });
