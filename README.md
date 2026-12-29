@@ -16,6 +16,8 @@ There are three ways to run it on your computer:
 
 For daily development, start the database, the API and the web app in that order: see [backend/README.md](backend/README.md) for the database and the API, and [frontend/README.md](frontend/README.md) for the web app. For the full app, see the next section. For Kubernetes, see [deploy/README.md](deploy/README.md). All three can run at the same time.
 
+If your computer has the old version, called Convra, follow [Move to the new name](docs/rename-to-comvra.md) once.
+
 ## Run the full app
 
 You need Docker with Compose, and internet access the first time. On Windows, use Docker Desktop. Run these commands from the repository root; they work in PowerShell and Linux.
