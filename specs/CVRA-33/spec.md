@@ -85,6 +85,8 @@ Jira criterion 6, checks:
 **After the repository is renamed, start a new Claude session.** Current sessions have access to the repository by its old name, and may lose it. Check that the Claude GitHub App has access to the new name, and that the project's settings list it. If they don't, add it again. Anthropic's documentation doesn't mention renamed repositories, so this isn't verified.
 
 ## Open questions
+**Answered on 2026-12-29:** the human approved both recommendations: start clean, and keep the key of the space.
+
 1. **Copy the local data, or start clean?** Recommended: **start clean**, if the products on the PC are only test data. The app has had no release, and the guide stays short. Nothing is lost at once: the old volume stays until you delete it.
    - Alternative: copy it. The guide gets about six more commands, which must run while the new database is empty. It worked in the trial. Choose this if you typed products that you want to keep.
    - In both cases, the cluster starts clean, because it is only for checking deployments.
