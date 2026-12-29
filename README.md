@@ -2,19 +2,19 @@
 
 Convra is an inventory management web app: a React frontend, a .NET API and a PostgreSQL database, deployed with Kubernetes. It is built to run locally first; AWS is the final stage.
 
-There are two ways to run it on your computer:
+There are three ways to run it on your computer:
 
-| | Daily development | Full app |
-|---|---|---|
-| Use it to | Change the code | Use the app, or check it as it will be deployed |
-| It needs | Docker, .NET and Node | Only Docker |
-| Database | In Docker | The same one, with the same data |
-| API | Visual Studio or `dotnet run`, on port 5080 | In Docker, reached only through the web app |
-| Web app | `npm start`, on port 5173 | In Docker, on port 8080 |
-| Tables | You apply the migrations | The start command applies them |
-| A change in the code | Seen at once, or after restarting the API | Seen after running the start command again |
+| | Daily development | Full app | Kubernetes |
+|---|---|---|---|
+| Use it to | Change the code | Use the app, or check the images that will be deployed | Check the deployment before AWS |
+| It needs | Docker, .NET and Node | Only Docker | Docker, `kubectl` and k3d |
+| Database | In Docker | The same one, with the same data | Its own, with its own data |
+| API | Visual Studio or `dotnet run`, on port 5080 | In Docker, reached only through the web app | In the cluster, reached only through the web app |
+| Web app | `npm start`, on port 5173 | In Docker, on port 8080 | In the cluster, on port 8081 |
+| Tables | You apply the migrations | The start command applies them | A separate command applies them |
+| A change in the code | Seen at once, or after restarting the API | Seen after running the start command again | Seen after running the update commands |
 
-For daily development, start the database, the API and the web app in that order: see [backend/README.md](backend/README.md) for the database and the API, and [frontend/README.md](frontend/README.md) for the web app. For the other way, see the next section. Both can run at the same time.
+For daily development, start the database, the API and the web app in that order: see [backend/README.md](backend/README.md) for the database and the API, and [frontend/README.md](frontend/README.md) for the web app. For the full app, see the next section. For Kubernetes, see [deploy/README.md](deploy/README.md). All three can run at the same time.
 
 ## Run the full app
 
@@ -64,7 +64,7 @@ The start command doesn't look for newer versions of the images that Convra is b
 |---|---|
 | [frontend/](frontend/README.md) | React, Vite and TypeScript web app |
 | [backend/](backend/README.md) | .NET 10 API and its tests |
-| [deploy/](deploy/README.md) | Kubernetes configuration |
+| [deploy/](deploy/README.md) | Kubernetes configuration, and how to run it on your computer |
 | [docs/](docs/workflow.md) | Development workflow and conventions |
 | `specs/` | Specification, plan and test report of each story |
 | `.github/workflows/` | Checks that run on every pull request |

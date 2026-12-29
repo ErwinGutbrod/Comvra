@@ -66,6 +66,19 @@ public class HealthTests(DatabaseFixture database)
         await AssertHealth(client, HttpStatusCode.OK, Healthy);
     }
 
+    [Theory]
+    [InlineData("WrongSecret", "1")]
+    [InlineData("", null)]
+    public async Task Alive_Answers_WithoutADatabase(string password, string? port)
+    {
+        using var factory = CreateFactory(password, port ?? database.Port);
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/alive", Cancellation);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Healthy", await response.Content.ReadAsStringAsync(Cancellation));
+        await AssertHealth(client, HttpStatusCode.ServiceUnavailable, Unhealthy);
+    }
+
     private static ApiFactory CreateFactory(string password, string port) =>
         new(settings: [("POSTGRES_PASSWORD", password), ("POSTGRES_PORT", port)]);
 
