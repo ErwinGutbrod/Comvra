@@ -1,11 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 internal sealed record ProductResponse(int Id, string Sku, string Name, string? Description, long TotalQuantity);
 
@@ -37,7 +37,7 @@ internal static class InventoryEndpoints
 
     // [Range] must be on the parameters: in an internal type, it is ignored without a warning.
     private static async Task<Ok<PageResponse<ProductResponse>>> GetProductsAsync(
-        ConvraDbContext context,
+        ComvraDbContext context,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, Paging.MaxPageSize)] int pageSize = 20,
         [Range(1, int.MaxValue)] int? pageOf = null)
@@ -56,7 +56,7 @@ internal static class InventoryEndpoints
     }
 
     private static async Task<Results<Created<ProductResponse>, ProblemHttpResult>> AddProductAsync(
-        ProductRequest request, ConvraDbContext context)
+        ProductRequest request, ComvraDbContext context)
     {
         // Validation has already rejected a request without a SKU or a name.
         var product = new Product { Sku = request.Sku!, Name = request.Name!, Description = request.Description };
@@ -79,7 +79,7 @@ internal static class InventoryEndpoints
     }
 
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> GetProductAsync(
-        int productId, ConvraDbContext context)
+        int productId, ComvraDbContext context)
     {
         var product = await context.Products
             .Where(p => p.Id == productId)
@@ -89,7 +89,7 @@ internal static class InventoryEndpoints
     }
 
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> UpdateProductAsync(
-        int productId, ProductRequest request, ConvraDbContext context)
+        int productId, ProductRequest request, ComvraDbContext context)
     {
         // Validation has already rejected a request without a SKU or a name.
         var (sku, name, description) = (request.Sku!, request.Name!, request.Description);
@@ -124,7 +124,7 @@ internal static class InventoryEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteProductAsync(
-        int productId, ConvraDbContext context)
+        int productId, ComvraDbContext context)
     {
         try
         {

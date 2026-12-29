@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Xunit;
-using static Convra.Api.IntegrationTests.TestHelpers;
+using static Comvra.Api.IntegrationTests.TestHelpers;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public sealed class DeleteEntryTests(DatabaseFixture database) : IAsyncLifetime

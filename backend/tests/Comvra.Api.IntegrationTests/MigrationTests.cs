@@ -1,12 +1,12 @@
 using System.Net;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public class MigrationTests(DatabaseFixture database)
@@ -69,10 +69,10 @@ public class MigrationTests(DatabaseFixture database)
         Assert.Equal("existing", name);
     }
 
-    private static ConvraDbContext GetContext(IServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<ConvraDbContext>();
+    private static ComvraDbContext GetContext(IServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredService<ComvraDbContext>();
 
-    private static Task<List<string>> ReadTablesAsync(ConvraDbContext context) =>
+    private static Task<List<string>> ReadTablesAsync(ComvraDbContext context) =>
         context.Database
             .SqlQuery<string>(
                 $"""

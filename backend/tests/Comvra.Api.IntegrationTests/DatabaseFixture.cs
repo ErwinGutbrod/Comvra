@@ -1,11 +1,11 @@
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 /// <summary>A temporary PostgreSQL, started once and removed after the tests.</summary>
 public sealed class DatabaseFixture : IAsyncLifetime
@@ -23,8 +23,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
     }
 
     public PostgreSqlContainer Container { get; } = new PostgreSqlBuilder("postgres:18")
-        .WithDatabase("convra")
-        .WithUsername("convra")
+        .WithDatabase("comvra")
+        .WithUsername("comvra")
         .WithPassword(Password)
         .Build();
 
@@ -35,8 +35,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
     {
         Host = "127.0.0.1",
         Port = Container.GetMappedPublicPort(5432),
-        Database = "convra",
-        Username = "convra",
+        Database = "comvra",
+        Username = "comvra",
         Password = Password,
     }.ConnectionString;
 
@@ -45,11 +45,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
         await Container.StartAsync();
         using var api = CreateApi();
         using var scope = api.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ConvraDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<ComvraDbContext>().Database.MigrateAsync();
     }
 
     /// <summary>The API connected to this server, by default to the database that has the tables.</summary>
-    public ApiFactory CreateApi(string name = "convra", string environment = "Development") =>
+    public ApiFactory CreateApi(string name = "comvra", string environment = "Development") =>
         new(environment, settings: [("POSTGRES_PASSWORD", Password), ("POSTGRES_PORT", Port), ("POSTGRES_DB", name)]);
 
     /// <summary>Deletes all the data. Call it before each test that saves or lists data.</summary>

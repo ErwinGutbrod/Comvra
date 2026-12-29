@@ -2,7 +2,7 @@
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
-  name: convra
+  name: comvra
 image: rancher/k3s:v1.36.8-k3s1
 # The port that manages the cluster. Without hostIP, other computers could reach it.
 kubeAPI:

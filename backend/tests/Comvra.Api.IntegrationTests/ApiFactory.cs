@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Logging;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 /// <summary>
 /// Starts the API for a test. Use it instead of WebApplicationFactory, which would read

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Configuration.Ini;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.FileProviders.Physical;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 internal static class EnvFile
 {

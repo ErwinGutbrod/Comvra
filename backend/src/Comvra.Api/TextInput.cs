@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 internal static class TextInput
 {

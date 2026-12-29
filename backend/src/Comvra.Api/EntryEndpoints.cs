@@ -1,12 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using static Convra.Api.InventoryEndpoints;
+using static Comvra.Api.InventoryEndpoints;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 internal sealed record EntryResponse(
     int Id, int Quantity, decimal Cost, decimal Price, DateOnly? ExpiryDate, string? SerialNumber, string? Location);
@@ -39,7 +39,7 @@ internal static class EntryEndpoints
 
     private static async Task<Results<Ok<PageResponse<EntryResponse>>, ProblemHttpResult>> GetEntriesAsync(
         int productId,
-        ConvraDbContext context,
+        ComvraDbContext context,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, Paging.MaxPageSize)] int pageSize = 20,
         [Range(1, int.MaxValue)] int? pageOf = null)
@@ -64,7 +64,7 @@ internal static class EntryEndpoints
     }
 
     private static async Task<Results<Created<EntryResponse>, ProblemHttpResult>> AddEntryAsync(
-        int productId, EntryRequest request, ConvraDbContext context)
+        int productId, EntryRequest request, ComvraDbContext context)
     {
         // Validation has already rejected a request without a quantity, a cost or a price.
         var entry = new InventoryEntry
@@ -101,14 +101,14 @@ internal static class EntryEndpoints
     }
 
     private static async Task<Results<Ok<EntryResponse>, ProblemHttpResult>> GetEntryAsync(
-        int productId, int entryId, ConvraDbContext context)
+        int productId, int entryId, ComvraDbContext context)
     {
         var entry = await FindEntry(context, productId, entryId).Select(ToResponse).SingleOrDefaultAsync();
         return entry is null ? await EntryNotFoundAsync(context, productId) : TypedResults.Ok(entry);
     }
 
     private static async Task<Results<Ok<EntryResponse>, ProblemHttpResult>> UpdateEntryAsync(
-        int productId, int entryId, EntryRequest request, ConvraDbContext context)
+        int productId, int entryId, EntryRequest request, ComvraDbContext context)
     {
         try
         {
@@ -133,7 +133,7 @@ internal static class EntryEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteEntryAsync(
-        int productId, int entryId, ConvraDbContext context)
+        int productId, int entryId, ComvraDbContext context)
     {
         // Without a cancellation token: a browser that stops waiting must not undo the deletion.
         var count = await FindEntry(context, productId, entryId).ExecuteDeleteAsync();
@@ -141,7 +141,7 @@ internal static class EntryEndpoints
     }
 
     // With the product too, so that an entry of another product isn't found.
-    private static IQueryable<InventoryEntry> FindEntry(ConvraDbContext context, int productId, int entryId) =>
+    private static IQueryable<InventoryEntry> FindEntry(ComvraDbContext context, int productId, int entryId) =>
         context.InventoryEntries.Where(e => e.Id == entryId && e.ProductId == productId);
 
     // The values of the request: those in the database could already be from someone else's later change.
@@ -155,7 +155,7 @@ internal static class EntryEndpoints
         request.Location);
 
     // The web app uses the title to know which of the two no longer exists.
-    private static async Task<ProblemHttpResult> EntryNotFoundAsync(ConvraDbContext context, int productId) =>
+    private static async Task<ProblemHttpResult> EntryNotFoundAsync(ComvraDbContext context, int productId) =>
         await context.Products.AnyAsync(p => p.Id == productId)
             ? TypedResults.Problem(title: "Entry not found", statusCode: StatusCodes.Status404NotFound)
             : ProductNotFound();

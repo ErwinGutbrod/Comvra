@@ -1,4 +1,4 @@
-namespace Convra.Api.Data;
+namespace Comvra.Api.Data;
 
 /// <summary>A batch: a quantity received together, with one cost, price, expiry date and location.</summary>
 public sealed class InventoryEntry

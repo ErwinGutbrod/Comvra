@@ -6,14 +6,14 @@ WORKDIR /source
 COPY dotnet-tools.json ./
 RUN dotnet tool restore
 COPY backend/Directory.Build.props backend/
-COPY backend/src/Convra.Api/Convra.Api.csproj backend/src/Convra.Api/
-RUN dotnet restore backend/src/Convra.Api
+COPY backend/src/Comvra.Api/Comvra.Api.csproj backend/src/Comvra.Api/
+RUN dotnet restore backend/src/Comvra.Api
 COPY backend/src backend/src
-RUN dotnet publish backend/src/Convra.Api --no-restore --configuration Release --output /api
+RUN dotnet publish backend/src/Comvra.Api --no-restore --configuration Release --output /api
 
 FROM build AS build-migrations
 # The tool starts the API's code, which needs a password, but doesn't connect to a database.
-RUN POSTGRES_PASSWORD=unused dotnet ef migrations bundle --project backend/src/Convra.Api \
+RUN POSTGRES_PASSWORD=unused dotnet ef migrations bundle --project backend/src/Comvra.Api \
     --configuration Release --output /migrations/apply-migrations
 
 # Applies the missing migrations and ends.
@@ -30,4 +30,4 @@ COPY --from=build /api ./
 ENV URLS=http://+:8080 ASPNETCORE_HTTP_PORTS=
 EXPOSE 8080
 USER $APP_UID
-ENTRYPOINT ["dotnet", "Convra.Api.dll"]
+ENTRYPOINT ["dotnet", "Comvra.Api.dll"]

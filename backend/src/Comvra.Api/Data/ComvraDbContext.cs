@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Convra.Api.Data;
+namespace Comvra.Api.Data;
 
 /// <summary>The tables and their rules. PostgreSQL enforces them, also for writes that don't use the API.</summary>
-public sealed class ConvraDbContext(DbContextOptions<ConvraDbContext> options) : DbContext(options)
+public sealed class ComvraDbContext(DbContextOptions<ComvraDbContext> options) : DbContext(options)
 {
     public DbSet<Product> Products => Set<Product>();
 

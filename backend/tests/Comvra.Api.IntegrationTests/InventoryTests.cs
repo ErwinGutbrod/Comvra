@@ -1,15 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
-using static Convra.Api.IntegrationTests.TestHelpers;
+using static Comvra.Api.IntegrationTests.TestHelpers;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime

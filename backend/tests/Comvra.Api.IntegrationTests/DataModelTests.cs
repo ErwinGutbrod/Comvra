@@ -1,10 +1,10 @@
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
@@ -202,8 +202,8 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
     private static InventoryEntry CreateEntry(string? serialNumber) =>
         new() { Quantity = 1, Cost = 1, Price = 2, SerialNumber = serialNumber };
 
-    private static ConvraDbContext GetContext(IServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<ConvraDbContext>();
+    private static ComvraDbContext GetContext(IServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredService<ComvraDbContext>();
 
     private async Task<int> SaveAsync(Product product)
     {

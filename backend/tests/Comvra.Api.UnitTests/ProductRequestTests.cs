@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Xunit;
 
-namespace Convra.Api.UnitTests;
+namespace Comvra.Api.UnitTests;
 
 public class ProductRequestTests
 {

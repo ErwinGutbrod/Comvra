@@ -3,7 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public sealed class EnvFileTests(DatabaseFixture database) : IDisposable

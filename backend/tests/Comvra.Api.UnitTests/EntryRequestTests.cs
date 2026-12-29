@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Xunit;
 
-namespace Convra.Api.UnitTests;
+namespace Comvra.Api.UnitTests;
 
 public class EntryRequestTests
 {

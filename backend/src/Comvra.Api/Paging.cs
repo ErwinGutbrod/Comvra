@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 internal sealed record PageResponse<T>(List<T> Items, int TotalCount, int Page);
 

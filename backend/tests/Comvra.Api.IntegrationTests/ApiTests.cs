@@ -1,7 +1,7 @@
 using System.Net;
 using Xunit;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public class ApiTests
@@ -19,7 +19,7 @@ public class ApiTests
         Assert.Equal(expected, response.StatusCode);
         if (expected == HttpStatusCode.OK)
         {
-            Assert.Contains("Convra API", await response.Content.ReadAsStringAsync(Cancellation));
+            Assert.Contains("COMVRA API", await response.Content.ReadAsStringAsync(Cancellation));
         }
     }
 

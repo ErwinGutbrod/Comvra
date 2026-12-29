@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 /// <summary>
 /// The values of an entry that the user writes. The rules check the texts already trimmed. It must

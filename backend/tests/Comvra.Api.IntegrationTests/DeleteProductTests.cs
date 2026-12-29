@@ -1,11 +1,11 @@
 using System.Net;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Npgsql;
 using Xunit;
-using static Convra.Api.IntegrationTests.TestHelpers;
+using static Comvra.Api.IntegrationTests.TestHelpers;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 [Collection(ApiCollection.Name)]
 public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetime

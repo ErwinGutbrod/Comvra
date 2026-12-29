@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 /// <summary>
 /// The values of a product that the user writes. The rules check them already trimmed. It must be

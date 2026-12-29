@@ -21,7 +21,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: migrations
-          image: convra-migrations:latest
+          image: comvra-migrations:latest
           imagePullPolicy: Never
           env:
             - name: POSTGRES_HOST

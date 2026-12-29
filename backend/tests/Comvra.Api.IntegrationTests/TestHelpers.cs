@@ -2,14 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
 
-namespace Convra.Api.IntegrationTests;
+namespace Comvra.Api.IntegrationTests;
 
 /// <summary>Shared by the tests of the endpoints.</summary>
 internal static class TestHelpers
@@ -122,8 +122,8 @@ internal static class TestHelpers
         { "1", "1.5", "Not Found" },
     };
 
-    public static ConvraDbContext GetContext(IServiceScope scope) =>
-        scope.ServiceProvider.GetRequiredService<ConvraDbContext>();
+    public static ComvraDbContext GetContext(IServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredService<ComvraDbContext>();
 
     public static async Task SaveAsync(ApiFactory api, params Product[] products)
     {

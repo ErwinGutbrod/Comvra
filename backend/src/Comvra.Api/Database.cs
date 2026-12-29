@@ -1,9 +1,9 @@
-using Convra.Api.Data;
+using Comvra.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 
-namespace Convra.Api;
+namespace Comvra.Api;
 
 internal static class Database
 {
@@ -12,7 +12,7 @@ internal static class Database
         services.AddSingleton(provider =>
             NpgsqlDataSource.Create(GetConnectionString(provider.GetRequiredService<IConfiguration>())));
 
-        services.AddDbContext<ConvraDbContext>((provider, options) =>
+        services.AddDbContext<ComvraDbContext>((provider, options) =>
             options.UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>()));
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
@@ -33,8 +33,8 @@ internal static class Database
             // can take about 2 seconds to give up on an address that refuses the connection.
             Host = configuration["POSTGRES_HOST"] ?? "127.0.0.1",
             Port = configuration.GetValue("POSTGRES_PORT", 5432),
-            Database = configuration["POSTGRES_DB"] ?? "convra",
-            Username = configuration["POSTGRES_USER"] ?? "convra",
+            Database = configuration["POSTGRES_DB"] ?? "comvra",
+            Username = configuration["POSTGRES_USER"] ?? "comvra",
             Password = password,
         };
     }

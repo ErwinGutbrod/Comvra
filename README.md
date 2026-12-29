@@ -1,6 +1,6 @@
-# Convra
+# COMVRA
 
-Convra is an inventory management web app: a React frontend, a .NET API and a PostgreSQL database, deployed with Kubernetes. It is built to run locally first; AWS is the final stage.
+COMVRA is an inventory management web app: a React frontend, a .NET API and a PostgreSQL database, deployed with Kubernetes. It is built to run locally first; AWS is the final stage.
 
 There are three ways to run it on your computer:
 
@@ -51,12 +51,12 @@ If the start command fails, or the app shows an error, read the logs:
 
 ### Update the base images
 
-The start command doesn't look for newer versions of the images that Convra is built on, such as .NET and nginx. To get their security updates, run these commands from time to time:
+The start command doesn't look for newer versions of the images that COMVRA is built on, such as .NET and nginx. To get their security updates, run these commands from time to time:
 
 | Task | Command |
 |---|---|
 | Build with the newest base images | `docker compose --profile app build --pull`, then the start command |
-| Remove old images | `docker image prune`. It removes the images without a name of all your projects, not only Convra |
+| Remove old images | `docker image prune`. It removes the images without a name of all your projects, not only COMVRA |
 
 ## Repository layout
 
@@ -82,7 +82,7 @@ To run the same checks locally, use these commands in this order:
 | Check | Folder | Commands |
 |---|---|---|
 | `frontend` | `frontend/` | `npm ci`, `npm run check`, `npm run build`, `npm test` |
-| `backend` | Repository root | `dotnet format backend/Convra.slnx --verify-no-changes`, `dotnet build backend`, `dotnet test backend` |
+| `backend` | Repository root | `dotnet format backend/Comvra.slnx --verify-no-changes`, `dotnet build backend`, `dotnet test backend` |
 | `e2e` | `frontend/` | `npm ci`, `npm run e2e` |
 
 See the requirements in [frontend/README.md](frontend/README.md#requirements) and [backend/README.md](backend/README.md#requirements). The `backend` and `e2e` tests need Docker running. For what `e2e` needs, and how to see why it failed, see [End-to-end tests](frontend/README.md#end-to-end-tests).

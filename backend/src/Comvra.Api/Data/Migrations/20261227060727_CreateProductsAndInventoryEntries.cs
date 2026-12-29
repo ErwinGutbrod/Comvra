@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace Convra.Api.Data.Migrations;
+namespace Comvra.Api.Data.Migrations;
 
 /// <inheritdoc />
 public partial class CreateProductsAndInventoryEntries : Migration

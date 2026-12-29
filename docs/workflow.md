@@ -1,4 +1,4 @@
-# Convra development workflow
+# COMVRA development workflow
 
 | Phase | Agent | Jira status while working | Input | Output | Human gate |
 |---|---|---|---|---|---|
@@ -46,8 +46,8 @@ Merge commits created by GitHub keep their default message.
 ## Testing
 | Area | Tool | Location | Covers |
 |---|---|---|---|
-| Backend unit | xUnit | `backend/tests/Convra.Api.UnitTests` | Business rules and validation |
-| Backend integration | xUnit | `backend/tests/Convra.Api.IntegrationTests` | Endpoints, and the database from CVRA-13 on |
+| Backend unit | xUnit | `backend/tests/Comvra.Api.UnitTests` | Business rules and validation |
+| Backend integration | xUnit | `backend/tests/Comvra.Api.IntegrationTests` | Endpoints, and the database from CVRA-13 on |
 | Frontend, from CVRA-12 | Vitest with React Testing Library | Next to the component, as `Name.test.tsx` | Components |
 | Full flows | Playwright | `frontend/e2e/`, as `name.e2e.ts` | User flows from end to end |
 

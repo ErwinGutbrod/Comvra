@@ -1,4 +1,4 @@
-namespace Convra.Api.Data;
+namespace Comvra.Api.Data;
 
 public sealed class Product
 {
