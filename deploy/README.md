@@ -16,7 +16,7 @@ Use it to check the deployment on your computer before AWS. It creates a small K
 
 ## Install
 
-- Docker with Compose, running. On Windows, use Docker Desktop. `docker info` must say "Cgroup Version: 2".
+- Docker with Compose, running. On Windows, use Docker Desktop. `docker info` must say "Cgroup Version: 2". If it says 1, see [Solve problems](#solve-problems).
 - `kubectl`, which comes with Docker Desktop. To check it, run `kubectl version --client`.
 - [k3d](https://k3d.io) 5.9.0 or later. On Windows, install it with one of these: `winget install k3d.k3d`, `choco install k3d` or `scoop install k3d`. To check it, run `k3d version`.
 - Internet access the first time.
@@ -53,6 +53,8 @@ Command 9 ends with "Done.", and command 10 with "condition met". Then open `htt
 | Stop, keeping the data | `k3d cluster stop convra` |
 | Start again | `k3d cluster start convra` |
 | Delete the cluster, **deleting all its data** | `k3d cluster delete convra` |
+
+**On Windows, start the cluster again after you restart Docker Desktop or the computer.** It doesn't start by itself, and its data stays.
 
 **These also delete all the data:** deleting the namespace `convra`, or the storage `data-database-0`.
 
@@ -108,4 +110,7 @@ While the database is stopped, the API gets no requests, so `/api/health` gives 
 | Command 10 says "timed out" | The migration failed. The reason is in command 9. Solve it and run 8 to 10 again |
 | "password authentication failed" | The password in `.env` isn't the one of the database: see [Change the password](#change-the-password) |
 | The change in the code doesn't appear | Run all the update steps, and check that command 5 doesn't show `ERRO`. Loading an image isn't enough |
-| The port is refused when creating the cluster | If it is 8081, use another number. If it is 6550, change `hostPort` in `cluster.yaml` |
+| `docker info` says "Cgroup Version: 1" on Windows | Quit Docker Desktop, run `wsl --update` and `wsl --shutdown`, and open Docker Desktop again |
+| "The system cannot find the file specified", with `dockerDesktopLinuxEngine` | Docker Desktop isn't running. Open it, wait until it is ready, and run the command again |
+| After restarting Docker Desktop, the app doesn't open | Run `k3d cluster start convra`, and wait up to a minute |
+| The port is refused when creating the cluster | If it is 8081, use another number in command 1, such as 18081. If it is 6550, change `hostPort` in `cluster.yaml`. k3d removes what it created, so you can run command 1 again. "Forbidden by its access permissions" means that Windows doesn't allow the port: `netsh interface ipv4 show excludedportrange protocol=tcp` lists the reserved ones |

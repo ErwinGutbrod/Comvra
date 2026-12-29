@@ -2,6 +2,8 @@
 
 **Result: the 20 criteria pass on Linux, AC8 only since command 5 of `deploy/README.md` was corrected. In the first round, 19 passed: once, command 5 didn't load the new images, but k3d said that it did, and the update ended without an error with the old version running. Command 5 now has `--mode direct`, and in the second round the whole update worked. No application code or Kubernetes file needed a change.**
 
+The human then checked it on Windows: see "Windows".
+
 Checked on 2026-12-28, on Linux with Docker, by running the commands of `deploy/README.md` in bash. No tests were added.
 
 - **First round,** at commit c8921fa: all the criteria.
@@ -11,13 +13,13 @@ Checked on 2026-12-28, on Linux with Docker, by running the commands of `deploy/
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| AC1 | Pass on Linux. **Windows pending** | Command 1 took 22 seconds and ended with code 0. The node has v1.36.8+k3s1, and Traefik runs |
-| AC2 | Pass on Linux. **Windows pending** | `docker ps`: only `127.0.0.1:8081` and `127.0.0.1:6550` are published |
+| AC1 | Pass, also on Windows | Command 1 took 22 seconds and ended with code 0. The node has v1.36.8+k3s1, and Traefik runs |
+| AC2 | Pass on Linux. Windows not reported | `docker ps`: only `127.0.0.1:8081` and `127.0.0.1:6550` are published |
 | AC3 | Pass | A second cluster, `other`, was selected all the time. It stayed selected, and the list of its objects was the same at the end |
-| AC4 | Pass on Linux. **Windows pending** | Commands 1 to 10, in order, ended with code 0. The page answered at once, with "There are no products yet." |
+| AC4 | Pass, also on Windows | Commands 1 to 10, in order, ended with code 0. The page answered at once, with "There are no products yet." |
 | AC5 | Pass | The files have the four kinds of objects and no password. Without the Secret, the API and the database waited with `CreateContainerConfigError`, and `describe pods` said `secret "database" not found`. After command 3 they continued by themselves |
 | AC6 | Pass | In the pods, every process of the API runs as 1654, of the database as 999 and of `web` as 101. The migrations image sets 1654. The four pods have `runAsNonRoot` |
-| AC7 | Pass | A dump of the database was identical after deleting its pod, and after stop and start. The app returned 29 seconds after the start command. Restarting the cluster's containers also kept a product. **Windows pending:** restarting Docker Desktop |
+| AC7 | Pass, also on Windows | A dump of the database was identical after deleting its pod, and after stop and start. The app returned 29 seconds after the start command. Restarting the cluster's containers also kept a product. For Docker Desktop, see "Windows" |
 | AC8 | Pass in the second round | It failed once in the first round, with the old command 5. See "Update" |
 | AC9 | Pass | `POSTGRES_PORT` is 5432 in the API's pod, without variables of the Convra Services. `/api/health` is "Healthy" |
 | AC10 | Pass | See "Tables" |
@@ -28,7 +30,7 @@ Checked on 2026-12-28, on Linux with Docker, by running the commands of `deploy/
 | AC15 | Pass | 15 requests, with answers 200, 400, 404, 409 and 415, gave the same directly and through the Ingress. A fake API received the method, body, parameters and characters such as `%2F`, `%26` and `%3B` unchanged. Only the three accepted forms changed. `%00` gives a 400 from `web`, also on 8080 |
 | AC16 | Pass | A fake `web` with two copies closed, reset, gave 503, was slow for 20 seconds, or closed a connection already in use. The 27 `POST`, `PUT` and `DELETE` arrived once each. As a control, Traefik did repeat some `GET`, which save nothing. For `web` itself, see CVRA-22 |
 | AC17 | Pass | After deleting the API pod, the first request worked. `web` was the same pod |
-| AC18 | Pass. **Windows pending** | See "The three ways at the same time" |
+| AC18 | Pass, on Windows with the full app | See "The three ways at the same time" |
 | AC19 | Pass | Existing cluster: the two commands, in order, moved it to 8082 and the data stayed. New cluster: 8090 in command 1. The README says that the data stays |
 | AC20 | Pass | See "READMEs and checks". In the second round, commands 1 to 10 worked in a new cluster with the new command 5 |
 
@@ -89,9 +91,20 @@ The full app and daily development ran during all the tests, while two clusters 
 
 **After the database returns, "Try again" can fail more than once:** up to 3 times here, during 1 to 5 seconds. `backend/README.md` said that only the first request can fail. Both guides were corrected.
 
+## Windows
+
+The human did the 11 checks of the [spec](spec.md#what-the-human-checks-on-windows-before-merging) on 2026-12-28, with Docker Desktop and k3d's own helper images. **Ten passed. Number 10 didn't pass as it was written,** and the spec and the guide were corrected.
+
+| Found | Result |
+|---|---|
+| `docker info` said "Cgroup Version: 1" | 2 after `wsl --update`, `wsl --shutdown` and opening Docker Desktop again |
+| Windows refused port 8081: "forbidden by its access permissions" | k3d removed what it had created. With another port in command 1, everything worked |
+| Check 10: after restarting Docker Desktop, the cluster didn't return | Both containers had ended with code 137 and stayed off, although k3d sets them to `unless-stopped`. Probably, Docker Desktop counts its own shutdown as a stop. `k3d cluster start convra` started it, and the products were still there |
+
+The guide now has the three cases. Not tried on Windows: an update, changing the port of an existing cluster, and changing the password. The version of PowerShell wasn't recorded.
+
 ## Limits
 
-- **Only Windows can prove:** installing k3d, the commands in PowerShell 5.1, k3d's own helper images, and restarting Docker Desktop. The steps are in the [spec](spec.md#what-the-human-checks-on-windows-before-merging). `--mode direct` wasn't tried on Windows either. In step 4, command 5 must end with "Successfully imported" and without `ERRO`. If it shows `ERRO`, run it again.
-- **Different from a normal PC:** the network here refuses k3d's two helper images, so they were built from its source, and k3d too. The cluster needed extra options for the proxy, cgroups version 1 and process priorities. The images were built from base images with the proxy's certificate.
+- **The tester's computer was different from a normal PC:** the network here refuses k3d's two helper images, so they were built from its source, and k3d too. The cluster needed extra options for the proxy, cgroups version 1 and process priorities. The images were built from base images with the proxy's certificate.
 - **`npm run e2e` as one command** wasn't run, because it downloads a browser. `npx playwright test` was used, with another build of Chromium.
 - **Restarting Docker itself** wasn't tried here, because other work used it. The plan's trial did it.

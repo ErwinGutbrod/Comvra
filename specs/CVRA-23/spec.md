@@ -83,7 +83,7 @@ Together with the rest:
 - **AC20** Given the READMEs, when a developer reads them, then they explain what to install, when to use this way, and how to create, deploy, update, stop, start and delete, read the logs, and solve common problems. The existing checks still pass with the same names. (Q3)
 
 ## Edge cases
-- **Docker Desktop restarts:** a cluster that was running starts again with it, unlike the full app of CVRA-22. A cluster stopped with its own command stays stopped. It used about 700 MB of memory in the trial, without Convra, so the README recommends stopping it when it isn't needed.
+- **Docker Desktop restarts:** the cluster doesn't start again by itself, like the full app of CVRA-22. `k3d cluster start convra` starts it, with its data. (Corrected on 2026-12-28 after the check on Windows. The approved text said that it started again.) It used about 700 MB of memory in the trial, without Convra, so the README recommends stopping it when it isn't needed.
 - **Deleting the cluster deletes its database.** So does deleting the storage or the namespace, the group of names where Convra lives.
 - **Password changed in `.env` later:** the database keeps the old one, as in Compose. The README says what to do.
 - **`/health` says "Healthy" without tables.** The API then looks ready, but the lists fail. The README has this case. (Q2)
@@ -157,5 +157,5 @@ With Docker Desktop running, and the commands of the README:
 7. Open `http://localhost:8081/api/health`. It says "Healthy".
 8. Stop only the cluster's database, with the README's command. The page still opens and shows an error. Start it again and press "Try again": the list returns, and the restart count of the API is still 0.
 9. Stop the cluster and start it. The product is still there.
-10. Restart Docker Desktop with the cluster running. The app returns, with its data.
+10. Restart Docker Desktop with the cluster running, and start the cluster with the README's command. The app returns, with its data. (Corrected: the approved text expected it to return by itself.)
 11. Delete the cluster. The app on 8080 still works, with its products.

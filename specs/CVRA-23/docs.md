@@ -131,11 +131,14 @@ For developers. Everything is in [deploy/README.md](../../deploy/README.md):
 
 - **First time:** commands 1 to 10. **Update:** 4, 5, 8, 9, 10, 6, 11 and 7, in that order.
 - If command 5 shows `ERRO`, run it again before continuing.
-- A running cluster starts again with Docker and uses about 1 GB of memory. Stop it when you don't need it.
+- A running cluster uses about 1 GB of memory. Stop it when you don't need it.
+- On Windows, start it again after restarting Docker Desktop or the computer, with `k3d cluster start convra`. The data stays.
 
 ## Known limits
 
-- **Windows is unchecked so far.** The human checks it before the merge, with the list at the end of the [spec](spec.md#what-the-human-checks-on-windows-before-merging). Until then, installing k3d, the commands in PowerShell 5.1, k3d's own helper images and restarting Docker Desktop aren't proven. Write the result here before publishing.
+- **Windows** was checked by the human on 2026-12-28, with the list at the end of the [spec](spec.md#what-the-human-checks-on-windows-before-merging). Creating the cluster, deploying, using the app, stopping the database, stopping and starting, and deleting worked. Not tried there: an update, changing the port of an existing cluster, and changing the password.
+- **On Windows, the cluster doesn't start by itself** after restarting Docker Desktop. Starting it by hand works, and the data stays.
+- **Port 8081 can be refused by Windows.** It was on the human's computer, which used another one.
 - **The checks on GitHub don't test `deploy/`.** A later change can break it without a warning. Only `/alive` has an automated test.
 - After the database returns, "Try again" can fail more than once: up to 3 times in the test, during 1 to 5 seconds.
 - There is one environment, with one copy of each part. There is no HTTPS, sign-in or backup, and the app can't be opened from another computer.
