@@ -21,7 +21,7 @@ export const test = base.extend<{ api: typeof api; emptyTables: void }>({
   emptyTables: [
     async ({}, use) => {
       const sql = 'TRUNCATE products, inventory_entries RESTART IDENTITY';
-      compose('exec', '-T', 'database', 'psql', '-U', 'convra', '-c', sql);
+      compose('exec', '-T', 'database', 'psql', '-U', 'comvra', '-c', sql);
       await use();
     },
     { auto: true },

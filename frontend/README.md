@@ -1,6 +1,6 @@
 # Frontend
 
-The Convra web app: React, Vite and TypeScript, with its tests. API code belongs in `backend/`.
+The COMVRA web app: React, Vite and TypeScript, with its tests. API code belongs in `backend/`.
 
 ## Requirements
 
@@ -29,7 +29,7 @@ On Windows, stop the web app before `npm ci`. If it is running, `npm ci` can fai
 
 ## End-to-end tests
 
-These tests use Convra as a person does, in a real browser. They build the images of the web app, the API and the migrations, and start the full app from them, with its own empty database. They are in `e2e/`, as `name.e2e.ts`.
+These tests use COMVRA as a person does, in a real browser. They build the images of the web app, the API and the migrations, and start the full app from them, with its own empty database. They are in `e2e/`, as `name.e2e.ts`.
 
 They need Node, and Docker running. Then run these commands from the `frontend/` folder, in PowerShell or Linux:
 
@@ -50,7 +50,7 @@ The first run is slower, because it downloads the browser and the base images. A
 **If a run is cut off**, for example by closing the window, its containers, data and images can stay. The next run removes them and works. To remove them by hand:
 
 ```
-docker compose --project-name convra-e2e --profile app down --volumes --remove-orphans --rmi local
+docker compose --project-name comvra-e2e --profile app down --volumes --remove-orphans --rmi local
 ```
 
 ## Inventory list

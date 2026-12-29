@@ -14,7 +14,7 @@ export function App() {
 
   return (
     <main>
-      <h1>Convra</h1>
+      <h1>COMVRA</h1>
       {/* Always on the page: screen readers often skip a status that appears with its text. */}
       <p role="status" className="visually-hidden">
         {/* The key makes a new element, so that the same text is announced again. */}

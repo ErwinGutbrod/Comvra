@@ -44,7 +44,7 @@ export function compose(...args: string[]) {
 const composeArgs = (...args: string[]) => [
   'compose',
   `--file=${composeFile}`,
-  '--project-name=convra-e2e',
+  '--project-name=comvra-e2e',
   '--profile=app',
   ...args,
 ];
