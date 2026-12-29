@@ -15,8 +15,8 @@ Every command that deletes data is marked with **deletes data**.
 ## 1. Close everything
 
 1. Close Visual Studio, and stop the API and the web app. If Visual Studio stays open, it can lock files or create the old folders again.
-2. Run `git status`. If it lists changes, commit or save them first.
-3. If you changed `hostPort` in `deploy/cluster.yaml`, write the number down.
+2. If you changed `hostPort` in `deploy/cluster.yaml`, write the number down. Then run `git restore deploy/cluster.yaml`, which undoes the changes in that file.
+3. Run `git status`. If it lists other changes, commit or save them first.
 
 ## 2. Stop the old version, keeping its data
 
