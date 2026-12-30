@@ -8,18 +8,18 @@ namespace Comvra.Api;
 /// </summary>
 public sealed record ProductRequest
 {
-    [Required(ErrorMessage = "Enter a SKU.")]
-    [StringLength(50, ErrorMessage = "The SKU can have at most 50 characters.")]
-    [NoControlCharacters(ErrorMessage = "The SKU has line breaks or other characters that can't be used.")]
+    [Required(ErrorMessage = "Escribí un código.")]
+    [StringLength(50, ErrorMessage = "El código puede tener hasta 50 caracteres.")]
+    [NoControlCharacters(ErrorMessage = "El código tiene más de un renglón o símbolos que no se pueden usar.")]
     public string? Sku { get; init => field = TextInput.Clean(value); }
 
-    [Required(ErrorMessage = "Enter a name.")]
-    [StringLength(200, ErrorMessage = "The name can have at most 200 characters.")]
-    [NoControlCharacters(ErrorMessage = "The name has line breaks or other characters that can't be used.")]
+    [Required(ErrorMessage = "Escribí un nombre.")]
+    [StringLength(200, ErrorMessage = "El nombre puede tener hasta 200 caracteres.")]
+    [NoControlCharacters(ErrorMessage = "El nombre tiene más de un renglón o símbolos que no se pueden usar.")]
     public string? Name { get; init => field = TextInput.Clean(value); }
 
-    [StringLength(1000, ErrorMessage = "The description can have at most 1,000 characters.")]
+    [StringLength(1000, ErrorMessage = "La descripción puede tener hasta 1.000 caracteres.")]
     [NoControlCharacters(
-        AllowTabsAndLineBreaks = true, ErrorMessage = "The description has characters that can't be used.")]
+        AllowTabsAndLineBreaks = true, ErrorMessage = "La descripción tiene símbolos que no se pueden usar.")]
     public string? Description { get; init => field = TextInput.Clean(value); }
 }

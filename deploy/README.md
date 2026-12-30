@@ -98,7 +98,7 @@ Daily development and the full app read the same `.env`, but have another databa
 | Logs | `kubectl --context k3d-comvra -n comvra logs deployment/api`, or `deployment/web`, `statefulset/database`, `job/migrations` |
 | Stop only the database | `kubectl --context k3d-comvra -n comvra scale statefulset/database --replicas 0`. Start it with `--replicas 1` |
 
-While the database is stopped, the API gets no requests, so `/api/health` gives a 502 from the web app. The API isn't restarted. After you start the database again, wait some seconds, or press "Try again" more than once.
+While the database is stopped, the API gets no requests, so `/api/health` gives a 502 from the web app. The API isn't restarted. After you start the database again, wait some seconds, or press "Probar de nuevo" more than once.
 
 ## Solve problems
 

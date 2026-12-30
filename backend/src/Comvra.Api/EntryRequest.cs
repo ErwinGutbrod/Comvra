@@ -9,29 +9,29 @@ namespace Comvra.Api;
 /// </summary>
 public sealed record EntryRequest
 {
-    [Required(ErrorMessage = "Enter a quantity.")]
-    [Range(0, int.MaxValue, ErrorMessage = "The quantity can't be negative.")]
-    [OneUnitWithSerialNumber(ErrorMessage = "The quantity can only be 0 or 1 with a serial number.")]
+    [Required(ErrorMessage = "Escribí una cantidad.")]
+    [Range(0, int.MaxValue, ErrorMessage = "La cantidad no puede ser menor que 0.")]
+    [OneUnitWithSerialNumber(ErrorMessage = "Si hay número de serie, la cantidad solo puede ser 0 o 1.")]
     public int? Quantity { get; init; }
 
-    [Required(ErrorMessage = "Enter a cost.")]
-    [Amount("cost")]
+    [Required(ErrorMessage = "Escribí un costo.")]
+    [Amount("costo")]
     public decimal? Cost { get; init; }
 
-    [Required(ErrorMessage = "Enter a price.")]
-    [Amount("price")]
+    [Required(ErrorMessage = "Escribí un precio.")]
+    [Amount("precio")]
     public decimal? Price { get; init; }
 
     [Range(typeof(DateOnly), "1900-01-01", "9999-12-31", ParseLimitsInInvariantCulture = true,
-        ErrorMessage = "Enter a complete date from the year 1900 on, or leave it empty.")]
+        ErrorMessage = "Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.")]
     public DateOnly? ExpiryDate { get; init; }
 
-    [StringLength(100, ErrorMessage = "The serial number can have at most 100 characters.")]
-    [NoControlCharacters(ErrorMessage = "The serial number has line breaks or other characters that can't be used.")]
+    [StringLength(100, ErrorMessage = "El número de serie puede tener hasta 100 caracteres.")]
+    [NoControlCharacters(ErrorMessage = "El número de serie tiene más de un renglón o símbolos que no se pueden usar.")]
     public string? SerialNumber { get; init => field = TextInput.Clean(value); }
 
-    [StringLength(100, ErrorMessage = "The location can have at most 100 characters.")]
-    [NoControlCharacters(ErrorMessage = "The location has line breaks or other characters that can't be used.")]
+    [StringLength(100, ErrorMessage = "La ubicación puede tener hasta 100 caracteres.")]
+    [NoControlCharacters(ErrorMessage = "La ubicación tiene más de un renglón o símbolos que no se pueden usar.")]
     public string? Location { get; init => field = TextInput.Clean(value); }
 }
 
@@ -46,9 +46,9 @@ internal sealed class AmountAttribute(string name) : ValidationAttribute
     {
         var error = value switch
         {
-            < 0m => $"The {name} can't be negative.",
-            > 9_999_999_999.99m => $"The {name} can be at most 9999999999.99.",
-            decimal amount when decimal.Round(amount, 2) != amount => $"The {name} can have at most 2 decimals.",
+            < 0m => $"El {name} no puede ser menor que 0.",
+            > 9_999_999_999.99m => $"El {name} no puede ser mayor que 9.999.999.999,99 pesos.",
+            decimal amount when decimal.Round(amount, 2) != amount => $"El {name} puede tener 2 decimales como máximo.",
             _ => null,
         };
         return error is null ? ValidationResult.Success : new(error, [validationContext.MemberName!]);

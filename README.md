@@ -34,7 +34,7 @@ If you already have a `.env` for daily development, keep it. When the start comm
 
 - **The data is shared with daily development.** What you change or delete in one is changed or deleted in the other, and the start command also applies missing migrations to it.
 - **The stop and reset commands also stop the database.** If you are developing at the same time, use the command that leaves it running.
-- **A plain `docker compose down` isn't enough:** it removes the database and leaves the rest of the full app running. Always use `--profile app`. To recover, run the start command again. If the list then shows an error, press "Try again".
+- **A plain `docker compose down` isn't enough:** it removes the database and leaves the rest of the full app running. Always use `--profile app`. To recover, run the start command again. If the list then shows an error, press "Probar de nuevo".
 
 **Change the port**, for example because 8080 is in use or Windows refuses it: set `WEB_PORT` in `.env`, writing only the number, and run the start command again. An older `.env` doesn't have that line; add it.
 

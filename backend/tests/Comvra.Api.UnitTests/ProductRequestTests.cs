@@ -33,7 +33,7 @@ public class ProductRequestTests
         var request = new ProductRequest { Sku = blank, Name = blank, Description = blank };
 
         Assert.Equal((null, null, null), (request.Sku, request.Name, request.Description));
-        Assert.Equal(["Enter a SKU.", "Enter a name."], Validate(request));
+        Assert.Equal(["Escribí un código.", "Escribí un nombre."], Validate(request));
     }
 
     [Fact]
@@ -42,9 +42,9 @@ public class ProductRequestTests
         Assert.Empty(Validate(CreateRequest(50, 200, 1000)));
         Assert.Equal(
             [
-                "The SKU can have at most 50 characters.",
-                "The name can have at most 200 characters.",
-                "The description can have at most 1,000 characters.",
+                "El código puede tener hasta 50 caracteres.",
+                "El nombre puede tener hasta 200 caracteres.",
+                "La descripción puede tener hasta 1.000 caracteres.",
             ],
             Validate(CreateRequest(51, 201, 1001)));
 
@@ -62,7 +62,7 @@ public class ProductRequestTests
         var emoji = string.Concat(Enumerable.Repeat("\U0001F600", 25));
         Assert.Empty(Validate(new ProductRequest { Sku = emoji, Name = "Drill" }));
         Assert.Equal(
-            ["The SKU can have at most 50 characters."],
+            ["El código puede tener hasta 50 caracteres."],
             Validate(new ProductRequest { Sku = emoji + "\U0001F600", Name = "Drill" }));
     }
 
@@ -84,11 +84,11 @@ public class ProductRequestTests
         var text = $"a{character}b";
         string[] expected =
         [
-            "The SKU has line breaks or other characters that can't be used.",
-            "The name has line breaks or other characters that can't be used.",
+            "El código tiene más de un renglón o símbolos que no se pueden usar.",
+            "El nombre tiene más de un renglón o símbolos que no se pueden usar.",
             .. isAllowedInDescription
                 ? Array.Empty<string>()
-                : ["The description has characters that can't be used."],
+                : ["La descripción tiene símbolos que no se pueden usar."],
         ];
 
         Assert.Equal(expected, Validate(new ProductRequest { Sku = text, Name = text, Description = text }));

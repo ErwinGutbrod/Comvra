@@ -133,7 +133,7 @@ public sealed class EditProductTests(DatabaseFixture database) : IAsyncLifetime
             Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.5.10", problem.GetProperty("type").GetString());
             Assert.Equal("Conflict", problem.GetProperty("title").GetString());
             Assert.Equal(
-                """{"sku":["A product with this SKU already exists."]}""",
+                """{"sku":["Ya hay un producto con este código."]}""",
                 problem.GetProperty("errors").GetRawText());
         }
 
