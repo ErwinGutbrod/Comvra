@@ -8,7 +8,6 @@ const scrollMock = vi.fn<(this: Element, options?: unknown) => Promise<void>>();
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
   // jsdom doesn't have it. In new browsers it returns a promise.
   scrollMock.mockResolvedValue();
   Element.prototype.scrollIntoView = scrollMock;
@@ -16,7 +15,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   fetchMock.mockReset();
   scrollMock.mockReset();
 });
@@ -191,10 +189,10 @@ describe('adding an entry', () => {
 
     await newTotal.answer(total(4008));
     await page2.answer(list([entry(30), entry(46, { quantity: 3 })], 46, 2));
-    expect(totalOf('Drill')).toBe('4,008');
+    expect(totalOf('Drill')).toBe('4.008');
     expect(totalOf('Hammer')).toBe('8');
     region('Entries of Drill').getByText('Page 2 of 3');
-    expect(newRows()).toEqual(['31.002.00--Shelf 46EditDelete']);
+    expect(newRows()).toEqual(['3$\u00A01,00$\u00A02,00--Shelf 46EditDelete']);
     expect(isOpen('Drill')).toBe(true);
     expect(document.activeElement).toBe(button(addToDrill));
     // The row isn't scrolled into view.
@@ -219,8 +217,8 @@ describe('adding an entry', () => {
     });
     screen.getAllByText('This product has no entries.');
     await add();
-    expect(newRows()).toEqual(['00.000.00---EditDelete']);
-    button('Edit entry: quantity 0, cost 0.00, price 0.00');
+    expect(newRows()).toEqual(['0$\u00A00,00$\u00A00,00---EditDelete']);
+    button('Edit entry: quantity 0, cost $\u00A00,00, price $\u00A00,00');
   });
 
   it('announces the same message for the next entry', async () => {
@@ -289,7 +287,7 @@ describe('editing an entry', () => {
     });
     const statuses = recordStatus();
     const values =
-      'quantity 5, cost 1.00, price 2.00, expiry date 12/31/2026, serial number SN-1, location <b>Shelf</b>';
+      'quantity 5, cost $\u00A01,00, price $\u00A02,00, expiry date 31/12/2026, serial number SN-1, location <b>Shelf</b>';
     button(`Delete entry: ${values}`);
     await click(`Edit entry: ${values}`);
     expect(heading()).toBe('Edit entry of “Drill”');
@@ -300,7 +298,7 @@ describe('editing an entry', () => {
     await click('Save');
     expectMessage(wasSaved, 'in the product');
     expect(document.activeElement).toBe(button(addToDrill));
-    expect(newRows()).toEqual(['01.002.0012/31/2026SN-1Shelf BEditDelete']);
+    expect(newRows()).toEqual(['0$\u00A01,00$\u00A02,0031/12/2026SN-1Shelf BEditDelete']);
     expect(statuses).toEqual(['Loading entry…', '', 'Saving…', wasSaved]);
     expect(requests()).toEqual([one('GET'), one('PUT'), readProduct(), `${entries()}&pageOf=1`]);
   });

@@ -102,6 +102,11 @@ button[aria-disabled="true"] {
   font-weight: 600;
 }
 
+.field .hint {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+}
+
 .field input,
 .field textarea {
   display: block;

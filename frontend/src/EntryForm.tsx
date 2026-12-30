@@ -9,7 +9,7 @@ import {
   type Product,
 } from './api.ts';
 import { checkEntry, quantityWithSerialText } from './entryRules.ts';
-import { formatAmountToEdit } from './format.ts';
+import { formatAmountToEdit, formatDate } from './format.ts';
 import type { Announce } from './PagedList.tsx';
 import { useForm } from './useForm.tsx';
 
@@ -27,8 +27,12 @@ const inputProps: Partial<Record<keyof typeof labels, ComponentProps<'input'>>> 
   quantity: { inputMode: 'numeric', autoFocus: true },
   cost: { inputMode: 'decimal' },
   price: { inputMode: 'decimal' },
-  // Without `max`, Chromium accepts years with 6 digits.
-  expiryDate: { type: 'date', max: '9999-12-31' },
+  // Not `type="date"`, which the browser shows in its own language, also as month/day/year.
+  expiryDate: { inputMode: 'numeric' },
+};
+
+const hints: Partial<Record<keyof typeof labels, string>> = {
+  expiryDate: 'Día, mes y año. Por ejemplo: 31/12/2026',
 };
 
 const goneTexts = {
@@ -62,20 +66,19 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
       quantity: entry ? String(entry.quantity) : '',
       cost: entry ? formatAmountToEdit(entry.cost) : '',
       price: entry ? formatAmountToEdit(entry.price) : '',
-      expiryDate: entry?.expiryDate ?? '',
+      expiryDate: entry?.expiryDate ? formatDate(entry.expiryDate) : '',
       serialNumber: entry?.serialNumber ?? '',
       location: entry?.location ?? '',
     },
     announce,
   );
   const { generalError, setGeneralError, showFieldErrors, clearError, fieldProps } = form;
-  const dateInput = useRef<HTMLInputElement>(null);
   const errorText = useRef<HTMLParagraphElement>(null);
   const unknownSerialNumbers = useRef(new Set<string>());
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    const { values, errors } = checkEntry(form.typed, dateInput.current!.validity.badInput);
+    const { values, errors } = checkEntry(form.typed);
     if (!form.start(errors)) {
       return;
     }
@@ -143,12 +146,18 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
       onSubmit={save}
     >
       {entryFields.map((field) => {
-        const { onChange, ...props } = fieldProps(field);
+        const hint = hints[field];
+        const hintId = hint && `entry-${field}-hint`;
+        const { onChange, ...props } = fieldProps(field, hintId);
         return (
           <div key={field} className="field">
             <label htmlFor={props.id}>{labels[field]}</label>
+            {hint && (
+              <p id={hintId} className="hint">
+                {hint}
+              </p>
+            )}
             <input
-              ref={field === 'expiryDate' ? dateInput : undefined}
               {...inputProps[field]}
               {...props}
               onChange={(event) => {

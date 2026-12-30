@@ -9,7 +9,6 @@ const scrollMock = vi.fn<(this: Element, options?: unknown) => Promise<void>>();
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
   // jsdom doesn't have it. In new browsers it returns a promise.
   scrollMock.mockResolvedValue();
   Element.prototype.scrollIntoView = scrollMock;
@@ -18,7 +17,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   fetchMock.mockReset();
   scrollMock.mockReset();
 });
@@ -106,7 +104,7 @@ describe('products', () => {
 
     expect(cellsOf(screen.getByRole('table'))).toEqual([
       ['SKU', 'Name', 'Total quantity'],
-      ['SKU-3', 'zinc', '4,000,000,000'],
+      ['SKU-3', 'zinc', '4.000.000.000'],
       ['SKU-1', '<b>Apple</b>', '0'],
     ]);
     expect(screen.getAllByRole('columnheader')).toHaveLength(3);
@@ -328,8 +326,16 @@ describe('entries', () => {
     const table = within(details).getByRole('table');
     expect(cellsOf(table)).toEqual([
       ['Quantity', 'Cost', 'Price', 'Expiry date', 'Serial number', 'Location', 'Actions'],
-      ['1,000', '1,234.50', '1,999.99', '12/31/2026', 'SN-1', 'Shelf A', 'EditDelete'],
-      ['0', '1.00', '2.00', '-', '-', '-', 'EditDelete'],
+      [
+        '1.000',
+        '$\u00A01.234,50',
+        '$\u00A01.999,99',
+        '31/12/2026',
+        'SN-1',
+        'Shelf A',
+        'EditDelete',
+      ],
+      ['0', '$\u00A01,00', '$\u00A02,00', '-', '-', '-', 'EditDelete'],
     ]);
     expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
   });
@@ -556,6 +562,18 @@ describe('adding a product', () => {
     expect(cellsOf(screen.getByRole('table'))[1]).toEqual(['AB-1', 'Drill', '0']);
     expect(screen.queryByText('There are no products yet.')).toBeNull();
     expect(announced()).toBe(added);
+  });
+
+  it('writes long page numbers as in Argentina', async () => {
+    answerWith({
+      [productsUrl()]: [() => list(twentyFrom(1), 40_000)],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl()]: [() => found([drill], 40_000, 1250)],
+    });
+    render(<App />);
+    await screen.findByText('Page 1 of 2.000');
+    await fillAndSave();
+    screen.getByText('Page 1.250 of 2.000');
   });
 
   it('uses the page of the answer when there are fewer pages than before', async () => {

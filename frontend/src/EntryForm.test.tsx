@@ -9,18 +9,13 @@ const onMayBeAdded = vi.fn();
 const onCancel = vi.fn();
 const announce = vi.fn(() => () => {});
 
-const useLanguage = (language: string) =>
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue([language]);
-
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  useLanguage('en-US');
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   vi.resetAllMocks();
   announce.mockImplementation(() => () => {});
 });
@@ -46,6 +41,8 @@ const labels = [
 
 const duplicate = 'This product already has an entry with this serial number.';
 const withSerial = 'The quantity can only be 0 or 1 with a serial number.';
+const wrongAmount = (name: string) =>
+  `Write the ${name} with only digits, and a comma or a point before at most 2 decimals.`;
 const wrongDate = 'Enter a complete date from the year 1900 on, or leave it empty.';
 const canAddTwice =
   'The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.';
@@ -68,7 +65,9 @@ const type = (field: HTMLElement, value: string) => fireEvent.change(field, { ta
 const bodyOf = (call: number) => JSON.parse(fetchMock.mock.calls[call][1]!.body as string);
 
 const errorOf = (field: HTMLElement) => {
-  const id = field.getAttribute('aria-describedby');
+  // The date always has a description too.
+  const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+  const id = ids.find((item) => item.endsWith('-error')) ?? null;
   expect(field.getAttribute('aria-invalid')).toBe(String(id !== null));
   return id && document.getElementById(id)!.textContent;
 };
@@ -92,10 +91,6 @@ function open(serial = '') {
   type(price(), '20');
   type(serialNumber(), serial);
 }
-
-// jsdom doesn't know incomplete dates: they have no text, like in a browser.
-const makeIncomplete = (field: HTMLElement) =>
-  Object.defineProperty(field, 'validity', { value: { badInput: true } });
 
 const unclearAnswers: [string, () => Promise<Response>][] = [
   ['status 500', async () => json({}, 500)],
@@ -121,11 +116,13 @@ describe('EntryForm', () => {
       ['text', 'numeric'],
       ['text', 'decimal'],
       ['text', 'decimal'],
-      ['date', ''],
+      ['text', 'numeric'],
       ['text', ''],
       ['text', ''],
     ]);
-    expect(date().max).toBe('9999-12-31');
+    // Nothing cuts or replaces what is typed.
+    expect(date().maxLength).toBe(-1);
+    expect(date().placeholder).toBe('');
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -149,16 +146,15 @@ describe('EntryForm', () => {
 
   it('shows all the errors at once, without a request, and keeps what was typed', async () => {
     show();
-    const typed = ['-1', '1.250', 'abc', '0027-12-31', 'a'.repeat(101), 'a'.repeat(101)];
+    const typed = ['-1', '1.250', 'abc', '31/12/27', 'a'.repeat(101), 'a'.repeat(101)];
     fields().forEach((field, i) => type(field, typed[i]));
     button('Save').focus();
     await click('Save');
 
-    const amount = 'with only digits, and a comma or a point before at most 2 decimals.';
     expect(fields().map(errorOf)).toEqual([
       "The quantity can't be negative.",
-      `Write the cost ${amount}`,
-      `Write the price ${amount}`,
+      wrongAmount('cost'),
+      wrongAmount('price'),
       wrongDate,
       'The serial number can have at most 100 characters.',
       'The location can have at most 100 characters.',
@@ -175,13 +171,79 @@ describe('EntryForm', () => {
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it('never saves an incomplete date as no date', async () => {
+  it('describes the date with an example, after its error', async () => {
     open();
-    makeIncomplete(date());
+    const descriptions = () =>
+      date()
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)!.textContent);
+    const example = 'Día, mes y año. Por ejemplo: 31/12/2026';
+    expect(descriptions()).toEqual([example]);
+    expect(screen.getByText(example).nextElementSibling).toBe(date());
+
+    type(date(), '31/12');
     await click('Save');
-    expect(errorOf(date())).toBe(wrongDate);
+    expect(descriptions()).toEqual([wrongDate, example]);
     expect(document.activeElement).toBe(date());
-    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['31/12/2026', '2026-12-31'],
+    ['5/1/2027', '2027-01-05'],
+    ['05/01/2027', '2027-01-05'],
+    ['05-01-2027', '2027-01-05'],
+    ['05.01.2027', '2027-01-05'],
+    ['05012027', '2027-01-05'],
+    [' 05/01/2027 ', '2027-01-05'],
+    ['', null],
+    ['31/02/2027', undefined],
+    ['12/31/2026', undefined],
+    ['31/12/26', undefined],
+    ['12/2026', undefined],
+    ['31/12/1899', undefined],
+    ['5/1-2027', undefined],
+    ['2027-01-05', undefined],
+  ])('accepts or rejects the date "%s"', async (text, expected) => {
+    fetchMock.mockResolvedValue(json(entry, 201));
+    open();
+    type(date(), text);
+    await click('Save');
+    expect(date().value).toBe(text);
+    if (expected === undefined) {
+      expect(errorOf(date())).toBe(wrongDate);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } else {
+      expect(errorOf(date())).toBeNull();
+      expect(bodyOf(0).expiryDate).toBe(expected);
+    }
+  });
+
+  it.each([
+    ['1250', 1250],
+    ['1250,5', 1250.5],
+    ['1250,50', 1250.5],
+    ['1250.50', 1250.5],
+    ['1.250', undefined],
+    ['1,250', undefined],
+    ['1.250,00', undefined],
+    ['$ 1250', undefined],
+    ['12,555', undefined],
+  ])('accepts or rejects the amount "%s"', async (text, expected) => {
+    fetchMock.mockResolvedValue(json(entry, 201));
+    open();
+    type(cost(), text);
+    type(price(), text);
+    await click('Save');
+    if (expected === undefined) {
+      expect([errorOf(cost()), errorOf(price())]).toEqual([
+        wrongAmount('cost'),
+        wrongAmount('price'),
+      ]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } else {
+      expect(bodyOf(0)).toMatchObject({ cost: expected, price: expected });
+    }
   });
 
   it('removes the error about the serial number when either field changes', async () => {
@@ -361,33 +423,31 @@ describe('EntryForm', () => {
 });
 
 describe('EntryForm with an entry', () => {
-  it.each([
-    ['en-US', '1234.50', '20.00'],
-    ['es-AR', '1234,50', '20,00'],
-  ])(
-    'shows the values in %s, and saves the same ones without changes',
-    async (language, ...amounts) => {
-      useLanguage(language);
-      fetchMock.mockResolvedValue(json(entry, 200));
-      show(entry);
-      screen.getByRole('form', { name: 'Edit entry of “Drill”' });
-      expect(fields().map((field) => field.value)).toEqual([
-        '1',
-        ...amounts,
-        '2026-12-31',
-        'SN-1',
-        'Shelf A',
-      ]);
-      await click('Save');
+  it.each<[Partial<Entry>, string[]]>([
+    [{}, ['1', '1234,50', '20,00', '31/12/2026', 'SN-1', 'Shelf A']],
+    [
+      { quantity: 1250, cost: 12.5, price: 1250, expiryDate: '2027-01-05', serialNumber: null },
+      ['1250', '12,50', '1250,00', '05/01/2027', '', 'Shelf A'],
+    ],
+    [
+      { quantity: 0, cost: 0, price: 9999999999.99, expiryDate: null, location: null },
+      ['0', '0,00', '9999999999,99', '', 'SN-1', ''],
+    ],
+  ])('shows %j to edit, and saves the same values without changes', async (changes, texts) => {
+    const saved = { ...entry, ...changes };
+    fetchMock.mockResolvedValue(json(saved, 200));
+    show(saved);
+    screen.getByRole('form', { name: 'Edit entry of “Drill”' });
+    expect(fields().map((field) => field.value)).toEqual(texts);
+    await click('Save');
 
-      expect(fetchMock).toHaveBeenCalledOnce();
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries/46');
-      expect(fetchMock.mock.calls[0][1]!.method).toBe('PUT');
-      const { id: _, ...values } = entry;
-      expect(bodyOf(0)).toEqual(values);
-      expect(onSaved).toHaveBeenCalledExactlyOnceWith(entry);
-    },
-  );
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries/46');
+    expect(fetchMock.mock.calls[0][1]!.method).toBe('PUT');
+    const { id: _, ...values } = saved;
+    expect(bodyOf(0)).toEqual(values);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
+  });
 
   it('sends null for the optional fields that were emptied', async () => {
     fetchMock.mockResolvedValue(json(entry, 200));

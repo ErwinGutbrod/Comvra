@@ -78,13 +78,16 @@ export function useForm<Field extends string>(
     );
   }
 
-  function fieldProps(field: Field) {
+  // `hintId` is the id of a text that explains the field. The error is read before it.
+  function fieldProps(field: Field, hintId?: string) {
     return {
       id: `${prefix}-${field}`,
       value: typed[field],
       readOnly: isSaving,
       'aria-invalid': errors[field] !== undefined,
-      'aria-describedby': errors[field] && `${prefix}-${field}-error`,
+      'aria-describedby':
+        [errors[field] && `${prefix}-${field}-error`, hintId].filter(Boolean).join(' ') ||
+        undefined,
       onChange: (event: { target: { value: string } }) => {
         const { value } = event.target;
         setTyped((current) => ({ ...current, [field]: value }));

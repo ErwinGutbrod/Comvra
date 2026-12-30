@@ -10,13 +10,11 @@ const announce = vi.fn(() => () => {});
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   vi.resetAllMocks();
   announce.mockImplementation(() => () => {});
 });
@@ -63,10 +61,10 @@ describe('DeleteEntry', () => {
       .getAllByRole('term')
       .map((term) => [term.textContent, term.nextElementSibling!.textContent]);
     expect(values).toEqual([
-      ['Quantity', '5,000'],
-      ['Cost', '1,234.50'],
-      ['Price', '20.00'],
-      ['Expiry date', '12/31/2026'],
+      ['Quantity', '5.000'],
+      ['Cost', '$\u00A01.234,50'],
+      ['Price', '$\u00A020,00'],
+      ['Expiry date', '31/12/2026'],
       ['Serial number', '-'],
       ['Location', '<b>Shelf</b>'],
     ]);

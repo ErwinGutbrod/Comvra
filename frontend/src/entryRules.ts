@@ -1,4 +1,5 @@
 import type { EntryErrors, EntryValues } from './api.ts';
+import { parseDate } from './format.ts';
 import { notInOneLine, trimText } from './productRules.ts';
 
 // What the user typed.
@@ -12,17 +13,17 @@ const maxLength = 100;
 
 export const quantityWithSerialText = 'The quantity can only be 0 or 1 with a serial number.';
 
+const wrongDateText = 'Enter a complete date from the year 1900 on, or leave it empty.';
+
 const negative = /^-\d/;
 
-// `isDateIncomplete` is true when the browser has a date that it can't read. Its text is then "".
-export function checkEntry(
-  typed: EntryTexts,
-  isDateIncomplete: boolean,
-): { values: EntryValues; errors: EntryErrors } {
+export function checkEntry(typed: EntryTexts): { values: EntryValues; errors: EntryErrors } {
   const quantity = trimText(typed.quantity);
   const cost = trimText(typed.cost);
   const price = trimText(typed.price);
-  const { expiryDate } = typed;
+  const dateText = trimText(typed.expiryDate);
+  // Undefined when it isn't a date.
+  const expiryDate = dateText === '' ? null : parseDate(dateText);
   const serialNumber = trimText(typed.serialNumber);
   const location = trimText(typed.location);
 
@@ -30,7 +31,7 @@ export function checkEntry(
     quantity: checkQuantity(quantity, serialNumber !== ''),
     cost: checkAmount('cost', cost),
     price: checkAmount('price', price),
-    expiryDate: checkDate(expiryDate, isDateIncomplete),
+    expiryDate: expiryDate === undefined ? wrongDateText : undefined,
     serialNumber: checkText('serial number', serialNumber),
     location: checkText('location', location),
   };
@@ -39,7 +40,7 @@ export function checkEntry(
       quantity: Number(quantity),
       cost: readAmount(cost),
       price: readAmount(price),
-      expiryDate: expiryDate || null,
+      expiryDate: expiryDate ?? null,
       serialNumber: serialNumber || null,
       location: location || null,
     },
@@ -75,14 +76,6 @@ function checkAmount(name: 'cost' | 'price', text: string) {
     return `Write the ${name} with only digits, and a comma or a point before at most 2 decimals.`;
   }
   return readAmount(text) > maxAmount ? `The ${name} can be at most ${maxAmount}.` : undefined;
-}
-
-function checkDate(date: string, isIncomplete: boolean) {
-  // A year typed as `27` is `0027`. Years can also have more than 4 digits.
-  const isValid = date === '' || (/^\d{4}-/.test(date) && date >= '1900');
-  return isIncomplete || !isValid
-    ? 'Enter a complete date from the year 1900 on, or leave it empty.'
-    : undefined;
 }
 
 function checkText(name: string, text: string) {

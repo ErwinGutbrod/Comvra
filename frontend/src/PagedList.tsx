@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import type { Answer, ItemCheck } from './api.ts';
+import { formatWholeNumber } from './format.ts';
 import { usePagedList } from './usePagedList.ts';
 
 // Announces a text, and returns a function that clears it if it is still the current one.
@@ -75,7 +76,7 @@ export function PagedList<T>({
             Previous
           </PageButton>
           <span>
-            Page {page} of {pageCount}
+            Page {formatWholeNumber(page)} of {formatWholeNumber(pageCount)}
           </span>
           <PageButton enabled={page < pageCount} onClick={() => goTo(page + 1)}>
             Next
