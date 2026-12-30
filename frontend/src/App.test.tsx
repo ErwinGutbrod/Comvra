@@ -29,6 +29,7 @@ const product = (id: number, values: Partial<Product> = {}): Product => ({
   sku: `SKU-${id}`,
   name: `Product ${id}`,
   description: null,
+  price: null,
   totalQuantity: id,
   ...values,
 });
@@ -37,7 +38,6 @@ const entry = (id: number, values: Partial<Entry> = {}): Entry => ({
   id,
   quantity: 5,
   cost: 1,
-  price: 2,
   expiryDate: null,
   serialNumber: null,
   location: `Shelf ${id}`,
@@ -97,17 +97,19 @@ describe('products', () => {
 
     await products.answer(
       list([
-        product(3, { name: 'zinc', totalQuantity: 4_000_000_000 }),
-        product(1, { name: '<b>Apple</b>', totalQuantity: 0 }),
+        product(3, { name: 'zinc', price: 1250, totalQuantity: 4_000_000_000 }),
+        product(1, { name: '<b>Apple</b>', price: 0, totalQuantity: 0 }),
+        product(2, { name: 'nail', totalQuantity: 1 }),
       ]),
     );
 
     expect(cellsOf(screen.getByRole('table'))).toEqual([
-      ['Código', 'Nombre', 'Stock'],
-      ['SKU-3', 'zinc', '4.000.000.000'],
-      ['SKU-1', '<b>Apple</b>', '0'],
+      ['Código', 'Nombre', 'Precio', 'Stock'],
+      ['SKU-3', 'zinc', '$\u00A01.250,00', '4.000.000.000'],
+      ['SKU-1', '<b>Apple</b>', '$\u00A00,00', '0'],
+      ['SKU-2', 'nail', 'Sin precio', '1'],
     ]);
-    expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
     expect(announced()).toBe('');
     expect(screen.queryByText(/API status/)).toBeNull();
     expect(requests()).toEqual([productsUrl()]);
@@ -346,7 +348,6 @@ describe('entries', () => {
         entry(1, {
           quantity: 1000,
           cost: 1234.5,
-          price: 1999.99,
           expiryDate: '2026-12-31',
           serialNumber: 'SN-1',
           location: 'Shelf A',
@@ -360,19 +361,11 @@ describe('entries', () => {
     expect(details.textContent).toMatch(/^With <i>two<\/i> batteries/);
     const table = within(details).getByRole('table');
     expect(cellsOf(table)).toEqual([
-      ['Cantidad', 'Costo', 'Precio', 'Vencimiento', 'Número de serie', 'Ubicación', 'Acciones'],
-      [
-        '1.000',
-        '$\u00A01.234,50',
-        '$\u00A01.999,99',
-        '31/12/2026',
-        'SN-1',
-        'Shelf A',
-        'EditarBorrar',
-      ],
-      ['0', '$\u00A01,00', '$\u00A02,00', '-', '-', '-', 'EditarBorrar'],
+      ['Cantidad', 'Costo', 'Vencimiento', 'Número de serie', 'Ubicación', 'Acciones'],
+      ['1.000', '$\u00A01.234,50', '31/12/2026', 'SN-1', 'Shelf A', 'EditarBorrar'],
+      ['0', '$\u00A01,00', '-', '-', '-', 'EditarBorrar'],
     ]);
-    expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(6);
   });
 
   it('starts the name of every button with its visible text', async () => {
@@ -399,10 +392,10 @@ describe('entries', () => {
       'Agregar lote a “Drill”',
       'Anterior',
       'Siguiente',
-      'Editar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 1',
-      'Borrar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 1',
-      'Editar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 2',
-      'Borrar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 2',
+      'Editar lote: cantidad 5, costo $\u00A01,00, ubicación Shelf 1',
+      'Borrar lote: cantidad 5, costo $\u00A01,00, ubicación Shelf 1',
+      'Editar lote: cantidad 5, costo $\u00A01,00, ubicación Shelf 2',
+      'Borrar lote: cantidad 5, costo $\u00A01,00, ubicación Shelf 2',
       'Hammer',
     ]);
   });
@@ -622,7 +615,7 @@ describe('adding a product', () => {
     await screen.findAllByText('Todavía no hay productos.');
 
     await fillAndSave();
-    expect(cellsOf(screen.getByRole('table'))[1]).toEqual(['AB-1', 'Drill', '0']);
+    expect(cellsOf(screen.getByRole('table'))[1]).toEqual(['AB-1', 'Drill', 'Sin precio', '0']);
     expect(screen.queryByText('Todavía no hay productos.')).toBeNull();
     expect(announced()).toBe(added);
   });

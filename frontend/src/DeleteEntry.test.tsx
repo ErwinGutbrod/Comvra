@@ -19,12 +19,18 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = { id: 1, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const product = {
+  id: 1,
+  sku: 'AB-1',
+  name: 'Drill',
+  description: null,
+  price: null,
+  totalQuantity: 0,
+};
 const entry: Entry = {
   id: 46,
   quantity: 5000,
   cost: 1234.5,
-  price: 20,
   expiryDate: '2026-12-31',
   serialNumber: null,
   location: '<b>Shelf</b>',
@@ -63,7 +69,6 @@ describe('DeleteEntry', () => {
     expect(values).toEqual([
       ['Cantidad', '5.000'],
       ['Costo', '$\u00A01.234,50'],
-      ['Precio', '$\u00A020,00'],
       ['Vencimiento', '31/12/2026'],
       ['Número de serie', '-'],
       ['Ubicación', '<b>Shelf</b>'],

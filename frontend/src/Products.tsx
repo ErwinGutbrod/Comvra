@@ -7,7 +7,7 @@ import { EditEntry } from './EditEntry.tsx';
 import { EditProduct } from './EditProduct.tsx';
 import { Entries } from './Entries.tsx';
 import { EntryForm } from './EntryForm.tsx';
-import { formatWholeNumber } from './format.ts';
+import { formatMoney, formatWholeNumber } from './format.ts';
 import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
 import { ProductForm } from './ProductForm.tsx';
 import { Total } from './Total.tsx';
@@ -264,6 +264,9 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
             Código
           </th>
           <th scope="col">Nombre</th>
+          <th scope="col" className="number price">
+            Precio
+          </th>
           <th scope="col" className="number total">
             Stock
           </th>
@@ -294,6 +297,9 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
                   </button>
                 </td>
                 <td className="number">
+                  {product.price === null ? 'Sin precio' : formatMoney(product.price)}
+                </td>
+                <td className="number">
                   {changes[product.id] ? (
                     <Total
                       key={changes[product.id]}
@@ -308,7 +314,7 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
               </tr>
               {isOpen && (
                 <tr className="details">
-                  <td colSpan={3}>
+                  <td colSpan={4}>
                     {product.description && <p>{product.description}</p>}
                     {onOpen && (
                       <>

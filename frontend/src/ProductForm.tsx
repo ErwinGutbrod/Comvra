@@ -1,10 +1,15 @@
 import { useRef, type SubmitEvent } from 'react';
-import { createProduct, updateProduct, type Product, type SaveResult } from './api.ts';
+import {
+  createProduct,
+  productFields,
+  updateProduct,
+  type Product,
+  type SaveResult,
+} from './api.ts';
+import { formatAmountToEdit } from './format.ts';
 import type { Announce } from './PagedList.tsx';
 import { checkProduct } from './productRules.ts';
 import { useForm } from './useForm.tsx';
-
-const fieldNames = ['sku', 'name', 'description'] as const;
 
 const goneText = 'Este producto ya no existe, así que no se pueden guardar los cambios.';
 const addTexts = {
@@ -31,11 +36,13 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
   const texts = product ? editTexts : addTexts;
   const form = useForm(
     'product',
-    fieldNames,
+    productFields,
     {
       sku: product?.sku ?? '',
       name: product?.name ?? '',
       description: product?.description ?? '',
+      // 0 is a real price.
+      price: product && product.price !== null ? formatAmountToEdit(product.price) : '',
     },
     announce,
   );
@@ -94,6 +101,15 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
         <label htmlFor="product-description">Descripción (opcional)</label>
         <textarea rows={3} {...fieldProps('description')} />
         {fieldError('description')}
+      </div>
+      <div className="field">
+        <label htmlFor="product-price">Precio de venta (opcional)</label>
+        <p id="product-price-hint" className="hint">
+          Lo que le cobrás al cliente por cada unidad. Si todavía no lo sabés, dejá el campo vacío.
+        </p>
+        {/* Not `type="number"`, which hides what was typed when it is wrong. */}
+        <input inputMode="decimal" {...fieldProps('price', 'product-price-hint')} />
+        {fieldError('price')}
       </div>
       {generalError && <p className="error">{generalError}</p>}
       {form.buttons(onCancel)}

@@ -3,6 +3,8 @@ export type Product = {
   sku: string;
   name: string;
   description: string | null;
+  // Null when the product has no price. 0 is a real price.
+  price: number | null;
   totalQuantity: number;
 };
 
@@ -10,7 +12,6 @@ export type Entry = {
   id: number;
   quantity: number;
   cost: number;
-  price: number;
   expiryDate: string | null;
   serialNumber: string | null;
   location: string | null;
@@ -21,7 +22,7 @@ export type Answer<T> =
   | { kind: 'notFound' }
   | { kind: 'error' };
 
-export type ProductValues = { sku: string; name: string; description: string | null };
+export type ProductValues = Omit<Product, 'id' | 'totalQuantity'>;
 
 export type FieldErrors = Partial<Record<keyof ProductValues, string>>;
 
@@ -71,15 +72,9 @@ export type EntryDeleteResult =
 
 export type ItemCheck<T> = (item: unknown) => item is T;
 
-// In the order of the form.
-export const entryFields = [
-  'quantity',
-  'cost',
-  'price',
-  'expiryDate',
-  'serialNumber',
-  'location',
-] as const;
+// In the order of each form.
+export const productFields = ['sku', 'name', 'description', 'price'] as const;
+export const entryFields = ['quantity', 'cost', 'expiryDate', 'serialNumber', 'location'] as const;
 
 export const pageSize = 20;
 
@@ -203,7 +198,7 @@ async function saveProduct(
   if (reply && isRejected(reply)) {
     return {
       kind: 'rejected',
-      errors: readFieldErrors(reply.body, ['sku', 'name', 'description']),
+      errors: readFieldErrors(reply.body, productFields),
       isConflict: reply.status === 409,
     };
   }
@@ -263,6 +258,7 @@ export function isProduct(item: unknown): item is Product {
     typeof item.sku === 'string' &&
     typeof item.name === 'string' &&
     isStringOrNull(item.description) &&
+    (item.price === null || typeof item.price === 'number') &&
     Number.isInteger(item.totalQuantity)
   );
 }
@@ -273,7 +269,6 @@ export function isEntry(item: unknown): item is Entry {
     Number.isInteger(item.id) &&
     Number.isInteger(item.quantity) &&
     typeof item.cost === 'number' &&
-    typeof item.price === 'number' &&
     (item.expiryDate === null || isDate(item.expiryDate)) &&
     isStringOrNull(item.serialNumber) &&
     isStringOrNull(item.location)

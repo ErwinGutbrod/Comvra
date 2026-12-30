@@ -19,7 +19,14 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = { id: 46, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const product = {
+  id: 46,
+  sku: 'AB-1',
+  name: 'Drill',
+  description: null,
+  price: null,
+  totalQuantity: 0,
+};
 const deleting = 'Borrando…';
 const hasEntries =
   'Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.';

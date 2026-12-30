@@ -25,12 +25,18 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-const product = { id: 1, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const product = {
+  id: 1,
+  sku: 'AB-1',
+  name: 'Drill',
+  description: null,
+  price: 1250.5,
+  totalQuantity: 0,
+};
 const entry = {
   id: 7,
   quantity: 5,
   cost: 1234.5,
-  price: 1999.99,
   expiryDate: '2026-12-31',
   serialNumber: null,
   location: 'Shelf A',
@@ -102,7 +108,7 @@ describe('getPage', () => {
 });
 
 describe('createProduct', () => {
-  const values = { sku: 'AB-1', name: 'Drill', description: null };
+  const values = { sku: 'AB-1', name: 'Drill', description: null, price: 1250.5 };
   const unknown = { kind: 'unknown' };
   const rejected = (errors = {}, isConflict = false) => ({ kind: 'rejected', errors, isConflict });
 
@@ -121,13 +127,15 @@ describe('createProduct', () => {
     expect(init).toMatchObject({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"sku":"AB-1","name":"Drill","description":null}',
+      body: '{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}',
     });
   });
 
   it('returns the first text of each known field', async () => {
-    const errors = { sku: ['One', 'Two'], description: ['Three'], id: ['Four'] };
-    expect(await create({ errors }, 400)).toEqual(rejected({ sku: 'One', description: 'Three' }));
+    const errors = { sku: ['One', 'Two'], description: ['Three'], price: ['Four'], id: ['Five'] };
+    expect(await create({ errors }, 400)).toEqual(
+      rejected({ sku: 'One', description: 'Three', price: 'Four' }),
+    );
   });
 
   it('says whether the status was 409', async () => {
@@ -215,7 +223,7 @@ describe('updateProduct', () => {
   const update = (body: string | object, status: number) => {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
     fetchMock.mockResolvedValue(new Response(text, { status }));
-    return updateProduct(1, { sku: 'AB-1', name: 'Drill', description: null });
+    return updateProduct(1, { sku: 'AB-1', name: 'Drill', description: null, price: 1250.5 });
   };
 
   it('sends the values to the address of the product', async () => {
@@ -227,7 +235,7 @@ describe('updateProduct', () => {
     expect(init).toMatchObject({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"sku":"AB-1","name":"Drill","description":null}',
+      body: '{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}',
     });
   });
 
@@ -421,12 +429,18 @@ describe('entries', () => {
 describe('item checks', () => {
   it('accept complete items', () => {
     expect(isProduct(product)).toBe(true);
+    expect(isProduct({ ...product, price: 0 })).toBe(true);
+    expect(isProduct({ ...product, price: null })).toBe(true);
     expect(isEntry(entry)).toBe(true);
     expect(isEntry({ ...entry, expiryDate: null, location: null })).toBe(true);
   });
 
   it.each(Object.keys(product))('reject a product with a wrong %s', (field) => {
     expect(isProduct({ ...product, [field]: undefined })).toBe(false);
+  });
+
+  it('reject a price that is not a number', () => {
+    expect(isProduct({ ...product, price: '1250.5' })).toBe(false);
   });
 
   it.each(Object.keys(entry))('reject an entry with a wrong %s', (field) => {

@@ -5,7 +5,6 @@ import { formatAmountToEdit } from './format.ts';
 const valid = {
   quantity: '5',
   cost: '12.50',
-  price: '20',
   expiryDate: '',
   serialNumber: '',
   location: '',
@@ -15,20 +14,19 @@ const errorsOf = (values: Partial<typeof valid>) => check(values).errors;
 
 const wrongQuantity =
   'Escribí la cantidad con un número entero, sin puntos ni comas. Por ejemplo: 1250.';
-const wrongAmount = (name: string) =>
-  `Escribí el ${name} sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.`;
+const wrongCost =
+  'Escribí el costo sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.';
 const wrongDate =
   'Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.';
 const withSerial = 'Si hay número de serie, la cantidad solo puede ser 0 o 1.';
 
 describe('checkEntry', () => {
   it('returns the trimmed values, and null for empty or blank optional ones', () => {
-    const typed = { quantity: ' 1 ', cost: '\t12,50', price: '20 ', expiryDate: ' 31/12/2026 ' };
+    const typed = { quantity: ' 1 ', cost: '\t12,50', expiryDate: ' 31/12/2026 ' };
     expect(check({ ...typed, serialNumber: ' SN-1 ', location: ' Shelf  A\n' })).toEqual({
       values: {
         quantity: 1,
         cost: 12.5,
-        price: 20,
         expiryDate: '2026-12-31',
         serialNumber: 'SN-1',
         location: 'Shelf  A',
@@ -46,7 +44,6 @@ describe('checkEntry', () => {
     const typed = {
       quantity: '-1',
       cost: '',
-      price: 'abc',
       expiryDate: '31/12',
       serialNumber: 'a'.repeat(101),
       location: 'a\nb',
@@ -54,7 +51,6 @@ describe('checkEntry', () => {
     expect(checkEntry(typed).errors).toEqual({
       quantity: 'La cantidad no puede ser menor que 0.',
       cost: 'Escribí un costo.',
-      price: wrongAmount('precio'),
       expiryDate: wrongDate,
       serialNumber: 'El número de serie puede tener hasta 100 caracteres.',
       location: 'La ubicación tiene más de un renglón o símbolos que no se pueden usar.',
@@ -99,18 +95,18 @@ describe('checkEntry', () => {
     ['0,01', 0.01],
     ['9999999999.99', 9999999999.99],
     ['9999999999,99', 9999999999.99],
-  ])('accepts the amount %s', (text, expected) => {
-    expect(check({ cost: text, price: text })).toMatchObject({
-      values: { cost: expected, price: expected },
+  ])('accepts the cost %s', (text, expected) => {
+    expect(check({ cost: text })).toMatchObject({
+      values: { cost: expected },
       errors: {},
     });
   });
 
-  it.each<[string, (name: string) => string]>([
-    ['', (name) => `Escribí un ${name}.`],
-    ['-1', (name) => `El ${name} no puede ser menor que 0.`],
-    ['-0,01', (name) => `El ${name} no puede ser menor que 0.`],
-    ['10000000000', (name) => `El ${name} no puede ser mayor que 9.999.999.999,99 pesos.`],
+  it.each([
+    ['', 'Escribí un costo.'],
+    ['-1', 'El costo no puede ser menor que 0.'],
+    ['-0,01', 'El costo no puede ser menor que 0.'],
+    ['10000000000', 'El costo no puede ser mayor que 9.999.999.999,99 pesos.'],
     ...[
       '1.250',
       '1,250',
@@ -124,29 +120,9 @@ describe('checkEntry', () => {
       '$12',
       'abc',
       '-',
-    ].map((text) => [text, wrongAmount] satisfies [string, typeof wrongAmount]),
-  ])('rejects the amount "%s"', (text, error) => {
-    expect(errorsOf({ cost: text, price: text })).toEqual({
-      cost: error('costo'),
-      price: error('precio'),
-    });
-  });
-
-  it.each([
-    ['', 'Escribí un costo.', 'Escribí un precio.'],
-    ['-1', 'El costo no puede ser menor que 0.', 'El precio no puede ser menor que 0.'],
-    [
-      '1.250',
-      'Escribí el costo sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.',
-      'Escribí el precio sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.',
-    ],
-    [
-      '10000000000',
-      'El costo no puede ser mayor que 9.999.999.999,99 pesos.',
-      'El precio no puede ser mayor que 9.999.999.999,99 pesos.',
-    ],
-  ])('writes the whole error of the amount "%s"', (text, cost, price) => {
-    expect(errorsOf({ cost: text, price: text })).toEqual({ cost, price });
+    ].map((text) => [text, wrongCost]),
+  ])('rejects the cost "%s"', (cost, error) => {
+    expect(errorsOf({ cost })).toEqual({ cost: error });
   });
 
   it('reads back every amount to edit', () => {
@@ -158,8 +134,8 @@ describe('checkEntry', () => {
       const text = `${Math.floor(value / 100)},${String(value % 100).padStart(2, '0')}`;
       const amount = Number(text.replace(',', '.'));
       expect(formatAmountToEdit(amount)).toBe(text);
-      expect(check({ cost: text, price: text })).toMatchObject({
-        values: { cost: amount, price: amount },
+      expect(check({ cost: text })).toMatchObject({
+        values: { cost: amount },
         errors: {},
       });
     }

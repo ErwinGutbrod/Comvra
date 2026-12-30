@@ -16,7 +16,6 @@ import { useForm } from './useForm.tsx';
 const labels = {
   quantity: 'Cantidad (obligatoria)',
   cost: 'Costo por unidad (obligatorio)',
-  price: 'Precio por unidad (obligatorio)',
   expiryDate: 'Vencimiento (opcional)',
   serialNumber: 'Número de serie (opcional)',
   location: 'Ubicación (opcional)',
@@ -26,7 +25,6 @@ const labels = {
 const inputProps: Partial<Record<keyof typeof labels, ComponentProps<'input'>>> = {
   quantity: { inputMode: 'numeric', autoFocus: true },
   cost: { inputMode: 'decimal' },
-  price: { inputMode: 'decimal' },
   // Not `type="date"`, which the browser shows in its own language, also as month/day/year.
   expiryDate: { inputMode: 'numeric' },
 };
@@ -65,7 +63,6 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
     {
       quantity: entry ? String(entry.quantity) : '',
       cost: entry ? formatAmountToEdit(entry.cost) : '',
-      price: entry ? formatAmountToEdit(entry.price) : '',
       expiryDate: entry?.expiryDate ? formatDate(entry.expiryDate) : '',
       serialNumber: entry?.serialNumber ?? '',
       location: entry?.location ?? '',
