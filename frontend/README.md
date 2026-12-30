@@ -41,6 +41,8 @@ They need Node, and Docker running. Then run these commands from the `frontend/`
 
 The first run is slower, because it downloads the browser and the base images. A run after a change in the code builds the images again. The tests use free ports, and at the end they remove their containers, data and images. Docker keeps the base images and its build cache, which make the next run faster. The tests don't use your development data, `.env` or `.env.local`. The full app and the development app can keep running, also from Visual Studio. Two runs at once on the same computer aren't supported.
 
+**Forgotten English:** every test with a page also fails if the page shows, or gives to a screen reader, a word of the list `forbiddenWords` in `e2e/test.ts`, such as "name" or "save". Don't use those words in the data of a test.
+
 **When a test fails**, the output names the test and the step. The report also has a picture of the screen, and a trace, which is a recording of each step. For a failure on GitHub:
 
 1. Open the page of the run, and download `e2e-report` from "Artifacts". It is kept for 7 days.

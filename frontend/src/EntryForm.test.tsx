@@ -404,7 +404,7 @@ describe('EntryForm', () => {
     await click('Guardar');
     type(cost(), '1.250');
     await click('Guardar');
-    expect(errorOf(cost())).not.toBe('');
+    expect(errorOf(cost())).toBe(wrongAmount('costo'));
     expect(fetchMock).toHaveBeenCalledOnce();
     screen.getByText(canAddTwice);
   });

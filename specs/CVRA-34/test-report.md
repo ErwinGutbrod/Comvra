@@ -1,6 +1,6 @@
 # CVRA-34: test report
 
-**Result: AC1 to AC16 pass on Linux. AC17 is checked with the pull request. No problem was found in the application code. Windows, phones, other browsers and a real screen reader weren't tested.**
+**Result: AC1 to AC16 pass on Linux. AC17 passes on GitHub, in PR #19. No problem was found in the application code. Windows, phones, other browsers and a real screen reader weren't tested.**
 
 Checked on 2026-12-30, on Linux with Chromium. The application code is that of commit 2d0d4d1.
 
@@ -35,7 +35,7 @@ Checked on 2026-12-30, on Linux with Chromium. The application code is that of c
 | AC14 | Pass | `EntryForm.test.tsx`: "accepts or rejects the date", with each value of the table. `entries.e2e.ts`: the field is of type `text`, and `05/01/2027` is saved as `2027-01-05` |
 | AC15 | Pass | `spanish.e2e.ts`: "runs in English, outside UTC and Argentina" |
 | AC16 | Pass | `products.e2e.ts`: `html` has `lang="es-AR"`, and no other element has `lang` |
-| AC17 | Not checked yet | The checks of the pull request |
+| AC17 | Pass | `frontend`, `backend` and `e2e` passed on GitHub on commit `ebeccd9` of PR #19 |
 
 ## Rows 1 to 113
 
