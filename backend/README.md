@@ -1,13 +1,13 @@
 # Backend
 
-The Convra API: .NET 10 projects, their tests, and database access and migrations for PostgreSQL.
+The COMVRA API: .NET 10 projects, their tests, and database access and migrations for PostgreSQL.
 
 | Path | Contents |
 |---|---|
-| `src/Convra.Api` | The API |
-| `src/Convra.Api/Data` | Tables, rules and migrations |
-| `tests/Convra.Api.UnitTests` | Tests of business rules and validation |
-| `tests/Convra.Api.IntegrationTests` | Tests of the endpoints and the database |
+| `src/Comvra.Api` | The API |
+| `src/Comvra.Api/Data` | Tables, rules and migrations |
+| `tests/Comvra.Api.UnitTests` | Tests of business rules and validation |
+| `tests/Comvra.Api.IntegrationTests` | Tests of the endpoints and the database |
 | `Directory.Build.props` | Build settings shared by every project |
 
 ## Requirements
@@ -34,7 +34,7 @@ Use only letters and digits in the password, because Compose and the API read ot
 
 **Change the password:** PostgreSQL reads `POSTGRES_PASSWORD` only when it creates the database, so editing `.env` is not enough. Either reset the database, or keep the data this way:
 
-1. With the database running, run `docker compose exec database psql -U convra -c "ALTER USER convra PASSWORD 'NewPassword'"`, with your new password.
+1. With the database running, run `docker compose exec database psql -U comvra -c "ALTER USER comvra PASSWORD 'NewPassword'"`, with your new password.
 2. Put the same password in `.env` and restart the API.
 
 If you use the full app, also run [its start command](../README.md#run-the-full-app) again, in both cases.
@@ -50,15 +50,15 @@ For daily development, apply the migrations yourself after you create or reset t
 | Task | Command |
 |---|---|
 | Install the tool and the packages, once per clone and after their versions change | `dotnet tool restore`, then `dotnet restore backend` |
-| Apply the migrations | `dotnet ef database update --project backend/src/Convra.Api` |
-| Add a migration, after changing the model | `dotnet ef migrations add <Name> --project backend/src/Convra.Api`, then `dotnet format backend/Convra.slnx` |
+| Apply the migrations | `dotnet ef database update --project backend/src/Comvra.Api` |
+| Add a migration, after changing the model | `dotnet ef migrations add <Name> --project backend/src/Comvra.Api`, then `dotnet format backend/Comvra.slnx` |
 
 The commands use the same settings as the API, including `.env`. The first time, the log shows a `fail:` line about `__EFMigrationsHistory`, because that table doesn't exist yet. The command worked if it ends with "Done.".
 
 To add example data, with the migrations applied, run this command:
 
 ```
-docker compose exec database psql -U convra -c "WITH p AS (INSERT INTO products (sku, name, description) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets'), ('DEMO-2', 'Digital thermometer', NULL) ON CONFLICT DO NOTHING RETURNING id, sku) INSERT INTO inventory_entries (product_id, quantity, cost, price, expiry_date, serial_number, location) SELECT p.id, e.* FROM p CROSS JOIN (VALUES (100, 1.25, 2.50, CURRENT_DATE + 365, NULL, 'Shelf A'), (40, 1.10, 2.50, CURRENT_DATE + 30, NULL, 'Shelf B'), (1, 1234.50, 1999.99, NULL, 'SN-0001', NULL)) AS e WHERE p.sku = 'DEMO-1'"
+docker compose exec database psql -U comvra -c "WITH p AS (INSERT INTO products (sku, name, description) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets'), ('DEMO-2', 'Digital thermometer', NULL) ON CONFLICT DO NOTHING RETURNING id, sku) INSERT INTO inventory_entries (product_id, quantity, cost, price, expiry_date, serial_number, location) SELECT p.id, e.* FROM p CROSS JOIN (VALUES (100, 1.25, 2.50, CURRENT_DATE + 365, NULL, 'Shelf A'), (40, 1.10, 2.50, CURRENT_DATE + 30, NULL, 'Shelf B'), (1, 1234.50, 1999.99, NULL, 'SN-0001', NULL)) AS e WHERE p.sku = 'DEMO-1'"
 ```
 
 It prints `INSERT 0 3` and adds a product with 3 entries and a product without entries. Running it again prints `INSERT 0 0` and adds nothing.
@@ -71,17 +71,17 @@ Run them from the repository root.
 
 | Task | Command |
 |---|---|
-| Start | `dotnet run --project backend/src/Convra.Api` |
+| Start | `dotnet run --project backend/src/Comvra.Api` |
 | Test | `dotnet test backend` |
 | Test with coverage | `dotnet test backend -p:CollectCoverage=true` |
-| Check lint and format | `dotnet format backend/Convra.slnx --verify-no-changes` |
-| Fix format | `dotnet format backend/Convra.slnx` |
+| Check lint and format | `dotnet format backend/Comvra.slnx --verify-no-changes` |
+| Fix format | `dotnet format backend/Comvra.slnx` |
 
 The tests need Docker running. They start their own temporary database, apply the migrations to it, and never use `.env`, the `POSTGRES_*` variables of your shell or the development data.
 
 ### Visual Studio
 
-You need a version that supports .NET 10 (Visual Studio 2026 or later) with the "ASP.NET and web development" workload. Open `backend/Convra.slnx` and press Run. The API starts at the same address as with the start command. No browser page opens; go to one of the addresses below.
+You need a version that supports .NET 10 (Visual Studio 2026 or later) with the "ASP.NET and web development" workload. Open `backend/Comvra.slnx` and press Run. The API starts at the same address as with the start command. No browser page opens; go to one of the addresses below.
 
 ## Endpoints
 
@@ -190,10 +190,10 @@ Set them as environment variables. In Development, the `POSTGRES_*` values can a
 | `POSTGRES_PASSWORD` | None | Database password. Without it, `/health` is Unhealthy. |
 | `POSTGRES_PORT` | `5432` | Database port, for Compose and the API |
 | `POSTGRES_HOST` | `127.0.0.1` | Database server, API only |
-| `POSTGRES_DB`, `POSTGRES_USER` | `convra` | Database and user, API only; Compose always uses `convra` |
+| `POSTGRES_DB`, `POSTGRES_USER` | `comvra` | Database and user, API only; Compose always uses `comvra` |
 | `ENV_FILE` | `../../../.env`, from the project folder | File read in Development. The tests use it to avoid the developer's file. |
 
-- The defaults of `URLS` and the log level are in `src/Convra.Api/appsettings.json`.
+- The defaults of `URLS` and the log level are in `src/Comvra.Api/appsettings.json`.
 - Use `URLS`, not `ASPNETCORE_URLS`, which has no effect here because `appsettings.json` has priority over it.
 - The start command always uses Development. To run as Production, add `--no-launch-profile`.
 
@@ -201,4 +201,4 @@ Set them as environment variables. In Development, the `POSTGRES_*` values can a
 
 - `URLS` is `http://+:8080`, and the environment is Production.
 - It doesn't read `.env`. Compose reads that file and gives the password to the container. In the cluster, Kubernetes gives it, from a Secret made from that file. The host is `database`, and the port is always 5432.
-- The logs of `api` and `migrations` show that `libgssapi_krb5.so.2` can't be loaded. This is expected and does no harm: Convra signs in to the database with a password, and doesn't need that library.
+- The logs of `api` and `migrations` show that `libgssapi_krb5.so.2` can't be loaded. This is expected and does no harm: COMVRA signs in to the database with a password, and doesn't need that library.

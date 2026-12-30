@@ -8,7 +8,7 @@ import { readApiUrl } from './apiUrl.ts';
 let directory: string;
 
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'convra-'));
+  directory = mkdtempSync(join(tmpdir(), 'comvra-'));
   vi.stubEnv('API_URL', undefined);
 });
 

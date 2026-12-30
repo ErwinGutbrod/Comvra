@@ -1,6 +1,6 @@
 # Deploy
 
-Kubernetes configuration for running Convra, locally first and later on AWS. Never commit real secret values in a manifest.
+Kubernetes configuration for running COMVRA, locally first and later on AWS. Never commit real secret values in a manifest.
 
 Use it to check the deployment on your computer before AWS. It creates a small Kubernetes cluster inside Docker, with the app on `http://localhost:8081`. For the other ways to run the app, see [README.md](../README.md). **Its data is its own and starts empty:** nothing that you do here changes the data of daily development or of the full app.
 
@@ -31,16 +31,16 @@ Run them one at a time from the repository root; they work in PowerShell and Lin
 | | Task | Command |
 |---|---|---|
 | 1 | Create the cluster | `k3d cluster create --config deploy/cluster.yaml --port "127.0.0.1:8081:80@loadbalancer"` |
-| 2 | Create the namespace | `kubectl --context k3d-convra create namespace convra` |
-| 3 | Copy the password | `kubectl --context k3d-convra -n convra create secret generic database --from-env-file .env` |
+| 2 | Create the namespace | `kubectl --context k3d-comvra create namespace comvra` |
+| 3 | Copy the password | `kubectl --context k3d-comvra -n comvra create secret generic database --from-env-file .env` |
 | 4 | Build the images | `docker compose --profile app build` |
-| 5 | Load the images | `k3d image import --mode direct --cluster convra convra-api convra-migrations convra-web` |
-| 6 | Deploy | `kubectl --context k3d-convra apply -k deploy/base` |
-| 7 | Wait until it is ready | `kubectl --context k3d-convra -n convra rollout status "statefulset,deployment" --timeout 5m` |
-| 8 | Create or update the tables | `kubectl --context k3d-convra -n convra replace --force -f deploy/migrations.yaml` |
-| 9 | See what it did | `kubectl --context k3d-convra -n convra logs --follow --pod-running-timeout 1m job/migrations` |
-| 10 | See if it worked | `kubectl --context k3d-convra -n convra wait --for condition=Complete --timeout 10s job/migrations` |
-| 11 | Start new pods, only in an update | `kubectl --context k3d-convra -n convra rollout restart deployment` |
+| 5 | Load the images | `k3d image import --mode direct --cluster comvra comvra-api comvra-migrations comvra-web` |
+| 6 | Deploy | `kubectl --context k3d-comvra apply -k deploy/base` |
+| 7 | Wait until it is ready | `kubectl --context k3d-comvra -n comvra rollout status "statefulset,deployment" --timeout 5m` |
+| 8 | Create or update the tables | `kubectl --context k3d-comvra -n comvra replace --force -f deploy/migrations.yaml` |
+| 9 | See what it did | `kubectl --context k3d-comvra -n comvra logs --follow --pod-running-timeout 1m job/migrations` |
+| 10 | See if it worked | `kubectl --context k3d-comvra -n comvra wait --for condition=Complete --timeout 10s job/migrations` |
+| 11 | Start new pods, only in an update | `kubectl --context k3d-comvra -n comvra rollout restart deployment` |
 
 - **First time:** run 1 to 10, in order.
 - **Update after a change in the code:** run 4, 5, 8, 9, 10, 6, 11 and 7, in that order. The app can fail for a few seconds.
@@ -50,15 +50,15 @@ Command 9 ends with "Done.", and command 10 with "condition met". Then open `htt
 
 | Task | Command |
 |---|---|
-| Stop, keeping the data | `k3d cluster stop convra` |
-| Start again | `k3d cluster start convra` |
-| Delete the cluster, **deleting all its data** | `k3d cluster delete convra` |
+| Stop, keeping the data | `k3d cluster stop comvra` |
+| Start again | `k3d cluster start comvra` |
+| Delete the cluster, **deleting all its data** | `k3d cluster delete comvra` |
 
 **On Windows, start the cluster again after you restart Docker Desktop or the computer.** It doesn't start by itself, and its data stays.
 
-**These also delete all the data:** deleting the namespace `convra`, or the storage `data-database-0`.
+**These also delete all the data:** deleting the namespace `comvra`, or the storage `data-database-0`.
 
-Every `kubectl` command names its cluster with `--context k3d-convra`, so it never changes another cluster that you have.
+Every `kubectl` command names its cluster with `--context k3d-comvra`, so it never changes another cluster that you have.
 
 ## Change the port
 
@@ -67,8 +67,8 @@ For a new cluster, write another number instead of 8081 in command 1.
 For an existing one, use these two commands **in this order**. The data stays. This example changes 8081 to 8082:
 
 ```
-k3d cluster edit convra --port-delete "127.0.0.1:8081:80@loadbalancer"
-k3d cluster edit convra --port-add "127.0.0.1:8082:80@loadbalancer"
+k3d cluster edit comvra --port-delete "127.0.0.1:8081:80@loadbalancer"
+k3d cluster edit comvra --port-add "127.0.0.1:8082:80@loadbalancer"
 ```
 
 In the other order, k3d 5.9.0 leaves the new port without an answer. To repair it, run both commands again, first deleting that port.
@@ -80,8 +80,8 @@ PostgreSQL reads the password only when it creates the database, so editing `.en
 1. With the cluster running, run these commands, with your new password. Use only letters and digits:
 
    ```
-   kubectl --context k3d-convra -n convra exec database-0 -- psql -U convra -c "ALTER USER convra PASSWORD 'NewPassword'"
-   kubectl --context k3d-convra -n convra delete secret database
+   kubectl --context k3d-comvra -n comvra exec database-0 -- psql -U comvra -c "ALTER USER comvra PASSWORD 'NewPassword'"
+   kubectl --context k3d-comvra -n comvra delete secret database
    ```
 
 2. Put the same password in `.env`.
@@ -93,10 +93,10 @@ Daily development and the full app read the same `.env`, but have another databa
 
 | Task | Command |
 |---|---|
-| Pods, and their restarts | `kubectl --context k3d-convra -n convra get pods` |
-| Why a pod doesn't start | `kubectl --context k3d-convra -n convra describe pods` |
-| Logs | `kubectl --context k3d-convra -n convra logs deployment/api`, or `deployment/web`, `statefulset/database`, `job/migrations` |
-| Stop only the database | `kubectl --context k3d-convra -n convra scale statefulset/database --replicas 0`. Start it with `--replicas 1` |
+| Pods, and their restarts | `kubectl --context k3d-comvra -n comvra get pods` |
+| Why a pod doesn't start | `kubectl --context k3d-comvra -n comvra describe pods` |
+| Logs | `kubectl --context k3d-comvra -n comvra logs deployment/api`, or `deployment/web`, `statefulset/database`, `job/migrations` |
+| Stop only the database | `kubectl --context k3d-comvra -n comvra scale statefulset/database --replicas 0`. Start it with `--replicas 1` |
 
 While the database is stopped, the API gets no requests, so `/api/health` gives a 502 from the web app. The API isn't restarted. After you start the database again, wait some seconds, or press "Try again" more than once.
 
@@ -112,5 +112,5 @@ While the database is stopped, the API gets no requests, so `/api/health` gives 
 | The change in the code doesn't appear | Run all the update steps, and check that command 5 doesn't show `ERRO`. Loading an image isn't enough |
 | `docker info` says "Cgroup Version: 1" on Windows | Quit Docker Desktop, run `wsl --update` and `wsl --shutdown`, and open Docker Desktop again |
 | "The system cannot find the file specified", with `dockerDesktopLinuxEngine` | Docker Desktop isn't running. Open it, wait until it is ready, and run the command again |
-| After restarting Docker Desktop, the app doesn't open | Run `k3d cluster start convra`, and wait up to a minute |
+| After restarting Docker Desktop, the app doesn't open | Run `k3d cluster start comvra`, and wait up to a minute |
 | The port is refused when creating the cluster | If it is 8081, use another number in command 1, such as 18081. If it is 6550, change `hostPort` in `cluster.yaml`. k3d removes what it created, so you can run command 1 again. "Forbidden by its access permissions" means that Windows doesn't allow the port: `netsh interface ipv4 show excludedportrange protocol=tcp` lists the reserved ones |

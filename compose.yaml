@@ -1,13 +1,13 @@
 # Local PostgreSQL and, with the profile "app", the full app from its images. Copy .env.example to
 # .env first; see README.md.
-name: convra
+name: comvra
 
 services:
   database:
     image: postgres:18
     environment:
-      POSTGRES_DB: convra
-      POSTGRES_USER: convra
+      POSTGRES_DB: comvra
+      POSTGRES_USER: comvra
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set the password}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -16,7 +16,7 @@ services:
       - database-data:/var/lib/postgresql
     healthcheck:
       # Over TCP, because the image first runs a temporary server that listens only on a socket.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "convra", "-d", "convra"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "comvra", "-d", "comvra"]
       interval: 10s
       timeout: 5s
       retries: 5

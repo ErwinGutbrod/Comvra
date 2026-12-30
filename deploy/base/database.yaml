@@ -39,9 +39,9 @@ spec:
           image: postgres:18
           env:
             - name: POSTGRES_DB
-              value: convra
+              value: comvra
             - name: POSTGRES_USER
-              value: convra
+              value: comvra
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -54,7 +54,7 @@ spec:
           # restart during a slow recovery would make it start again.
           readinessProbe:
             exec:
-              command: [pg_isready, -h, 127.0.0.1, -U, convra, -d, convra]
+              command: [pg_isready, -h, 127.0.0.1, -U, comvra, -d, comvra]
             periodSeconds: 5
             timeoutSeconds: 5
           resources:

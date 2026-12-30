@@ -5,6 +5,8 @@ test('add, edit and delete a product', async ({ page }) => {
 
   await test.step('open the empty list', async () => {
     await page.goto('/');
+    await expect(page).toHaveTitle('COMVRA');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('COMVRA');
     await expect(message(page, 'There are no products yet.')).toBeVisible();
   });
 
