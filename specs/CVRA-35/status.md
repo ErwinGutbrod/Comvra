@@ -1,7 +1,7 @@
 # CVRA-35 status
 
-Phase: spec waiting for approval. See [spec.md](spec.md), with six open questions and the final wording of the texts.
+Phase: plan in progress. See [spec.md](spec.md).
 
 Approvals:
-- Spec: pending.
+- Spec: approved by the human on 2026-12-30, with the recommended answers to the six open questions, and pushes from the cloud session to this branch.
 - Plan: pending.

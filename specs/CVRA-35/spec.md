@@ -154,6 +154,8 @@ General:
 - **Confluence:** decided in the documentation phase.
 
 ## Open questions
+Answered with the recommendations below; approved by the human on 2026-12-30.
+
 1. **What happens to the price of the lotes?**
    - **Recommended: remove it** from the screen, the API and the database. There is only one price, so no one can read or change the wrong one. Consequence: **the separate prices are deleted for good,** and only a copy made before keeps them.
    - Alternative: hide it, but keep the column. Nothing is lost, but the database keeps old prices that look valid, new lotes need an empty or invented one, and a later story must remove it.
