@@ -1,6 +1,6 @@
 # CVRA-35 status
 
-Phase: implementation in progress. See [spec.md](spec.md) and [plan.md](plan.md).
+Phase: review in progress. AC1 to AC14 pass; AC15 needs the checks of the pull request. See [test-report.md](test-report.md).
 
 Approvals:
 - Spec: approved by the human on 2026-12-30, with the recommended answers to the six open questions, and pushes from the cloud session to this branch.
