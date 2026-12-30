@@ -20,11 +20,11 @@ afterEach(() => {
 });
 
 const product = { id: 46, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
-const deleting = 'Deleting…';
+const deleting = 'Borrando…';
 const hasEntries =
-  "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.";
-const unknown = 'The product may or may not have been deleted. You can try again.';
-const rejected = 'The product was not deleted.';
+  'Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.';
+const unknown = 'No sabemos si el producto se borró. Podés probar de nuevo.';
+const rejected = 'El producto no se borró.';
 
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
 const deleted = () => new Response(null, { status: 204 });
@@ -43,21 +43,21 @@ const panel = (
 describe('DeleteProduct', () => {
   it('names the product and says the rule, without a request', () => {
     render(<StrictMode>{panel}</StrictMode>);
-    screen.getByRole('group', { name: 'Delete “Drill”?' });
-    expect(title().textContent).toBe('Delete “Drill”?');
+    screen.getByRole('group', { name: '¿Querés borrar “Drill”?' });
+    expect(title().textContent).toBe('¿Querés borrar “Drill”?');
     expect(document.activeElement).toBe(title());
     const rule = screen.getByText(
-      "This can't be undone. Only a product without inventory entries can be deleted.",
+      'Esto no se puede deshacer. Solo se puede borrar un producto que no tenga lotes.',
     );
     expect(title().getAttribute('aria-describedby')).toBe(rule.id);
-    expect(buttons()).toEqual(['Delete', 'Cancel']);
+    expect(buttons()).toEqual(['Borrar', 'Cancelar']);
     expect(announce).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('only closes on "Cancel"', async () => {
+  it('only closes on "Cancelar"', async () => {
     render(panel);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -76,19 +76,19 @@ describe('DeleteProduct', () => {
       deleteButton.click();
       deleteButton.click();
     });
-    expect(buttons()).toEqual([deleting, 'Cancel']);
+    expect(buttons()).toEqual([deleting, 'Cancelar']);
     for (const item of [deleteButton, cancelButton]) {
       expect(item.getAttribute('aria-disabled')).toBe('true');
       expect(item.hasAttribute('disabled')).toBe(false);
     }
     expect(document.activeElement).toBe(deleteButton);
     await click(deleting);
-    await click('Cancel');
+    await click('Cancelar');
 
     await act(async () => answer(response()));
     // The parent hasn't removed the panel yet.
     await click(deleting);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onDeleted).toHaveBeenCalledExactlyOnceWith(wasMissing);
     expect(onCancel).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
@@ -111,21 +111,21 @@ describe('DeleteProduct', () => {
   ])('shows an error for %s, and both buttons work', async (_, failure, text) => {
     fetchMock.mockImplementation(failure);
     render(panel);
-    button('Delete').focus();
-    await click('Delete');
+    button('Borrar').focus();
+    await click('Borrar');
     screen.getByText(text);
-    expect(document.activeElement).toBe(button('Delete'));
+    expect(document.activeElement).toBe(button('Borrar'));
     for (const item of screen.getAllByRole('button')) {
       expect(item.getAttribute('aria-disabled')).toBe('false');
     }
 
     // The same error is announced again.
-    await click('Delete');
+    await click('Borrar');
     screen.getByText(text);
     expect(announce.mock.calls).toEqual([[deleting], [text], [deleting], [text]]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
     expect(onDeleted).not.toHaveBeenCalled();
   });
@@ -133,10 +133,10 @@ describe('DeleteProduct', () => {
   it('removes the error while it tries again', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockReturnValueOnce(new Promise(() => {}));
     render(panel);
-    await click('Delete');
-    await click('Delete');
+    await click('Borrar');
+    await click('Borrar');
     expect(screen.queryByText(unknown)).toBeNull();
-    expect(buttons()).toEqual([deleting, 'Cancel']);
+    expect(buttons()).toEqual([deleting, 'Cancelar']);
   });
 
   it.each([
@@ -145,16 +145,16 @@ describe('DeleteProduct', () => {
   ])('can try again after an unknown result, with %s', async (_, response, wasMissing) => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(response());
     render(panel);
-    await click('Delete');
-    await click('Delete');
+    await click('Borrar');
+    await click('Borrar');
     expect(onDeleted).toHaveBeenCalledExactlyOnceWith(wasMissing);
   });
 
   it('can try again after an unknown result, with 409', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(blocked());
     render(panel);
-    await click('Delete');
-    await click('Delete');
+    await click('Borrar');
+    await click('Borrar');
     screen.getByText(hasEntries);
     expect(screen.queryByText(unknown)).toBeNull();
     expect(onDeleted).not.toHaveBeenCalled();
@@ -170,7 +170,7 @@ describe('DeleteProduct', () => {
         }),
     );
     render(panel);
-    await click('Delete');
+    await click('Borrar');
     await act(() => vi.advanceTimersByTimeAsync(4999));
     button(deleting);
     await act(() => vi.advanceTimersByTimeAsync(1));

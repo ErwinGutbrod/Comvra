@@ -5,14 +5,14 @@ const valid = { sku: 'AB-1', name: 'Drill', description: '' };
 const errorsOf = (values: Partial<typeof valid>) => checkProduct({ ...valid, ...values }).errors;
 
 const tooLong = {
-  sku: 'The SKU can have at most 50 characters.',
-  name: 'The name can have at most 200 characters.',
-  description: 'The description can have at most 1,000 characters.',
+  sku: 'El código puede tener hasta 50 caracteres.',
+  name: 'El nombre puede tener hasta 200 caracteres.',
+  description: 'La descripción puede tener hasta 1.000 caracteres.',
 };
 const characters = {
-  sku: "The SKU has line breaks or other characters that can't be used.",
-  name: "The name has line breaks or other characters that can't be used.",
-  description: "The description has characters that can't be used.",
+  sku: 'El código tiene más de un renglón o símbolos que no se pueden usar.',
+  name: 'El nombre tiene más de un renglón o símbolos que no se pueden usar.',
+  description: 'La descripción tiene símbolos que no se pueden usar.',
 };
 const maximums = [
   ['sku', 50],
@@ -44,8 +44,8 @@ describe('checkProduct', () => {
 
   it('returns every error at once', () => {
     expect(checkProduct({ sku: '', name: ' ', description: 'a'.repeat(1001) }).errors).toEqual({
-      sku: 'Enter a SKU.',
-      name: 'Enter a name.',
+      sku: 'Escribí un código.',
+      name: 'Escribí un nombre.',
       description: tooLong.description,
     });
   });

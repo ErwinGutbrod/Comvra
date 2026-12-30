@@ -13,11 +13,13 @@ const valid = {
 const check = (values: Partial<typeof valid>) => checkEntry({ ...valid, ...values });
 const errorsOf = (values: Partial<typeof valid>) => check(values).errors;
 
-const wrongQuantity = 'Write the quantity as a whole number, without separators.';
+const wrongQuantity =
+  'Escribí la cantidad con un número entero, sin puntos ni comas. Por ejemplo: 1250.';
 const wrongAmount = (name: string) =>
-  `Write the ${name} with only digits, and a comma or a point before at most 2 decimals.`;
-const wrongDate = 'Enter a complete date from the year 1900 on, or leave it empty.';
-const withSerial = 'The quantity can only be 0 or 1 with a serial number.';
+  `Escribí el ${name} sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.`;
+const wrongDate =
+  'Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.';
+const withSerial = 'Si hay número de serie, la cantidad solo puede ser 0 o 1.';
 
 describe('checkEntry', () => {
   it('returns the trimmed values, and null for empty or blank optional ones', () => {
@@ -50,12 +52,12 @@ describe('checkEntry', () => {
       location: 'a\nb',
     };
     expect(checkEntry(typed).errors).toEqual({
-      quantity: "The quantity can't be negative.",
-      cost: 'Enter a cost.',
-      price: wrongAmount('price'),
+      quantity: 'La cantidad no puede ser menor que 0.',
+      cost: 'Escribí un costo.',
+      price: wrongAmount('precio'),
       expiryDate: wrongDate,
-      serialNumber: 'The serial number can have at most 100 characters.',
-      location: "The location has line breaks or other characters that can't be used.",
+      serialNumber: 'El número de serie puede tener hasta 100 caracteres.',
+      location: 'La ubicación tiene más de un renglón o símbolos que no se pueden usar.',
     });
   });
 
@@ -68,10 +70,10 @@ describe('checkEntry', () => {
   });
 
   it.each([
-    ['', 'Enter a quantity.'],
-    [' ', 'Enter a quantity.'],
-    ['-1', "The quantity can't be negative."],
-    ['-1.5', "The quantity can't be negative."],
+    ['', 'Escribí una cantidad.'],
+    [' ', 'Escribí una cantidad.'],
+    ['-1', 'La cantidad no puede ser menor que 0.'],
+    ['-1.5', 'La cantidad no puede ser menor que 0.'],
     ['-', wrongQuantity],
     ['+1', wrongQuantity],
     ['1.000', wrongQuantity],
@@ -80,8 +82,8 @@ describe('checkEntry', () => {
     ['1 000', wrongQuantity],
     ['1e3', wrongQuantity],
     ['٣', wrongQuantity],
-    ['2147483648', 'The quantity can be at most 2147483647.'],
-    ['9'.repeat(400), 'The quantity can be at most 2147483647.'],
+    ['2147483648', 'La cantidad no puede ser mayor que 2.147.483.647.'],
+    ['9'.repeat(400), 'La cantidad no puede ser mayor que 2.147.483.647.'],
   ])('rejects the quantity "%s"', (quantity, error) => {
     expect(errorsOf({ quantity })).toEqual({ quantity: error });
   });
@@ -105,10 +107,10 @@ describe('checkEntry', () => {
   });
 
   it.each<[string, (name: string) => string]>([
-    ['', (name) => `Enter a ${name}.`],
-    ['-1', (name) => `The ${name} can't be negative.`],
-    ['-0,01', (name) => `The ${name} can't be negative.`],
-    ['10000000000', (name) => `The ${name} can be at most 9999999999.99.`],
+    ['', (name) => `Escribí un ${name}.`],
+    ['-1', (name) => `El ${name} no puede ser menor que 0.`],
+    ['-0,01', (name) => `El ${name} no puede ser menor que 0.`],
+    ['10000000000', (name) => `El ${name} no puede ser mayor que 9.999.999.999,99 pesos.`],
     ...[
       '1.250',
       '1,250',
@@ -125,9 +127,26 @@ describe('checkEntry', () => {
     ].map((text) => [text, wrongAmount] satisfies [string, typeof wrongAmount]),
   ])('rejects the amount "%s"', (text, error) => {
     expect(errorsOf({ cost: text, price: text })).toEqual({
-      cost: error('cost'),
-      price: error('price'),
+      cost: error('costo'),
+      price: error('precio'),
     });
+  });
+
+  it.each([
+    ['', 'Escribí un costo.', 'Escribí un precio.'],
+    ['-1', 'El costo no puede ser menor que 0.', 'El precio no puede ser menor que 0.'],
+    [
+      '1.250',
+      'Escribí el costo sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.',
+      'Escribí el precio sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.',
+    ],
+    [
+      '10000000000',
+      'El costo no puede ser mayor que 9.999.999.999,99 pesos.',
+      'El precio no puede ser mayor que 9.999.999.999,99 pesos.',
+    ],
+  ])('writes the whole error of the amount "%s"', (text, cost, price) => {
+    expect(errorsOf({ cost: text, price: text })).toEqual({ cost, price });
   });
 
   it('reads back every amount to edit', () => {
@@ -172,13 +191,13 @@ describe('checkEntry', () => {
   );
 
   it.each([
-    ['serialNumber', 'serial number'],
-    ['location', 'location'],
-  ])('counts the characters of %s after trimming, up to 100', (field, name) => {
+    ['serialNumber', 'El número de serie'],
+    ['location', 'La ubicación'],
+  ])('counts the characters of %s after trimming, up to 100', (field, subject) => {
     const text = 'a'.repeat(100);
     expect(errorsOf({ quantity: '1', [field]: `  ${text}  ` })).toEqual({});
     expect(errorsOf({ quantity: '1', [field]: `${text}a` })).toEqual({
-      [field]: `The ${name} can have at most 100 characters.`,
+      [field]: `${subject} puede tener hasta 100 caracteres.`,
     });
   });
 
@@ -187,8 +206,9 @@ describe('checkEntry', () => {
     (character) => {
       const text = `a${character}b`;
       expect(errorsOf({ quantity: '1', serialNumber: text, location: text })).toEqual({
-        serialNumber: "The serial number has line breaks or other characters that can't be used.",
-        location: "The location has line breaks or other characters that can't be used.",
+        serialNumber:
+          'El número de serie tiene más de un renglón o símbolos que no se pueden usar.',
+        location: 'La ubicación tiene más de un renglón o símbolos que no se pueden usar.',
       });
     },
   );

@@ -4,10 +4,10 @@ import { describeEntry, entryColumns } from './entryColumns.ts';
 import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
 
 const texts = {
-  loading: 'Loading entries…',
-  empty: 'This product has no entries.',
-  error: 'The entries could not be loaded.',
-  notFound: 'This product no longer exists.',
+  loading: 'Cargando lotes…',
+  empty: 'Este producto no tiene lotes.',
+  error: 'No se pudieron cargar los lotes.',
+  notFound: 'Este producto ya no existe.',
 };
 
 export type OpenEntry = (kind: 'editEntry' | 'deleteEntry', entry: Entry) => void;
@@ -16,7 +16,7 @@ type Props = {
   ref?: Ref<PagedListHandle>;
   product: Product;
   announce: Announce;
-  // Without it, there are no "Edit" and "Delete" buttons.
+  // Without it, there are no "Editar" and "Borrar" buttons.
   onOpen?: OpenEntry;
 };
 
@@ -24,7 +24,7 @@ export function Entries({ ref, product, announce, onOpen }: Props) {
   return (
     <PagedList
       ref={ref}
-      label={`Entries of ${product.name}`}
+      label={`Lotes de ${product.name}`}
       path={`/products/${product.id}/entries`}
       isItem={isEntry}
       texts={texts}
@@ -42,14 +42,14 @@ export function Entries({ ref, product, announce, onOpen }: Props) {
               ))}
               {onOpen && (
                 <th scope="col">
-                  <span className="visually-hidden">Actions</span>
+                  <span className="visually-hidden">Acciones</span>
                 </th>
               )}
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => (
-              // Not scrolled into view, which could hide the message next to "Add entry".
+              // Not scrolled into view, which could hide the message next to "Agregar lote".
               <tr key={entry.id} className={entry.id === newId ? 'new' : undefined}>
                 {entryColumns.map(({ title, cellClass, text }) => (
                   <td key={title} className={cellClass}>
@@ -73,18 +73,18 @@ function EntryButtons({ entry, onOpen }: { entry: Entry; onOpen: OpenEntry }) {
       <button
         id={`editEntry-${entry.id}`}
         type="button"
-        aria-label={`Edit entry: ${description}`}
+        aria-label={`Editar lote: ${description}`}
         onClick={() => onOpen('editEntry', entry)}
       >
-        Edit
+        Editar
       </button>
       <button
         id={`deleteEntry-${entry.id}`}
         type="button"
-        aria-label={`Delete entry: ${description}`}
+        aria-label={`Borrar lote: ${description}`}
         onClick={() => onOpen('deleteEntry', entry)}
       >
-        Delete
+        Borrar
       </button>
     </td>
   );

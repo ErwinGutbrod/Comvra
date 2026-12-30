@@ -98,16 +98,16 @@ const newRows = () => [...document.querySelectorAll('tr.new')].map((row) => row.
 const isOpen = (name: string) => button(name).getAttribute('aria-expanded') === 'true';
 const region = (name: string) => within(screen.getByRole('region', { name }));
 
-const addToDrill = 'Add entry to “Drill”';
-const editFirst = /^Edit entry: .*location Shelf 1$/;
-const deleteFirst = /^Delete entry: .*location Shelf 1$/;
-const added = 'The entry was added to “Drill”.';
-const wasSaved = 'The entry of “Drill” was saved.';
-const wasDeleted = 'The entry of “Drill” was deleted.';
+const addToDrill = 'Agregar lote a “Drill”';
+const editFirst = /^Editar lote: .*ubicación Shelf 1$/;
+const deleteFirst = /^Borrar lote: .*ubicación Shelf 1$/;
+const added = 'Se agregó el lote a “Drill”.';
+const wasSaved = 'Se guardaron los cambios del lote de “Drill”.';
+const wasDeleted = 'Se borró el lote de “Drill”.';
 const canAddTwice =
-  'The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.';
-const totalFailed = 'The total could not be loaded.';
-const entriesFailed = 'The entries could not be loaded.';
+  'No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.';
+const totalFailed = 'No se pudo cargar el stock.';
+const entriesFailed = 'No se pudieron cargar los lotes.';
 
 // Where the message is on the page, apart from the status.
 function expectMessage(text: string, place: 'in the product' | 'above the list') {
@@ -115,7 +115,7 @@ function expectMessage(text: string, place: 'in the product' | 'above the list')
     .getAllByText(text)
     .filter((element) => !element.closest('[role="status"]'));
   expect(others).toEqual([]);
-  const nextTo = place === 'in the product' ? button(addToDrill) : button('Add product');
+  const nextTo = place === 'in the product' ? button(addToDrill) : button('Agregar producto');
   expect(message.previousElementSibling).toBe(nextTo);
 }
 
@@ -128,15 +128,15 @@ async function start(newAnswers: Record<string, Reply[]>, open = 'Drill') {
 }
 
 async function fill() {
-  await type(/^Quantity/, '3');
-  await type(/^Cost/, '12,50');
-  await type(/^Price/, '20');
+  await type(/^Cantidad/, '3');
+  await type(/^Costo/, '12,50');
+  await type(/^Precio/, '20');
 }
 
 async function add() {
   await click(addToDrill);
   await fill();
-  await click('Save');
+  await click('Guardar');
 }
 
 // Every text that the status had, without repeating it while it doesn't change.
@@ -167,23 +167,23 @@ describe('adding an entry', () => {
       [`${entries()}&pageOf=46`]: [page2.wait],
     });
     const statuses = recordStatus();
-    expect(button(addToDrill).textContent).toBe('Add entry');
+    expect(button(addToDrill).textContent).toBe('Agregar lote');
 
     await click(addToDrill);
-    expect(heading()).toBe('Add entry to “Drill”');
-    const form = screen.getByRole('form', { name: 'Add entry to “Drill”' });
-    const table = screen.getByRole('region', { name: 'Products' });
+    expect(heading()).toBe('Agregar lote a “Drill”');
+    const form = screen.getByRole('form', { name: 'Agregar lote a “Drill”' });
+    const table = screen.getByRole('region', { name: 'Productos' });
     expect(form.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(document.activeElement).toBe(field(/^Quantity/));
+    expect(document.activeElement).toBe(field(/^Cantidad/));
     await fill();
-    await click('Save');
+    await click('Guardar');
     await saved.answer(() => json(entry(46, { quantity: 3 }), 201));
 
     expect(heading()).toBeUndefined();
     expect(document.activeElement).toBe(button(addToDrill));
     expectMessage(added, 'in the product');
-    expect(totalOf('Drill')).toBe('Loading…');
-    screen.getByText('Loading entries…');
+    expect(totalOf('Drill')).toBe('Cargando…');
+    screen.getByText('Cargando lotes…');
     expect(scrollMock.mock.instances).toEqual([button(addToDrill).parentElement]);
     expect(scrollMock).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
 
@@ -191,20 +191,20 @@ describe('adding an entry', () => {
     await page2.answer(list([entry(30), entry(46, { quantity: 3 })], 46, 2));
     expect(totalOf('Drill')).toBe('4.008');
     expect(totalOf('Hammer')).toBe('8');
-    region('Entries of Drill').getByText('Page 2 of 3');
-    expect(newRows()).toEqual(['3$\u00A01,00$\u00A02,00--Shelf 46EditDelete']);
+    region('Lotes de Drill').getByText('Página 2 de 3');
+    expect(newRows()).toEqual(['3$\u00A01,00$\u00A02,00--Shelf 46EditarBorrar']);
     expect(isOpen('Drill')).toBe(true);
     expect(document.activeElement).toBe(button(addToDrill));
     // The row isn't scrolled into view.
     expect(scrollMock).toHaveBeenCalledOnce();
-    expect(statuses).toEqual(['Saving…', added]);
+    expect(statuses).toEqual(['Guardando…', added]);
     // Not the list of products.
     expect(requests()).toEqual([create, readProduct(), `${entries()}&pageOf=46`]);
 
-    // Enter on "Add entry" starts the next one, empty.
+    // Enter on "Agregar lote" starts the next one, empty.
     await click(addToDrill);
     expect(screen.queryByText(added)).toBeNull();
-    expect(field(/^Quantity/).value).toBe('');
+    expect(field(/^Cantidad/).value).toBe('');
   });
 
   it('works in a product without entries, and shows its values as in the list', async () => {
@@ -215,10 +215,10 @@ describe('adding an entry', () => {
       [readProduct()]: [total(0)],
       [`${entries()}&pageOf=1`]: [list([entry(1, values)])],
     });
-    screen.getAllByText('This product has no entries.');
+    screen.getAllByText('Este producto no tiene lotes.');
     await add();
-    expect(newRows()).toEqual(['0$\u00A00,00$\u00A00,00---EditDelete']);
-    button('Edit entry: quantity 0, cost $\u00A00,00, price $\u00A00,00');
+    expect(newRows()).toEqual(['0$\u00A00,00$\u00A00,00---EditarBorrar']);
+    button('Editar lote: cantidad 0, costo $\u00A00,00, precio $\u00A00,00');
   });
 
   it('announces the same message for the next entry', async () => {
@@ -232,7 +232,7 @@ describe('adding an entry', () => {
     const statuses = recordStatus();
     await add();
     await add();
-    expect(statuses).toEqual(['Saving…', added, '', 'Saving…', added]);
+    expect(statuses).toEqual(['Guardando…', added, '', 'Guardando…', added]);
     expect(totalOf('Drill')).toBe('10');
   });
 
@@ -248,9 +248,9 @@ describe('adding an entry', () => {
     screen.getByText('Shelf 2');
     expect(totalOf('Drill')).toBe('10');
     expect(newRows()).toEqual([]);
-    expect(field(/^Cost/).value).toBe('12,50');
+    expect(field(/^Costo/).value).toBe('12,50');
     expect((document.activeElement as HTMLElement).textContent).toBe(canAddTwice);
-    expect(statuses).toEqual(['Saving…', canAddTwice]);
+    expect(statuses).toEqual(['Guardando…', canAddTwice]);
   });
 
   it('does not ask for the entries of a closed product after an unclear answer', async () => {
@@ -262,7 +262,7 @@ describe('adding an entry', () => {
     await click(addToDrill);
     await fill();
     await click('Drill');
-    await click('Save');
+    await click('Guardar');
     expect(requests()).toEqual([create, readProduct()]);
     expect(totalOf('Drill')).toBe('10');
     expect(isOpen('Drill')).toBe(false);
@@ -287,38 +287,38 @@ describe('editing an entry', () => {
     });
     const statuses = recordStatus();
     const values =
-      'quantity 5, cost $\u00A01,00, price $\u00A02,00, expiry date 31/12/2026, serial number SN-1, location <b>Shelf</b>';
-    button(`Delete entry: ${values}`);
-    await click(`Edit entry: ${values}`);
-    expect(heading()).toBe('Edit entry of “Drill”');
-    expect(field(/^Location/).value).toBe('Shelf B');
-    expect(document.activeElement).toBe(field(/^Quantity/));
+      'cantidad 5, costo $\u00A01,00, precio $\u00A02,00, vencimiento 31/12/2026, número de serie SN-1, ubicación <b>Shelf</b>';
+    button(`Borrar lote: ${values}`);
+    await click(`Editar lote: ${values}`);
+    expect(heading()).toBe('Editar lote de “Drill”');
+    expect(field(/^Ubicación/).value).toBe('Shelf B');
+    expect(document.activeElement).toBe(field(/^Cantidad/));
 
-    await type(/^Quantity/, '0');
-    await click('Save');
+    await type(/^Cantidad/, '0');
+    await click('Guardar');
     expectMessage(wasSaved, 'in the product');
     expect(document.activeElement).toBe(button(addToDrill));
-    expect(newRows()).toEqual(['0$\u00A01,00$\u00A02,0031/12/2026SN-1Shelf BEditDelete']);
-    expect(statuses).toEqual(['Loading entry…', '', 'Saving…', wasSaved]);
+    expect(newRows()).toEqual(['0$\u00A01,00$\u00A02,0031/12/2026SN-1Shelf BEditarBorrar']);
+    expect(statuses).toEqual(['Cargando el lote…', '', 'Guardando…', wasSaved]);
     expect(requests()).toEqual([one('GET'), one('PUT'), readProduct(), `${entries()}&pageOf=1`]);
   });
 
-  it('goes back to the used button on "Cancel", without a request', async () => {
+  it('goes back to the used button on "Cancelar", without a request', async () => {
     await start({
       [entries()]: [list(entriesFrom(1), 21)],
       [entries(1, 2)]: [list([entry(21)], 21)],
       [one('GET', 21)]: [() => json(entry(21))],
     });
-    await click('Next');
-    await click(/^Edit entry/);
+    await click('Siguiente');
+    await click(/^Editar lote/);
     fetchMock.mockClear();
-    await click('Cancel');
-    expect(document.activeElement).toBe(button(/^Edit entry/));
-    region('Entries of Drill').getByText('Page 2 of 2');
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button(/^Editar lote/));
+    region('Lotes de Drill').getByText('Página 2 de 2');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('loads the entries and the total on "Cancel" when the entry no longer exists', async () => {
+  it('loads the entries and the total on "Cancelar" when the entry no longer exists', async () => {
     const again = pending();
     await start({
       [entries()]: [list([entry(1), entry(2)]), again.wait],
@@ -326,16 +326,16 @@ describe('editing an entry', () => {
       [readProduct()]: [total(3)],
     });
     await click(editFirst);
-    expect(announced()).toBe('This entry no longer exists.');
-    await click('Cancel');
+    expect(announced()).toBe('Este lote ya no existe.');
+    await click('Cancelar');
     // This time it is announced.
-    expect(announced()).toBe('Loading entries…');
+    expect(announced()).toBe('Cargando lotes…');
     await again.answer(list([entry(2)]));
     expect(totalOf('Drill')).toBe('3');
     expect(document.activeElement).toBe(button(addToDrill));
   });
 
-  it('loads the entries and the total on "Cancel" after a repeated serial number', async () => {
+  it('loads the entries and the total on "Cancelar" after a repeated serial number', async () => {
     const errors = { serialNumber: ['Repeated'] };
     await start({
       [entries()]: [list([entry(1)]), list([entry(1), entry(2)])],
@@ -344,7 +344,7 @@ describe('editing an entry', () => {
     });
     await add();
     screen.getByText('Repeated');
-    await click('Cancel');
+    await click('Cancelar');
     screen.getByText('Shelf 2');
     expect(totalOf('Drill')).toBe('6');
     expect(document.activeElement).toBe(button(addToDrill));
@@ -360,16 +360,16 @@ describe('deleting an entry', () => {
     });
     const statuses = recordStatus();
     await click(deleteFirst);
-    expect(heading()).toBe('Delete this entry of “Drill”?');
+    expect(heading()).toBe('¿Querés borrar este lote de “Drill”?');
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
     expect(fetchMock).not.toHaveBeenCalled();
 
-    await click('Delete');
+    await click('Borrar');
     expectMessage(wasDeleted, 'in the product');
     expect(document.activeElement).toBe(button(addToDrill));
     expect(screen.queryByText('Shelf 1')).toBeNull();
     expect(newRows()).toEqual([]);
-    expect(statuses).toEqual(['Deleting…', wasDeleted]);
+    expect(statuses).toEqual(['Borrando…', wasDeleted]);
     expect(requests()).toEqual([one('DELETE'), readProduct(), entries()]);
   });
 
@@ -380,13 +380,13 @@ describe('deleting an entry', () => {
       [one('DELETE', 21)]: [deleted],
       [readProduct()]: [total(100)],
     });
-    await click('Next');
+    await click('Siguiente');
     const statuses = recordStatus();
-    await click(/^Delete entry/);
-    await click('Delete');
+    await click(/^Borrar lote/);
+    await click('Borrar');
     button(editFirst);
-    expect(screen.queryByText(/^Page/)).toBeNull();
-    expect(statuses).toEqual(['Deleting…', wasDeleted]);
+    expect(screen.queryByText(/^Página/)).toBeNull();
+    expect(statuses).toEqual(['Borrando…', wasDeleted]);
   });
 
   it('shows an empty product with the total 0 after its last entry', async () => {
@@ -396,11 +396,11 @@ describe('deleting an entry', () => {
       [readProduct()]: [total(0)],
     });
     await click(deleteFirst);
-    await click('Delete');
-    region('Entries of Drill').getByText('This product has no entries.');
+    await click('Borrar');
+    region('Lotes de Drill').getByText('Este producto no tiene lotes.');
     expect(totalOf('Drill')).toBe('0');
     expectMessage(wasDeleted, 'in the product');
-    button('Delete “Drill”');
+    button('Borrar “Drill”');
   });
 
   it('says that the entry no longer exists', async () => {
@@ -410,9 +410,9 @@ describe('deleting an entry', () => {
       [readProduct()]: [total(5)],
     });
     await click(deleteFirst);
-    await click('Delete');
+    await click('Borrar');
     expect(heading()).toBeUndefined();
-    expectMessage('This entry of “Drill” no longer exists.', 'in the product');
+    expectMessage('Este lote de “Drill” ya no existe.', 'in the product');
     expect(screen.queryByText('Shelf 1')).toBeNull();
   });
 
@@ -423,11 +423,11 @@ describe('deleting an entry', () => {
       [readProduct()]: [missing('Product not found')],
     });
     await click(deleteFirst);
-    await click('Delete');
+    await click('Borrar');
     expect(heading()).toBeUndefined();
-    expectMessage('“Drill” no longer exists.', 'in the product');
-    expect(totalOf('Drill')).toBe('This product no longer exists.');
-    region('Entries of Drill').getByText('This product no longer exists.');
+    expectMessage('“Drill” ya no existe.', 'in the product');
+    expect(totalOf('Drill')).toBe('Este producto ya no existe.');
+    region('Lotes de Drill').getByText('Este producto ya no existe.');
   });
 });
 
@@ -441,11 +441,11 @@ describe('errors after a change', () => {
     });
     await add();
     expectMessage(added, 'in the product');
-    expect(totalOf('Drill')).toBe(`${totalFailed}Try again`);
+    expect(totalOf('Drill')).toBe(`${totalFailed}Probar de nuevo`);
     expect(announced()).toBe(totalFailed);
 
     fetchMock.mockClear();
-    await click('Try again');
+    await click('Probar de nuevo');
     expect(totalOf('Drill')).toBe('10');
     expect(document.activeElement).toBe(button('Drill'));
     expect(requests()).toEqual([readProduct()]);
@@ -465,8 +465,8 @@ describe('errors after a change', () => {
     expect(announced()).toBe(entriesFailed);
     expect(totalOf('Drill')).toBe('10');
 
-    await click('Try again');
-    expect(announced()).toBe('Loading entries…');
+    await click('Probar de nuevo');
+    expect(announced()).toBe('Cargando lotes…');
     await again.answer(list([entry(1)]));
     expect(newRows()).toHaveLength(1);
   });
@@ -478,11 +478,11 @@ describe('errors after a change', () => {
       [readProduct()]: [fails],
     });
     await click(deleteFirst);
-    await click('Delete');
+    await click('Borrar');
     expectMessage(wasDeleted, 'in the product');
-    expect(totalOf('Drill')).toBe(`${totalFailed}Try again`);
-    region('Entries of Drill').getByText(entriesFailed);
-    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(2);
+    expect(totalOf('Drill')).toBe(`${totalFailed}Probar de nuevo`);
+    region('Lotes de Drill').getByText(entriesFailed);
+    expect(screen.getAllByRole('button', { name: 'Probar de nuevo' })).toHaveLength(2);
   });
 
   it('ignores the late total of an earlier change', async () => {
@@ -495,7 +495,7 @@ describe('errors after a change', () => {
       [`${entries()}&pageOf=2`]: [list([entry(1), entry(2)])],
     });
     await add();
-    expect(totalOf('Drill')).toBe('Loading…');
+    expect(totalOf('Drill')).toBe('Cargando…');
     await add();
     expect(totalOf('Drill')).toBe('10');
     await first.answer(total(5));
@@ -505,9 +505,9 @@ describe('errors after a change', () => {
 
 describe('the list while an entry is changed', () => {
   const opening: [string, string | RegExp][] = [
-    ['adding a product', 'Add product'],
-    ['editing a product', 'Edit “Drill”'],
-    ['deleting a product', 'Delete “Drill”'],
+    ['adding a product', 'Agregar producto'],
+    ['editing a product', 'Editar “Drill”'],
+    ['deleting a product', 'Borrar “Drill”'],
     ['adding an entry', addToDrill],
     ['editing an entry', editFirst],
     ['deleting an entry', deleteFirst],
@@ -520,12 +520,12 @@ describe('the list while an entry is changed', () => {
       [one('GET')]: [() => json(entry(1))],
     });
     await click(name);
-    const inList = within(screen.getByRole('region', { name: 'Products' })).getAllByRole('button');
+    const inList = within(screen.getByRole('region', { name: 'Productos' })).getAllByRole('button');
     expect(inList.map((item) => item.textContent)).toEqual(['Drill', 'Hammer']);
-    expect(screen.queryByRole('button', { name: 'Add product' })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Agregar producto' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
 
-    await click('Cancel');
+    await click('Cancelar');
     for (const [, shown] of opening) {
       button(shown);
     }
@@ -541,20 +541,20 @@ describe('the list while an entry is changed', () => {
       [readProduct()]: [total(77)],
     });
     await click(editFirst);
-    await type(/^Location/, 'Shelf Z');
+    await type(/^Ubicación/, 'Shelf Z');
     await click('Hammer');
-    expect(heading()).toBe('Edit entry of “Drill”');
-    expect(field(/^Location/).value).toBe('Shelf Z');
+    expect(heading()).toBe('Editar lote de “Drill”');
+    expect(field(/^Ubicación/).value).toBe('Shelf Z');
     fetchMock.mockClear();
-    await click('Save');
+    await click('Guardar');
 
     expect(requests()).toEqual([one('PUT'), readProduct()]);
     expectMessage(wasSaved, 'above the list');
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect([isOpen('Drill'), isOpen('Hammer')]).toEqual([false, true]);
     expect([totalOf('Drill'), totalOf('Hammer')]).toEqual(['77', '8']);
     screen.getByText('Shelf 9');
-    expect(scrollMock.mock.instances).toEqual([button('Add product').parentElement]);
+    expect(scrollMock.mock.instances).toEqual([button('Agregar producto').parentElement]);
   });
 
   it('shows the message above the list when the product was closed', async () => {
@@ -566,19 +566,19 @@ describe('the list while an entry is changed', () => {
     await click(addToDrill);
     await fill();
     await click('Drill');
-    await click('Save');
+    await click('Guardar');
     expectMessage(added, 'above the list');
     expect(isOpen('Drill')).toBe(false);
     expect(totalOf('Drill')).toBe('10');
     expect(requests()).toEqual([create, readProduct()]);
   });
 
-  it('goes to "Add product" on "Cancel" when the product was closed', async () => {
+  it('goes to "Agregar producto" on "Cancelar" when the product was closed', async () => {
     await start({ [entries()]: [list([entry(1)])] });
     await click(deleteFirst);
     await click('Drill');
-    await click('Cancel');
-    expect(document.activeElement).toBe(button('Add product'));
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button('Agregar producto'));
   });
 
   it('stays on another page of products', async () => {
@@ -590,12 +590,12 @@ describe('the list while an entry is changed', () => {
     });
     await click(addToDrill);
     await fill();
-    await click('Next');
-    expect(field(/^Cost/).value).toBe('12,50');
+    await click('Siguiente');
+    expect(field(/^Costo/).value).toBe('12,50');
     fetchMock.mockClear();
-    await click('Save');
+    await click('Guardar');
     expectMessage(added, 'above the list');
-    screen.getByText('Page 2 of 2');
+    screen.getByText('Página 2 de 2');
     button('Product 21');
     expect(requests()[0]).toBe(create);
     expect(requests()).not.toContain(products(2));
@@ -612,11 +612,11 @@ describe('the list while an entry is changed', () => {
     });
     await click(addToDrill);
     await fill();
-    await click('Next');
-    await click('Previous');
+    await click('Siguiente');
+    await click('Anterior');
     fetchMock.mockClear();
     const statuses = recordStatus();
-    await click('Save');
+    await click('Guardar');
     expectMessage(added, 'above the list');
     // Without `pageOf`, so the list stays on its page.
     expect(requests()).toEqual([create, products()]);
@@ -625,7 +625,7 @@ describe('the list while an entry is changed', () => {
     expect(screen.queryByRole('button', { name: 'Drill' })).toBeNull();
     await fresh.answer(list([{ ...drill, totalQuantity: 10 }, hammer], 21));
     expect(totalOf('Drill')).toBe('10');
-    expect(statuses).toEqual(['Saving…', added]);
+    expect(statuses).toEqual(['Guardando…', added]);
   });
 
   it('shows a long name that looks like HTML as written', async () => {
@@ -641,10 +641,10 @@ describe('the list while an entry is changed', () => {
       name,
     );
     await click(deleteFirst);
-    expect(heading()).toBe(`Delete this entry of “${name}”?`);
-    await click('Delete');
-    expect(button(`Add entry to “${name}”`).nextElementSibling!.textContent).toBe(
-      `The entry of “${name}” was deleted.`,
+    expect(heading()).toBe(`¿Querés borrar este lote de “${name}”?`);
+    await click('Borrar');
+    expect(button(`Agregar lote a “${name}”`).nextElementSibling!.textContent).toBe(
+      `Se borró el lote de “${name}”.`,
     );
   });
 });

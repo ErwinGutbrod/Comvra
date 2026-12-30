@@ -6,17 +6,17 @@ import { useForm } from './useForm.tsx';
 
 const fieldNames = ['sku', 'name', 'description'] as const;
 
-const goneText = "This product no longer exists, so the changes can't be saved.";
+const goneText = 'Este producto ya no existe, así que no se pueden guardar los cambios.';
 const addTexts = {
   unknown:
-    "The product may or may not have been saved. You can save again: a SKU can't be repeated, so it won't be added twice.",
-  rejected: 'The product was not saved. Check the values and try again.',
+    'No sabemos si el producto se guardó. Podés guardar de nuevo: como el código no se puede repetir, no se va a agregar dos veces.',
+  rejected: 'El producto no se guardó. Revisá los datos y probá de nuevo.',
 };
 const editTexts = {
-  unknown: 'The changes may or may not have been saved. You can save them again.',
-  rejected: 'The changes were not saved. Check the values and try again.',
+  unknown: 'No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.',
+  rejected: 'Los cambios no se guardaron. Revisá los datos y probá de nuevo.',
 };
-const earlierAttemptText = 'Your earlier attempt may have saved it.';
+const earlierAttemptText = 'Puede que se haya guardado en tu intento anterior.';
 
 type Props = {
   // The product to change. Without it, the form adds one.
@@ -75,23 +75,23 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
   return (
     <form
       className="form"
-      aria-label={product ? `Edit “${product.name}”` : 'Add product'}
+      aria-label={product ? `Editar “${product.name}”` : 'Agregar producto'}
       autoComplete="off"
       noValidate
       onSubmit={save}
     >
       <div className="field">
-        <label htmlFor="product-sku">SKU (required)</label>
+        <label htmlFor="product-sku">Código (obligatorio)</label>
         <input autoFocus {...fieldProps('sku')} />
         {fieldError('sku')}
       </div>
       <div className="field">
-        <label htmlFor="product-name">Name (required)</label>
+        <label htmlFor="product-name">Nombre (obligatorio)</label>
         <input {...fieldProps('name')} />
         {fieldError('name')}
       </div>
       <div className="field">
-        <label htmlFor="product-description">Description (optional)</label>
+        <label htmlFor="product-description">Descripción (opcional)</label>
         <textarea rows={3} {...fieldProps('description')} />
         {fieldError('description')}
       </div>

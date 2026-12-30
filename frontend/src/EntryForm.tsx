@@ -14,12 +14,12 @@ import type { Announce } from './PagedList.tsx';
 import { useForm } from './useForm.tsx';
 
 const labels = {
-  quantity: 'Quantity (required)',
-  cost: 'Cost per unit (required)',
-  price: 'Price per unit (required)',
-  expiryDate: 'Expiry date (optional)',
-  serialNumber: 'Serial number (optional)',
-  location: 'Location (optional)',
+  quantity: 'Cantidad (obligatoria)',
+  cost: 'Costo por unidad (obligatorio)',
+  price: 'Precio por unidad (obligatorio)',
+  expiryDate: 'Vencimiento (opcional)',
+  serialNumber: 'Número de serie (opcional)',
+  location: 'Ubicación (opcional)',
 };
 
 // Not `type="number"`, which hides what was typed when it is wrong.
@@ -36,15 +36,15 @@ const hints: Partial<Record<keyof typeof labels, string>> = {
 };
 
 const goneTexts = {
-  productNotFound: "This product no longer exists, so the values can't be saved.",
-  entryNotFound: "This entry no longer exists, so the values can't be saved.",
+  productNotFound: 'Este producto ya no existe, así que no se puede guardar el lote.',
+  entryNotFound: 'Este lote ya no existe, así que no se pueden guardar los cambios.',
 };
 const canAddTwiceText =
-  'The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.';
+  'No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.';
 const canAddAgainText =
-  "The entry may or may not have been added. You can save again: with the same serial number, it won't be added twice.";
-const unknownChangeText = 'The changes may or may not have been saved. You can save them again.';
-const earlierAttemptText = 'Your earlier attempt may have saved it.';
+  'No sabemos si el lote se agregó. Podés guardar de nuevo: con el mismo número de serie, no se va a agregar dos veces.';
+const unknownChangeText = 'No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.';
+const earlierAttemptText = 'Puede que se haya guardado en tu intento anterior.';
 
 type Props = {
   product: Product;
@@ -105,7 +105,9 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
       setGeneralError(goneTexts[result.kind]);
     } else if (Object.keys(result.errors).length === 0) {
       setGeneralError(
-        `${entry ? 'The changes were' : 'The entry was'} not saved. Check the values and try again.`,
+        entry
+          ? 'Los cambios no se guardaron. Revisá los datos y probá de nuevo.'
+          : 'El lote no se guardó. Revisá los datos y probá de nuevo.',
       );
     } else if (
       result.isConflict &&
@@ -131,7 +133,7 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
     } else {
       // The warning must be on the page before the focus moves.
       flushSync(() => setGeneralError(canAddTwiceText));
-      // Away from the fields and "Save", so that pressing Enter again doesn't add it twice.
+      // Away from the fields and "Guardar", so that pressing Enter again doesn't add it twice.
       errorText.current!.focus();
       onMayBeAdded?.();
     }
@@ -140,7 +142,7 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
   return (
     <form
       className="form"
-      aria-label={`${entry ? 'Edit entry of' : 'Add entry to'} “${product.name}”`}
+      aria-label={entry ? `Editar lote de “${product.name}”` : `Agregar lote a “${product.name}”`}
       autoComplete="off"
       noValidate
       onSubmit={save}

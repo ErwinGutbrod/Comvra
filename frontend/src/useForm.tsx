@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Announce } from './PagedList.tsx';
 
-const savingText = 'Saving…';
+const savingText = 'Guardando…';
 
 type FormErrors<Field extends string> = Partial<Record<Field, string>>;
 
@@ -112,7 +112,7 @@ export function useForm<Field extends string>(
     return (
       <div className="buttons">
         <button type="submit" aria-disabled={isSaving}>
-          {isSaving ? savingText : 'Save'}
+          {isSaving ? savingText : 'Guardar'}
         </button>
         <button
           type="button"
@@ -123,7 +123,7 @@ export function useForm<Field extends string>(
             }
           }}
         >
-          Cancel
+          Cancelar
         </button>
       </div>
     );

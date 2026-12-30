@@ -55,12 +55,12 @@ export function EditPanel<T extends Answer>({
           <div className="buttons">
             {kind === 'error' && (
               <button type="button" onClick={tryAgain}>
-                Try again
+                Probar de nuevo
               </button>
             )}
             {/* Any other answer means that the item no longer exists. */}
             <button type="button" onClick={() => onCancel(kind !== 'loading' && kind !== 'error')}>
-              Cancel
+              Cancelar
             </button>
           </div>
         </div>

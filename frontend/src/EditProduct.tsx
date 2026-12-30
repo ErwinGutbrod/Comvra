@@ -5,9 +5,9 @@ import type { Announce } from './PagedList.tsx';
 import { ProductForm } from './ProductForm.tsx';
 
 const texts = {
-  loading: 'Loading product…',
-  notFound: 'This product no longer exists.',
-  error: 'The product could not be loaded.',
+  loading: 'Cargando el producto…',
+  notFound: 'Este producto ya no existe.',
+  error: 'No se pudo cargar el producto.',
 };
 
 type Props = {
@@ -22,7 +22,7 @@ export function EditProduct({ product: { id, name }, announce, onSaved, onCancel
   const load = useCallback((signal: AbortSignal) => getProduct(id, signal), [id]);
   return (
     <EditPanel
-      title={(ready) => `Edit “${ready?.product.name ?? name}”`}
+      title={(ready) => `Editar “${ready?.product.name ?? name}”`}
       load={load}
       texts={texts}
       announce={announce}

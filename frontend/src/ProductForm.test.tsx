@@ -20,18 +20,72 @@ afterEach(() => {
 });
 
 const product = { id: 46, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
-const duplicate = 'A product with this SKU already exists.';
-const mayHaveSavedIt = `${duplicate} Your earlier attempt may have saved it.`;
+const duplicate = 'Ya hay un producto con este código.';
+const mayHaveSavedIt = `${duplicate} Puede que se haya guardado en tu intento anterior.`;
 const unknown =
-  "The product may or may not have been saved. You can save again: a SKU can't be repeated, so it won't be added twice.";
-const notSaved = 'The product was not saved. Check the values and try again.';
+  'No sabemos si el producto se guardó. Podés guardar de nuevo: como el código no se puede repetir, no se va a agregar dos veces.';
+const notSaved = 'El producto no se guardó. Revisá los datos y probá de nuevo.';
 
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
 const conflict = () => json({ errors: { sku: [duplicate] } }, 409);
 
-const sku = () => screen.getByLabelText<HTMLInputElement>('SKU (required)');
-const name = () => screen.getByLabelText<HTMLInputElement>('Name (required)');
-const description = () => screen.getByLabelText<HTMLTextAreaElement>('Description (optional)');
+// The default texts of .NET, which are in English and have no known field.
+const defaultAnswers: [string, () => Response][] = [
+  [
+    '400',
+    () =>
+      json(
+        {
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1',
+          title: 'Bad Request',
+          status: 400,
+        },
+        400,
+      ),
+  ],
+  [
+    '400 with an unknown field',
+    () =>
+      json(
+        {
+          title: 'One or more validation errors occurred.',
+          status: 400,
+          errors: { page: ['The field page must be between 1 and 2147483647.'] },
+        },
+        400,
+      ),
+  ],
+  [
+    '404',
+    () =>
+      json(
+        {
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.5.5',
+          title: 'Not Found',
+          status: 404,
+        },
+        404,
+      ),
+  ],
+  [
+    '500',
+    () =>
+      json(
+        {
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.6.1',
+          title: 'An error occurred while processing your request.',
+          status: 500,
+        },
+        500,
+      ),
+  ],
+];
+const defaultTexts =
+  /Bad Request|Not Found|validation errors|The field page|error occurred|tools\.ietf\.org/;
+
+const sku = () => screen.getByLabelText<HTMLInputElement>('Código (obligatorio)');
+const name = () => screen.getByLabelText<HTMLInputElement>('Nombre (obligatorio)');
+const description = () => screen.getByLabelText<HTMLTextAreaElement>('Descripción (opcional)');
 const fields = () => [sku(), name(), description()];
 const button = (text: string) => screen.getByRole('button', { name: text });
 const click = (text: string) => act(async () => fireEvent.click(button(text)));
@@ -64,7 +118,7 @@ describe('ProductForm', () => {
   it('sends the trimmed values', async () => {
     fetchMock.mockResolvedValue(json(product, 201));
     open({ sku: ' AB-1 ', name: 'Drill\u00a0', description: ' ' });
-    await click('Save');
+    await click('Guardar');
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][1]!.body).toBe(
@@ -75,13 +129,13 @@ describe('ProductForm', () => {
 
   it('shows all the errors at once, without a request', async () => {
     open({ sku: ' ', name: '', description: 'a'.repeat(1001) });
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
 
     expect(fields().map(errorOf)).toEqual([
-      'Enter a SKU.',
-      'Enter a name.',
-      'The description can have at most 1,000 characters.',
+      'Escribí un código.',
+      'Escribí un nombre.',
+      'La descripción puede tener hasta 1.000 caracteres.',
     ]);
     expect(description().value).toHaveLength(1001);
     expect(document.activeElement).toBe(sku());
@@ -89,7 +143,7 @@ describe('ProductForm', () => {
 
     type(sku(), 'AB-1');
     expect(fields().map((field) => errorOf(field) !== null)).toEqual([false, true, true]);
-    await click('Save');
+    await click('Guardar');
     expect(document.activeElement).toBe(name());
   });
 
@@ -99,33 +153,33 @@ describe('ProductForm', () => {
     open();
     // Inside one `act`, React doesn't update between the events.
     await act(async () => {
-      fireEvent.click(button('Save'));
-      fireEvent.click(button('Save'));
+      fireEvent.click(button('Guardar'));
+      fireEvent.click(button('Guardar'));
       fireEvent.submit(screen.getByRole('form'));
       fireEvent.submit(screen.getByRole('form'));
     });
 
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Saving…');
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Guardando…');
     expect(fields().map((field) => field.readOnly)).toEqual([true, true, true]);
-    expect(button('Saving…').getAttribute('aria-disabled')).toBe('true');
-    expect(button('Cancel').getAttribute('aria-disabled')).toBe('true');
-    await click('Saving…');
-    await click('Cancel');
+    expect(button('Guardando…').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Cancelar').getAttribute('aria-disabled')).toBe('true');
+    await click('Guardando…');
+    await click('Cancelar');
     expect(onCancel).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledOnce();
 
     await act(async () => answer(json(product, 201)));
     expect(onSaved).toHaveBeenCalledOnce();
     // The parent removes the form a moment later. Until then, it can't save again.
-    await click('Saving…');
+    await click('Guardando…');
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('shows a duplicate in the SKU field, keeps the values and can save again', async () => {
     fetchMock.mockResolvedValueOnce(conflict()).mockResolvedValueOnce(json(product, 201));
     open({ sku: ' ab-1', name: 'Drill', description: 'Big' });
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
 
     expect(fields().map(errorOf)).toEqual([duplicate, null, null]);
     expect(fields().map((field) => field.value)).toEqual([' ab-1', 'Drill', 'Big']);
@@ -134,25 +188,25 @@ describe('ProductForm', () => {
 
     type(sku(), 'AB-2');
     expect(errorOf(sku())).toBeNull();
-    await click('Save');
+    await click('Guardar');
     expect(onSaved).toHaveBeenCalledOnce();
   });
 
   it('shows the errors of the API next to their fields', async () => {
     fetchMock.mockResolvedValue(json({ errors: { description: ['One'], name: ['Two'] } }, 400));
     open();
-    await click('Save');
+    await click('Guardar');
     expect(fields().map(errorOf)).toEqual([null, 'Two', 'One']);
     expect(document.activeElement).toBe(name());
   });
 
   it('shows the errors before the focus moves', async () => {
     open({ sku: '', name: 'Drill', description: '' });
-    button('Save').focus();
+    button('Guardar').focus();
     const onFocus = vi.fn(() => errorOf(sku()));
     sku().addEventListener('focus', onFocus);
-    await click('Save');
-    expect(onFocus).toHaveReturnedWith('Enter a SKU.');
+    await click('Guardar');
+    expect(onFocus).toHaveReturnedWith('Escribí un código.');
   });
 
   it('does not explain another SKU error as an earlier attempt', async () => {
@@ -160,25 +214,25 @@ describe('ProductForm', () => {
       .mockResolvedValueOnce(json({}, 500))
       .mockResolvedValueOnce(json({ errors: { sku: ['One'] } }, 400));
     open();
-    await click('Save');
-    await click('Save');
+    await click('Guardar');
+    await click('Guardar');
     expect(errorOf(sku())).toBe('One');
   });
 
   it('announces the error only when its field already has the focus', async () => {
     fetchMock.mockImplementation(async () => conflict());
     open();
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
     expect(document.activeElement).toBe(sku());
-    expect(announce.mock.calls).toEqual([['Saving…']]);
+    expect(announce.mock.calls).toEqual([['Guardando…']]);
 
-    await click('Save');
-    await click('Save');
+    await click('Guardar');
+    await click('Guardar');
     expect(announce.mock.calls.slice(1)).toEqual([
-      ['Saving…'],
+      ['Guardando…'],
       [duplicate],
-      ['Saving…'],
+      ['Guardando…'],
       [duplicate],
     ]);
 
@@ -194,13 +248,13 @@ describe('ProductForm', () => {
   ])('says that nothing was saved for a rejection %s', async (_, answer) => {
     fetchMock.mockResolvedValue(answer());
     open();
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
 
     screen.getByText(notSaved);
     expect(announce).toHaveBeenLastCalledWith(notSaved);
-    expect(document.activeElement).toBe(button('Save'));
-    await click('Cancel');
+    expect(document.activeElement).toBe(button('Guardar'));
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -212,18 +266,26 @@ describe('ProductForm', () => {
   ])('says that the result is unknown for %s, and can save again', async (_, answer) => {
     fetchMock.mockImplementationOnce(answer).mockResolvedValueOnce(json(product, 201));
     open();
-    await click('Save');
+    await click('Guardar');
 
     screen.getByText(unknown);
-    expect(announce.mock.calls).toEqual([['Saving…'], [unknown]]);
+    expect(announce.mock.calls).toEqual([['Guardando…'], [unknown]]);
     expect(fields().map((field) => field.value)).toEqual(['AB-1', 'Drill', '']);
     // Changing a field doesn't remove it.
     type(name(), 'Big drill');
     screen.getByText(unknown);
 
-    await click('Save');
+    await click('Guardar');
     expect(screen.queryByText(unknown)).toBeNull();
     expect(onSaved).toHaveBeenCalledOnce();
+  });
+
+  it.each(defaultAnswers)('never shows the text of the answer for %s', async (status, answer) => {
+    fetchMock.mockResolvedValue(answer());
+    open();
+    await click('Guardar');
+    screen.getByText(status === '500' ? unknown : notSaved);
+    expect(document.body.textContent).not.toMatch(defaultTexts);
   });
 
   it('says that the result is unknown after 5 seconds', async () => {
@@ -235,38 +297,38 @@ describe('ProductForm', () => {
         }),
     );
     open();
-    await click('Save');
+    await click('Guardar');
     await act(() => vi.advanceTimersByTimeAsync(4999));
-    button('Saving…');
+    button('Guardando…');
     await act(() => vi.advanceTimersByTimeAsync(1));
     screen.getByText(unknown);
-    button('Save');
+    button('Guardar');
   });
 
   it('explains a duplicate after an unknown result, only for the same SKU', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockImplementation(async () => conflict());
     open();
-    await click('Save');
+    await click('Guardar');
 
     type(sku(), 'AB-2');
-    await click('Save');
+    await click('Guardar');
     expect(errorOf(sku())).toBe(duplicate);
 
     type(sku(), ' ab-1 ');
-    await click('Save');
+    await click('Guardar');
     expect(errorOf(sku())).toBe(mayHaveSavedIt);
     expect(screen.queryByText(unknown)).toBeNull();
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 
 describe('ProductForm with a product', () => {
   const drill = { ...product, description: 'Big', totalQuantity: 12 };
-  const unknownChanges = 'The changes may or may not have been saved. You can save them again.';
-  const changesNotSaved = 'The changes were not saved. Check the values and try again.';
-  const gone = "This product no longer exists, so the changes can't be saved.";
+  const unknownChanges = 'No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.';
+  const changesNotSaved = 'Los cambios no se guardaron. Revisá los datos y probá de nuevo.';
+  const gone = 'Este producto ya no existe, así que no se pueden guardar los cambios.';
   const notFound = () => json({ title: 'Product not found', status: 404 }, 404);
 
   const edit = (values = {}) =>
@@ -282,7 +344,7 @@ describe('ProductForm with a product', () => {
   it('opens with the values of the product, and names it', () => {
     const longName = 'a'.repeat(300);
     edit({ name: longName });
-    screen.getByRole('form', { name: `Edit “${longName}”` });
+    screen.getByRole('form', { name: `Editar “${longName}”` });
     expect(fields().map((field) => field.value)).toEqual(['AB-1', longName, 'Big']);
     expect(document.activeElement).toBe(sku());
   });
@@ -299,8 +361,8 @@ describe('ProductForm with a product', () => {
     type(name(), ' Big drill ');
     type(description(), ' ');
     await act(async () => {
-      fireEvent.click(button('Save'));
-      fireEvent.click(button('Save'));
+      fireEvent.click(button('Guardar'));
+      fireEvent.click(button('Guardar'));
       fireEvent.submit(screen.getByRole('form'));
     });
 
@@ -311,14 +373,14 @@ describe('ProductForm with a product', () => {
       method: 'PUT',
       body: '{"sku":"AB-1","name":"Big drill","description":null}',
     });
-    expect(announce.mock.calls).toEqual([['Saving…']]);
+    expect(announce.mock.calls).toEqual([['Guardando…']]);
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
   });
 
   it('saves without changes, and keeps the line breaks of the description', async () => {
     fetchMock.mockResolvedValue(json(drill, 200));
     edit({ description: 'One\r\nTwo' });
-    await click('Save');
+    await click('Guardar');
     expect(fetchMock.mock.calls[0][1]!.body).toBe(
       '{"sku":"AB-1","name":"Drill","description":"One\\r\\nTwo"}',
     );
@@ -327,11 +389,11 @@ describe('ProductForm with a product', () => {
   it('shows all the errors at once, also in fields that were not changed', async () => {
     edit({ name: 'a'.repeat(201), description: 'a'.repeat(1001) });
     type(sku(), '');
-    await click('Save');
+    await click('Guardar');
     expect(fields().map(errorOf)).toEqual([
-      'Enter a SKU.',
-      'The name can have at most 200 characters.',
-      'The description can have at most 1,000 characters.',
+      'Escribí un código.',
+      'El nombre puede tener hasta 200 caracteres.',
+      'La descripción puede tener hasta 1.000 caracteres.',
     ]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -339,26 +401,28 @@ describe('ProductForm with a product', () => {
   it('does not save a hidden line break until the field is changed', async () => {
     fetchMock.mockResolvedValue(json(drill, 200));
     edit({ sku: 'AB\n-1' });
-    await click('Save');
-    expect(errorOf(sku())).toBe("The SKU has line breaks or other characters that can't be used.");
+    await click('Guardar');
+    expect(errorOf(sku())).toBe(
+      'El código tiene más de un renglón o símbolos que no se pueden usar.',
+    );
     expect(fetchMock).not.toHaveBeenCalled();
 
     // The browser doesn't show the line break, so a change sends the text without it.
     type(sku(), `${sku().value}2`);
-    await click('Save');
+    await click('Guardar');
     expect(fetchMock.mock.calls[0][1]!.body).toContain('"sku":"AB-12"');
   });
 
   it('shows a duplicate without an earlier attempt, also after an unknown result', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(conflict());
     edit();
-    button('Save').focus();
-    await click('Save');
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
+    await click('Guardar');
     expect(errorOf(sku())).toBe(duplicate);
     expect(document.activeElement).toBe(sku());
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -366,17 +430,17 @@ describe('ProductForm with a product', () => {
     fetchMock.mockImplementation(async () => notFound());
     edit();
     type(name(), 'Big drill');
-    await click('Save');
+    await click('Guardar');
 
     screen.getByText(gone);
-    expect(announce.mock.calls).toEqual([['Saving…'], [gone]]);
+    expect(announce.mock.calls).toEqual([['Guardando…'], [gone]]);
     expect(name().value).toBe('Big drill');
     expect(name().readOnly).toBe(false);
 
-    await click('Save');
+    await click('Guardar');
     screen.getByText(gone);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -387,10 +451,10 @@ describe('ProductForm with a product', () => {
   ])('says that the changes were not saved for %s', async (_, answer) => {
     fetchMock.mockResolvedValue(answer());
     edit();
-    await click('Save');
+    await click('Guardar');
     screen.getByText(changesNotSaved);
     expect(announce).toHaveBeenLastCalledWith(changesNotSaved);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -402,11 +466,11 @@ describe('ProductForm with a product', () => {
   ])('says that the result is unknown for %s, and can save again', async (_, answer) => {
     fetchMock.mockImplementationOnce(answer).mockResolvedValueOnce(json(drill, 200));
     edit();
-    await click('Save');
+    await click('Guardar');
     screen.getByText(unknownChanges);
-    expect(announce.mock.calls).toEqual([['Saving…'], [unknownChanges]]);
+    expect(announce.mock.calls).toEqual([['Guardando…'], [unknownChanges]]);
 
-    await click('Save');
+    await click('Guardar');
     expect(fetchMock.mock.calls[1][1]!.body).toBe(fetchMock.mock.calls[0][1]!.body);
     expect(onSaved).toHaveBeenCalledOnce();
   });
@@ -420,9 +484,9 @@ describe('ProductForm with a product', () => {
         }),
     );
     edit();
-    await click('Save');
+    await click('Guardar');
     await act(() => vi.advanceTimersByTimeAsync(4999));
-    button('Saving…');
+    button('Guardando…');
     await act(() => vi.advanceTimersByTimeAsync(1));
     screen.getByText(unknownChanges);
   });

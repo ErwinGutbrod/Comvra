@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Announce } from './PagedList.tsx';
 
-const deletingText = 'Deleting…';
+const deletingText = 'Borrando…';
 
 type Props<Result extends string, Failure extends Result> = {
   title: string;
@@ -72,10 +72,10 @@ export function DeletePanel<Result extends string, Failure extends Result>({
       {/* With `disabled`, Chromium loses the keyboard position while deleting. */}
       <div className="buttons">
         <button type="button" aria-disabled={isDeleting} onClick={confirm}>
-          {isDeleting ? deletingText : 'Delete'}
+          {isDeleting ? deletingText : 'Borrar'}
         </button>
         <button type="button" aria-disabled={isDeleting} onClick={cancel}>
-          Cancel
+          Cancelar
         </button>
       </div>
     </div>

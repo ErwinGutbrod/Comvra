@@ -5,10 +5,10 @@ import { EntryForm } from './EntryForm.tsx';
 import type { Announce } from './PagedList.tsx';
 
 const texts = {
-  loading: 'Loading entry…',
-  entryNotFound: 'This entry no longer exists.',
-  productNotFound: 'This product no longer exists.',
-  error: 'The entry could not be loaded.',
+  loading: 'Cargando el lote…',
+  entryNotFound: 'Este lote ya no existe.',
+  productNotFound: 'Este producto ya no existe.',
+  error: 'No se pudo cargar el lote.',
 };
 
 type Props = {
@@ -26,7 +26,7 @@ export function EditEntry({ product, entryId, announce, onSaved, onCancel }: Pro
   );
   return (
     <EditPanel
-      title={() => `Edit entry of “${product.name}”`}
+      title={() => `Editar lote de “${product.name}”`}
       load={load}
       texts={texts}
       announce={announce}

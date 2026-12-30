@@ -11,9 +11,10 @@ const maxQuantity = 2147483647;
 const maxAmount = 9999999999.99;
 const maxLength = 100;
 
-export const quantityWithSerialText = 'The quantity can only be 0 or 1 with a serial number.';
+export const quantityWithSerialText = 'Si hay número de serie, la cantidad solo puede ser 0 o 1.';
 
-const wrongDateText = 'Enter a complete date from the year 1900 on, or leave it empty.';
+const wrongDateText =
+  'Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.';
 
 const negative = /^-\d/;
 
@@ -29,11 +30,11 @@ export function checkEntry(typed: EntryTexts): { values: EntryValues; errors: En
 
   const found: EntryErrors = {
     quantity: checkQuantity(quantity, serialNumber !== ''),
-    cost: checkAmount('cost', cost),
-    price: checkAmount('price', price),
+    cost: checkAmount('costo', cost),
+    price: checkAmount('precio', price),
     expiryDate: expiryDate === undefined ? wrongDateText : undefined,
-    serialNumber: checkText('serial number', serialNumber),
-    location: checkText('location', location),
+    serialNumber: checkText('El número de serie', serialNumber),
+    location: checkText('La ubicación', location),
   };
   return {
     values: {
@@ -50,40 +51,43 @@ export function checkEntry(typed: EntryTexts): { values: EntryValues; errors: En
 
 function checkQuantity(text: string, hasSerialNumber: boolean) {
   if (text === '') {
-    return 'Enter a quantity.';
+    return 'Escribí una cantidad.';
   }
   if (negative.test(text)) {
-    return "The quantity can't be negative.";
+    return 'La cantidad no puede ser menor que 0.';
   }
   if (!/^\d+$/.test(text)) {
-    return 'Write the quantity as a whole number, without separators.';
+    return 'Escribí la cantidad con un número entero, sin puntos ni comas. Por ejemplo: 1250.';
   }
   if (Number(text) > maxQuantity) {
-    return `The quantity can be at most ${maxQuantity}.`;
+    return 'La cantidad no puede ser mayor que 2.147.483.647.';
   }
   return hasSerialNumber && Number(text) > 1 ? quantityWithSerialText : undefined;
 }
 
-function checkAmount(name: 'cost' | 'price', text: string) {
+function checkAmount(name: 'costo' | 'precio', text: string) {
   if (text === '') {
-    return `Enter a ${name}.`;
+    return `Escribí un ${name}.`;
   }
   if (negative.test(text)) {
-    return `The ${name} can't be negative.`;
+    return `El ${name} no puede ser menor que 0.`;
   }
   // `1.250` could be a thousand or three decimals, so it is never guessed.
   if (!/^\d+([.,]\d{1,2})?$/.test(text)) {
-    return `Write the ${name} with only digits, and a comma or a point before at most 2 decimals.`;
+    return `Escribí el ${name} sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.`;
   }
-  return readAmount(text) > maxAmount ? `The ${name} can be at most ${maxAmount}.` : undefined;
+  return readAmount(text) > maxAmount
+    ? `El ${name} no puede ser mayor que 9.999.999.999,99 pesos.`
+    : undefined;
 }
 
-function checkText(name: string, text: string) {
+// `subject` has its article, such as "La ubicación".
+function checkText(subject: string, text: string) {
   if (text.length > maxLength) {
-    return `The ${name} can have at most ${maxLength} characters.`;
+    return `${subject} puede tener hasta 100 caracteres.`;
   }
   return notInOneLine.test(text)
-    ? `The ${name} has line breaks or other characters that can't be used.`
+    ? `${subject} tiene más de un renglón o símbolos que no se pueden usar.`
     : undefined;
 }
 

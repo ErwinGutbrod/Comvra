@@ -5,9 +5,9 @@ import type { Announce } from './PagedList.tsx';
 import { useLoaded } from './useLoaded.ts';
 
 const texts = {
-  loading: 'Loading…',
-  notFound: 'This product no longer exists.',
-  error: 'The total could not be loaded.',
+  loading: 'Cargando…',
+  notFound: 'Este producto ya no existe.',
+  error: 'No se pudo cargar el stock.',
 };
 
 type Props = {
@@ -25,7 +25,7 @@ export function Total({ productId, announce, onTryAgain }: Props) {
   const kind = answer?.kind ?? 'loading';
   const isError = kind === 'error';
 
-  // Only the error: "Loading…" would cut off the message about the change.
+  // Only the error: "Cargando…" would cut off the message about the change.
   useEffect(() => (isError ? announce(texts.error) : undefined), [announce, isError]);
 
   if (answer?.kind === 'ready') {
@@ -42,7 +42,7 @@ export function Total({ productId, announce, onTryAgain }: Props) {
             retry();
           }}
         >
-          Try again
+          Probar de nuevo
         </button>
       )}
     </div>

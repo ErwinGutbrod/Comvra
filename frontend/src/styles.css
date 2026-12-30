@@ -295,7 +295,7 @@ td.date {
   margin: 0 0.75rem 0.75rem 0;
 }
 
-/* `position` keeps the hidden title "Actions" inside. Without it, the whole page scrolls sideways. */
+/* `position` keeps the hidden title "Acciones" inside. Without it, the whole page scrolls sideways. */
 .scrolls {
   position: relative;
   overflow-x: auto;
@@ -341,11 +341,21 @@ td.date {
     padding-inline: 0.5rem;
   }
 
+  /* The title "Código" must fit. */
   .sku {
-    width: 22%;
+    width: 4.75rem;
   }
 
   .total {
     width: 8.5rem;
+  }
+
+  /* The highest amount must fit in one line. */
+  .form dl > div {
+    gap: 0.5rem;
+  }
+
+  .form dt {
+    flex-basis: 7.5rem;
   }
 }

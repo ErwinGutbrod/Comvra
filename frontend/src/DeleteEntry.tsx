@@ -4,8 +4,8 @@ import { entryColumns } from './entryColumns.ts';
 import type { Announce } from './PagedList.tsx';
 
 const errorTexts = {
-  unknown: 'The entry may or may not have been deleted. You can try again.',
-  rejected: 'The entry was not deleted.',
+  unknown: 'No sabemos si el lote se borró. Podés probar de nuevo.',
+  rejected: 'El lote no se borró.',
 };
 
 type Props = {
@@ -20,7 +20,7 @@ type Props = {
 export function DeleteEntry({ product, entry, announce, onDone, onCancel }: Props) {
   return (
     <DeletePanel
-      title={`Delete this entry of “${product.name}”?`}
+      title={`¿Querés borrar este lote de “${product.name}”?`}
       errorTexts={errorTexts}
       send={() => deleteEntry(product.id, entry.id)}
       announce={announce}
@@ -36,7 +36,7 @@ export function DeleteEntry({ product, entry, announce, onDone, onCancel }: Prop
             </div>
           ))}
         </dl>
-        <p>This can't be undone.</p>
+        <p>Esto no se puede deshacer.</p>
       </div>
     </DeletePanel>
   );

@@ -13,16 +13,16 @@ import { ProductForm } from './ProductForm.tsx';
 import { Total } from './Total.tsx';
 
 const texts = {
-  loading: 'Loading products…',
-  empty: 'There are no products yet.',
-  error: 'The products could not be loaded.',
+  loading: 'Cargando productos…',
+  empty: 'Todavía no hay productos.',
+  error: 'No se pudieron cargar los productos.',
 };
 
 // By the result of deleting an entry.
 const deletedTexts = {
-  deleted: (name: string) => `The entry of “${name}” was deleted.`,
-  entryNotFound: (name: string) => `This entry of “${name}” no longer exists.`,
-  productNotFound: (name: string) => `“${name}” no longer exists.`,
+  deleted: (name: string) => `Se borró el lote de “${name}”.`,
+  entryNotFound: (name: string) => `Este lote de “${name}” ya no existe.`,
+  productNotFound: (name: string) => `“${name}” ya no existe.`,
 };
 
 type EntryAction =
@@ -56,7 +56,7 @@ export function Products({ announce }: { announce: Announce }) {
   }
 
   // Also used with the id of a deleted product: the list then stays on its page and highlights
-  // nothing. Without an id, "Loading products…" would replace the confirmation in the status.
+  // nothing. Without an id, "Cargando productos…" would replace the confirmation in the status.
   function finish(id: number, text: string) {
     // The buttons must be on the page before the focus moves.
     flushSync(() => {
@@ -121,7 +121,7 @@ export function Products({ announce }: { announce: Announce }) {
       {form?.kind === 'add' && (
         <ProductForm
           announce={announce}
-          onSaved={({ id, name }) => finish(id, `“${name}” was added.`)}
+          onSaved={({ id, name }) => finish(id, `Se agregó “${name}”.`)}
           onCancel={cancel}
         />
       )}
@@ -129,7 +129,7 @@ export function Products({ announce }: { announce: Announce }) {
         <EditProduct
           product={form.product}
           announce={announce}
-          onSaved={({ id, name }) => finish(id, `“${name}” was saved.`)}
+          onSaved={({ id, name }) => finish(id, `Se guardaron los cambios de “${name}”.`)}
           onCancel={cancel}
         />
       )}
@@ -140,7 +140,9 @@ export function Products({ announce }: { announce: Announce }) {
           onDeleted={(wasMissing) =>
             finish(
               form.product.id,
-              `“${form.product.name}” ${wasMissing ? 'no longer exists' : 'was deleted'}.`,
+              wasMissing
+                ? `“${form.product.name}” ya no existe.`
+                : `Se borró “${form.product.name}”.`,
             )
           }
           onCancel={cancel}
@@ -148,12 +150,12 @@ export function Products({ announce }: { announce: Announce }) {
       )}
       {form?.kind === 'addEntry' && (
         <>
-          <h2>Add entry to “{form.product.name}”</h2>
+          <h2>Agregar lote a “{form.product.name}”</h2>
           <EntryForm
             product={form.product}
             announce={announce}
             onSaved={({ id }) =>
-              finishEntry(form.product.id, `The entry was added to “${form.product.name}”.`, id)
+              finishEntry(form.product.id, `Se agregó el lote a “${form.product.name}”.`, id)
             }
             onMayBeAdded={() => refresh(form.product.id)}
             onCancel={(isListOld) => cancelEntry(form, isListOld)}
@@ -166,7 +168,11 @@ export function Products({ announce }: { announce: Announce }) {
           entryId={form.entry.id}
           announce={announce}
           onSaved={({ id }) =>
-            finishEntry(form.product.id, `The entry of “${form.product.name}” was saved.`, id)
+            finishEntry(
+              form.product.id,
+              `Se guardaron los cambios del lote de “${form.product.name}”.`,
+              id,
+            )
           }
           onCancel={(isListOld) => cancelEntry(form, isListOld)}
         />
@@ -183,14 +189,14 @@ export function Products({ announce }: { announce: Announce }) {
       {!form && (
         <div className="add">
           <button ref={addButton} type="button" onClick={() => open({ kind: 'add' })}>
-            Add product
+            Agregar producto
           </button>
           {confirmation && !confirmation.productId && <p>{confirmation.text}</p>}
         </div>
       )}
       <PagedList
         ref={list}
-        label="Products"
+        label="Productos"
         path="/products"
         isItem={isProduct}
         texts={texts}
@@ -255,11 +261,11 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
       <thead>
         <tr>
           <th scope="col" className="sku">
-            SKU
+            Código
           </th>
-          <th scope="col">Name</th>
+          <th scope="col">Nombre</th>
           <th scope="col" className="number total">
-            Total quantity
+            Stock
           </th>
         </tr>
       </thead>
@@ -310,28 +316,28 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
                           id={`edit-${product.id}`}
                           type="button"
                           className="action"
-                          aria-label={`Edit “${product.name}”`}
+                          aria-label={`Editar “${product.name}”`}
                           onClick={() => onOpen({ kind: 'edit', product })}
                         >
-                          Edit
+                          Editar
                         </button>
                         <button
                           id={`delete-${product.id}`}
                           type="button"
                           className="action"
-                          aria-label={`Delete “${product.name}”`}
+                          aria-label={`Borrar “${product.name}”`}
                           onClick={() => onOpen({ kind: 'delete', product })}
                         >
-                          Delete
+                          Borrar
                         </button>
                         <div className="add">
                           <button
                             id={`addEntry-${product.id}`}
                             type="button"
-                            aria-label={`Add entry to “${product.name}”`}
+                            aria-label={`Agregar lote a “${product.name}”`}
                             onClick={() => onOpen({ kind: 'addEntry', product })}
                           >
-                            Add entry
+                            Agregar lote
                           </button>
                           {confirmation?.productId === product.id && <p>{confirmation.text}</p>}
                         </div>

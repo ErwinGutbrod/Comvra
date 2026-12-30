@@ -4,9 +4,9 @@ import type { Announce } from './PagedList.tsx';
 
 const errorTexts = {
   hasEntries:
-    "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.",
-  unknown: 'The product may or may not have been deleted. You can try again.',
-  rejected: 'The product was not deleted.',
+    'Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.',
+  unknown: 'No sabemos si el producto se borró. Podés probar de nuevo.',
+  rejected: 'El producto no se borró.',
 };
 
 type Props = {
@@ -21,7 +21,7 @@ type Props = {
 export function DeleteProduct({ product: { id, name }, announce, onDeleted, onCancel }: Props) {
   return (
     <DeletePanel
-      title={`Delete “${name}”?`}
+      title={`¿Querés borrar “${name}”?`}
       errorTexts={errorTexts}
       send={() => deleteProduct(id)}
       announce={announce}
@@ -29,7 +29,7 @@ export function DeleteProduct({ product: { id, name }, announce, onDeleted, onCa
       onCancel={onCancel}
     >
       <p id="delete-rule">
-        This can't be undone. Only a product without inventory entries can be deleted.
+        Esto no se puede deshacer. Solo se puede borrar un producto que no tenga lotes.
       </p>
     </DeletePanel>
   );
