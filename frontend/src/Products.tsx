@@ -256,36 +256,41 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
     void newRow.current?.scrollIntoView({ block: 'nearest' });
   }, [newId]);
 
+  // In narrow windows the table is a grid, and some browsers then forget that it is a table. The
+  // roles say it.
   return (
-    <table className="products">
-      <thead>
-        <tr>
-          <th scope="col" className="sku">
+    <table role="table" className="products">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col" className="sku">
             Código
           </th>
-          <th scope="col">Nombre</th>
-          <th scope="col" className="number price">
+          <th role="columnheader" scope="col">
+            Nombre
+          </th>
+          <th role="columnheader" scope="col" className="number price">
             Precio
           </th>
-          <th scope="col" className="number total">
+          <th role="columnheader" scope="col" className="number total">
             Stock
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {products.map((product) => {
           const isOpen = product.id === openId;
           const isNew = product.id === newId;
           return (
             <Fragment key={product.id}>
               <tr
+                role="row"
                 ref={isNew ? newRow : undefined}
                 className={
                   [isOpen && 'open', isNew && 'new'].filter(Boolean).join(' ') || undefined
                 }
               >
-                <td>{product.sku}</td>
-                <td>
+                <td role="cell">{product.sku}</td>
+                <td role="cell">
                   <button
                     id={`name-${product.id}`}
                     type="button"
@@ -296,10 +301,10 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
                     {product.name}
                   </button>
                 </td>
-                <td className="number">
+                <td role="cell" className="number">
                   {product.price === null ? 'Sin precio' : formatMoney(product.price)}
                 </td>
-                <td className="number">
+                <td role="cell" className="number">
                   {changes[product.id] ? (
                     <Total
                       key={changes[product.id]}
@@ -313,8 +318,8 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
                 </td>
               </tr>
               {isOpen && (
-                <tr className="details">
-                  <td colSpan={4}>
+                <tr role="row" className="details">
+                  <td role="cell" colSpan={4}>
                     {product.description && <p>{product.description}</p>}
                     {onOpen && (
                       <>

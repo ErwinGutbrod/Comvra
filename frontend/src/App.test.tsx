@@ -400,6 +400,26 @@ describe('entries', () => {
     ]);
   });
 
+  it('writes the roles of the table of products, which narrow windows show as a grid', async () => {
+    answerWith({
+      [productsUrl()]: [() => list(products)],
+      [entriesUrl(1)]: [() => list([entry(1)])],
+    });
+    render(<App />);
+    await findButton('Drill');
+    await click('Drill');
+    const table = document.querySelector('.products')!;
+    const roles = [table, ...table.querySelectorAll('thead, tbody, tr, th, td')]
+      .filter((element) => !element.closest('.entries'))
+      .map((element) => element.getAttribute('role'));
+    const row = ['row', ...Array<string>(4).fill('cell')];
+    expect(roles).toEqual([
+      'table',
+      ...['rowgroup', 'row', ...Array<string>(4).fill('columnheader')],
+      ...['rowgroup', ...row, 'row', 'cell', ...row],
+    ]);
+  });
+
   it('closes a product when it or another one is selected', async () => {
     answerWith({
       [productsUrl()]: [() => list(products)],
