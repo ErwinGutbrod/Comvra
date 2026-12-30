@@ -57,7 +57,7 @@ docker compose --project-name comvra-e2e --profile app down --volumes --remove-o
 
 ## Inventory list
 
-The page shows the products with their total quantity, "Stock" on the screen, 20 per page. Select a product's name to see its description, its "Editar" and "Borrar" buttons, "Agregar lote" and its entries below it, and select it again to close them. Each entry has its own "Editar" and "Borrar" buttons. The page is in Argentine Spanish. Amounts, numbers and dates always use the Argentine format, such as `$ 1.250,00` and `31/12/2026`, whatever the language and the time zone of the browser. The page doesn't update by itself when someone else changes something; reload it to see new data.
+The page shows the products with their price and their total quantity, "Stock" on the screen, 20 per page. A product without a price says "Sin precio"; `$ 0,00` is a real price. Up to 768 pixels wide, each product uses two lines: code and name, then price and stock. Select a product's name to see its description, its "Editar" and "Borrar" buttons, "Agregar lote" and its entries below it, and select it again to close them. Each entry has its own "Editar" and "Borrar" buttons. The page is in Argentine Spanish. Amounts, numbers and dates always use the Argentine format, such as `$ 1.250,00` and `31/12/2026`, whatever the language and the time zone of the browser. The page doesn't update by itself when someone else changes something; reload it to see new data.
 
 | Situation               | Products                             | Entries                          |
 | ----------------------- | ------------------------------------ | -------------------------------- |
@@ -81,13 +81,16 @@ For example data, see "Tables" in [backend/README.md](../backend/README.md).
 
 Press "Agregar producto", above the list, fill in the form and press "Guardar". The form closes, a message confirms the product, and the list goes to its page and highlights it. "Cancelar" closes the form without asking, and what you typed is lost.
 
-| Field       | Required | Maximum          |
-| ----------- | -------- | ---------------- |
-| Código      | Yes      | 50 characters    |
-| Nombre      | Yes      | 200 characters   |
-| Descripción | No       | 1,000 characters |
+| Field           | Required | Maximum                                |
+| --------------- | -------- | -------------------------------------- |
+| Código          | Yes      | 50 characters                          |
+| Nombre          | Yes      | 200 characters                         |
+| Descripción     | No       | 1,000 characters                       |
+| Precio de venta | No       | 9999999999.99, with at most 2 decimals |
 
 Spaces at the start and end are removed and don't count. Most emoji count as 2 characters. Only the description can have tabs and line breaks. Two products can't have the same code, and `ABC-1` is the same as `abc-1`.
+
+The price is what the customer pays for each unit, and applies to all the stock of the product. It can't be negative. An empty field means that the product has no price, which is not the same as 0. See [how to write an amount](#how-to-write-an-amount).
 
 An error in a field is shown below it. The other messages are:
 
@@ -100,9 +103,9 @@ An error in a field is shown below it. The other messages are:
 
 ## Edit a product
 
-Select the product's name and press "Editar", below its description. The form opens above the list with the values that are saved now, which can be newer than the ones in the list. The fields, their rules and "Guardar" and "Cancelar" work as in [Add a product](#add-a-product). The total quantity can't be changed here. While a form is open, every button that opens another one is hidden.
+Select the product's name and press "Editar", below its description. The form opens above the list with the values that are saved now, which can be newer than the ones in the list. The fields, their rules and "Guardar" and "Cancelar" work as in [Add a product](#add-a-product). Empty the price to remove it. The total quantity can't be changed here. While a form is open, every button that opens another one is hidden.
 
-The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their code, name and description.
+The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their code, name, description and price.
 
 | Message                                                               | Meaning and what to do                                                                                                                       |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -128,9 +131,13 @@ This can't be undone. Only a product without inventory entries can be deleted, a
 | No sabemos si el producto se borró. Podés probar de nuevo.                                     | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Borrar" again, or press "Cancelar" to load the list again. |
 | El producto no se borró.                                                                       | The API rejected the request. Look at its answer in the browser's developer tools.                                                                                                    |
 
+## How to write an amount
+
+In the price of a product and in the cost of an entry, a comma and a point both mean decimals: `12,50` and `12.50` are the same. There can be 2 decimals at most. Neither "$" nor thousands separators are accepted, so write `1250`, not `$ 1250`, `1.250` or `1,250`. An amount copied from the list has "$", and can have separators.
+
 ## Manage the entries of a product
 
-An entry, "lote" on the screen, is a batch, a variant or a unit of a product, with its own quantity, cost and price. Select the product's name to see its entries.
+An entry, "lote" on the screen, is a batch, a variant or a unit of a product, with its own quantity and cost. The price belongs to the product. Select the product's name to see its entries.
 
 - **Add:** press "Agregar lote", fill in the form above the list and press "Guardar".
 - **Edit:** press "Editar" in the row of the entry. The form opens with the values that are saved now. The last save wins, without a warning.
@@ -138,16 +145,13 @@ An entry, "lote" on the screen, is a batch, a variant or a unit of a product, wi
 
 Then the product stays open, a message next to "Agregar lote" confirms the change, and the total is loaded again. An entry that was added or changed is highlighted, on the page where it is now. If the product was closed meanwhile, the message is above the list. "Cancelar" closes the form without asking, and what you typed is lost.
 
-| Field             | Required | Rule                                                                                  |
-| ----------------- | -------- | ------------------------------------------------------------------------------------- |
-| Cantidad          | Yes      | Whole number from 0 to 2147483647. With a serial number, only 0 or 1                  |
-| Costo por unidad  | Yes      | From 0 to 9999999999.99, with at most 2 decimals                                      |
-| Precio por unidad | Yes      | As the cost                                                                           |
-| Vencimiento       | No       | Day, month and year, from 1900 to 9999. It can be in the past                         |
-| Número de serie   | No       | 100 characters. It can't be repeated in the product, and `SN-1` is the same as `sn-1` |
-| Ubicación         | No       | 100 characters                                                                        |
-
-In the cost and the price, a comma and a point both mean decimals: `12,50` and `12.50` are the same. Neither "$" nor thousands separators are accepted, so write `1250`, not `$ 1250`, `1.250` or `1,250`. An amount copied from the list has "$", and can have separators.
+| Field            | Required | Rule                                                                                  |
+| ---------------- | -------- | ------------------------------------------------------------------------------------- |
+| Cantidad         | Yes      | Whole number from 0 to 2147483647. With a serial number, only 0 or 1                  |
+| Costo por unidad | Yes      | From 0 to 9999999999.99, with at most 2 decimals                                      |
+| Vencimiento      | No       | Day, month and year, from 1900 to 9999. It can be in the past                         |
+| Número de serie  | No       | 100 characters. It can't be repeated in the product, and `SN-1` is the same as `sn-1` |
+| Ubicación        | No       | 100 characters                                                                        |
 
 The expiry date is a text field, and always day, month and year. `31/12/2026`, `5/1/2027`, `05-01-2027`, `05.01.2027` and `05012027` are accepted. A year with 2 digits, another order such as `2027-01-05`, and a date that doesn't exist are rejected.
 
