@@ -18,14 +18,15 @@ test('add, edit and delete a product', async ({ page }) => {
     await page.getByLabel('Código (obligatorio)').fill('DR-1');
     await page.getByLabel('Nombre (obligatorio)').fill('Drill');
     await page.getByLabel('Descripción (opcional)').fill('With two batteries');
+    await page.getByLabel('Precio de venta (opcional)').fill('1250,50');
     await button(page, 'Guardar').click();
     await expect(message(page, 'Se agregó “Drill”.')).toBeVisible();
-    await expect(cells).toHaveText(['DR-1', 'Drill', '0']);
+    await expect(cells).toHaveText(['DR-1', 'Drill', '$ 1.250,50', '0']);
   });
 
   await test.step('see the added product after reloading the page', async () => {
     await page.reload();
-    await expect(cells).toHaveText(['DR-1', 'Drill', '0']);
+    await expect(cells).toHaveText(['DR-1', 'Drill', '$ 1.250,50', '0']);
     await button(page, 'Drill').click();
     await expect(message(page, 'With two batteries')).toBeVisible();
   });
@@ -35,19 +36,36 @@ test('add, edit and delete a product', async ({ page }) => {
     await expect(page.getByLabel('Código (obligatorio)')).toHaveValue('DR-1');
     await expect(page.getByLabel('Nombre (obligatorio)')).toHaveValue('Drill');
     await expect(page.getByLabel('Descripción (opcional)')).toHaveValue('With two batteries');
+    await expect(page.getByLabel('Precio de venta (opcional)')).toHaveValue('1250,50');
     await page.getByLabel('Código (obligatorio)').fill('HD-2');
     await page.getByLabel('Nombre (obligatorio)').fill('Hammer drill');
     await page.getByLabel('Descripción (opcional)').fill('With a case');
+    await page.getByLabel('Precio de venta (opcional)').fill('20');
     await button(page, 'Guardar').click();
     await expect(message(page, 'Se guardaron los cambios de “Hammer drill”.')).toBeVisible();
-    await expect(cells).toHaveText(['HD-2', 'Hammer drill', '0']);
+    await expect(cells).toHaveText(['HD-2', 'Hammer drill', '$ 20,00', '0']);
   });
 
   await test.step('see the edited product after reloading the page', async () => {
     await page.reload();
-    await expect(cells).toHaveText(['HD-2', 'Hammer drill', '0']);
+    await expect(cells).toHaveText(['HD-2', 'Hammer drill', '$ 20,00', '0']);
     await button(page, 'Hammer drill').click();
     await expect(message(page, 'With a case')).toBeVisible();
+  });
+
+  await test.step('remove the price', async () => {
+    await button(page, 'Editar “Hammer drill”').click();
+    await expect(page.getByLabel('Precio de venta (opcional)')).toHaveValue('20,00');
+    await page.getByLabel('Precio de venta (opcional)').fill('');
+    await button(page, 'Guardar').click();
+    await expect(message(page, 'Se guardaron los cambios de “Hammer drill”.')).toBeVisible();
+    await expect(cells).toHaveText(['HD-2', 'Hammer drill', 'Sin precio', '0']);
+  });
+
+  await test.step('see no price after reloading the page', async () => {
+    await page.reload();
+    await expect(cells).toHaveText(['HD-2', 'Hammer drill', 'Sin precio', '0']);
+    await button(page, 'Hammer drill').click();
   });
 
   await test.step('delete the product', async () => {
