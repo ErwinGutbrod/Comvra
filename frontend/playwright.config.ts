@@ -19,9 +19,9 @@ export default defineConfig({
   // More than the 5 seconds that the app waits for the API.
   expect: { timeout: 10_000 },
   use: {
-    // The app uses it for numbers and dates.
+    // Not those of Argentina, so that every test proves that the app doesn't use them.
     locale: 'en-US',
-    timezoneId: 'UTC',
+    timezoneId: 'America/Los_Angeles',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },

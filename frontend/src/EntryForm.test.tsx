@@ -9,18 +9,13 @@ const onMayBeAdded = vi.fn();
 const onCancel = vi.fn();
 const announce = vi.fn(() => () => {});
 
-const useLanguage = (language: string) =>
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue([language]);
-
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  useLanguage('en-US');
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   vi.resetAllMocks();
   announce.mockImplementation(() => () => {});
 });
@@ -36,27 +31,84 @@ const entry: Entry = {
   location: 'Shelf A',
 };
 const labels = [
-  'Quantity (required)',
-  'Cost per unit (required)',
-  'Price per unit (required)',
-  'Expiry date (optional)',
-  'Serial number (optional)',
-  'Location (optional)',
+  'Cantidad (obligatoria)',
+  'Costo por unidad (obligatorio)',
+  'Precio por unidad (obligatorio)',
+  'Vencimiento (opcional)',
+  'Número de serie (opcional)',
+  'Ubicación (opcional)',
 ];
 
-const duplicate = 'This product already has an entry with this serial number.';
-const withSerial = 'The quantity can only be 0 or 1 with a serial number.';
-const wrongDate = 'Enter a complete date from the year 1900 on, or leave it empty.';
+const duplicate = 'Este producto ya tiene un lote con este número de serie.';
+const withSerial = 'Si hay número de serie, la cantidad solo puede ser 0 o 1.';
+const wrongAmount = (name: string) =>
+  `Escribí el ${name} sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.`;
+const wrongDate =
+  'Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.';
 const canAddTwice =
-  'The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.';
+  'No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.';
 const canAddAgain =
-  "The entry may or may not have been added. You can save again: with the same serial number, it won't be added twice.";
-const unknownChange = 'The changes may or may not have been saved. You can save them again.';
-const entryGone = "This entry no longer exists, so the values can't be saved.";
-const productGone = "This product no longer exists, so the values can't be saved.";
+  'No sabemos si el lote se agregó. Podés guardar de nuevo: con el mismo número de serie, no se va a agregar dos veces.';
+const unknownChange = 'No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.';
+const entryGone = 'Este lote ya no existe, así que no se pueden guardar los cambios.';
+const productGone = 'Este producto ya no existe, así que no se puede guardar el lote.';
 
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
 const conflict = () => json({ errors: { serialNumber: [duplicate] } }, 409);
+
+// The default texts of .NET, which are in English and have no known field.
+const defaultAnswers: [string, () => Response][] = [
+  [
+    '400',
+    () =>
+      json(
+        {
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1',
+          title: 'Bad Request',
+          status: 400,
+        },
+        400,
+      ),
+  ],
+  [
+    '400 with an unknown field',
+    () =>
+      json(
+        {
+          title: 'One or more validation errors occurred.',
+          status: 400,
+          errors: { page: ['The field page must be between 1 and 2147483647.'] },
+        },
+        400,
+      ),
+  ],
+  [
+    '404',
+    () =>
+      json(
+        {
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.5.5',
+          title: 'Not Found',
+          status: 404,
+        },
+        404,
+      ),
+  ],
+  [
+    '500',
+    () =>
+      json(
+        {
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.6.1',
+          title: 'An error occurred while processing your request.',
+          status: 500,
+        },
+        500,
+      ),
+  ],
+];
+const defaultTexts =
+  /Bad Request|Not Found|validation errors|The field page|error occurred|tools\.ietf\.org/;
 
 const fields = () => labels.map((label) => screen.getByLabelText<HTMLInputElement>(label));
 const [quantity, cost, price, date, serialNumber, location] = labels.map(
@@ -68,7 +120,9 @@ const type = (field: HTMLElement, value: string) => fireEvent.change(field, { ta
 const bodyOf = (call: number) => JSON.parse(fetchMock.mock.calls[call][1]!.body as string);
 
 const errorOf = (field: HTMLElement) => {
-  const id = field.getAttribute('aria-describedby');
+  // The date always has a description too.
+  const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+  const id = ids.find((item) => item.endsWith('-error')) ?? null;
   expect(field.getAttribute('aria-invalid')).toBe(String(id !== null));
   return id && document.getElementById(id)!.textContent;
 };
@@ -93,10 +147,6 @@ function open(serial = '') {
   type(serialNumber(), serial);
 }
 
-// jsdom doesn't know incomplete dates: they have no text, like in a browser.
-const makeIncomplete = (field: HTMLElement) =>
-  Object.defineProperty(field, 'validity', { value: { badInput: true } });
-
 const unclearAnswers: [string, () => Promise<Response>][] = [
   ['status 500', async () => json({}, 500)],
   ['HTML', async () => new Response('<!doctype html>')],
@@ -113,7 +163,7 @@ const neverAnswer: typeof fetch = (_, init) =>
 describe('EntryForm', () => {
   it('opens empty, with the cursor in the quantity', () => {
     show();
-    screen.getByRole('form', { name: 'Add entry to “Drill”' });
+    screen.getByRole('form', { name: 'Agregar lote a “Drill”' });
     expect(fields().map((field) => field.value)).toEqual(['', '', '', '', '', '']);
     expect(fields().map(errorOf)).toEqual([null, null, null, null, null, null]);
     expect(document.activeElement).toBe(quantity());
@@ -121,11 +171,13 @@ describe('EntryForm', () => {
       ['text', 'numeric'],
       ['text', 'decimal'],
       ['text', 'decimal'],
-      ['date', ''],
+      ['text', 'numeric'],
       ['text', ''],
       ['text', ''],
     ]);
-    expect(date().max).toBe('9999-12-31');
+    // Nothing cuts or replaces what is typed.
+    expect(date().maxLength).toBe(-1);
+    expect(date().placeholder).toBe('');
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -136,7 +188,7 @@ describe('EntryForm', () => {
     type(cost(), '0');
     type(price(), '0');
     type(location(), ' ');
-    await click('Save');
+    await click('Guardar');
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries');
@@ -149,19 +201,18 @@ describe('EntryForm', () => {
 
   it('shows all the errors at once, without a request, and keeps what was typed', async () => {
     show();
-    const typed = ['-1', '1.250', 'abc', '0027-12-31', 'a'.repeat(101), 'a'.repeat(101)];
+    const typed = ['-1', '1.250', 'abc', '31/12/27', 'a'.repeat(101), 'a'.repeat(101)];
     fields().forEach((field, i) => type(field, typed[i]));
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
 
-    const amount = 'with only digits, and a comma or a point before at most 2 decimals.';
     expect(fields().map(errorOf)).toEqual([
-      "The quantity can't be negative.",
-      `Write the cost ${amount}`,
-      `Write the price ${amount}`,
+      'La cantidad no puede ser menor que 0.',
+      wrongAmount('costo'),
+      wrongAmount('precio'),
       wrongDate,
-      'The serial number can have at most 100 characters.',
-      'The location can have at most 100 characters.',
+      'El número de serie puede tener hasta 100 caracteres.',
+      'La ubicación puede tener hasta 100 caracteres.',
     ]);
     expect(fields().map((field) => field.value)).toEqual(typed);
     expect(document.activeElement).toBe(quantity());
@@ -169,31 +220,99 @@ describe('EntryForm', () => {
 
     type(quantity(), '1');
     expect(errorOf(quantity())).toBeNull();
-    await click('Save');
+    await click('Guardar');
     expect(document.activeElement).toBe(cost());
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it('never saves an incomplete date as no date', async () => {
+  it('describes the date with an example, after its error', async () => {
     open();
-    makeIncomplete(date());
-    await click('Save');
-    expect(errorOf(date())).toBe(wrongDate);
+    const descriptions = () =>
+      date()
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)!.textContent);
+    const example = 'Día, mes y año. Por ejemplo: 31/12/2026';
+    expect(descriptions()).toEqual([example]);
+    expect(screen.getByText(example).nextElementSibling).toBe(date());
+
+    type(date(), '31/12');
+    await click('Guardar');
+    expect(descriptions()).toEqual([wrongDate, example]);
     expect(document.activeElement).toBe(date());
-    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['31/12/2026', '2026-12-31'],
+    ['5/1/2027', '2027-01-05'],
+    ['05/01/2027', '2027-01-05'],
+    ['05-01-2027', '2027-01-05'],
+    ['05.01.2027', '2027-01-05'],
+    ['05012027', '2027-01-05'],
+    [' 05/01/2027 ', '2027-01-05'],
+    ['', null],
+    ['31/02/2027', undefined],
+    ['12/31/2026', undefined],
+    ['31/12/26', undefined],
+    ['12/2026', undefined],
+    ['31/12/1899', undefined],
+    ['5/1-2027', undefined],
+    ['2027-01-05', undefined],
+  ])('accepts or rejects the date "%s"', async (text, expected) => {
+    fetchMock.mockResolvedValue(json(entry, 201));
+    open();
+    type(date(), text);
+    await click('Guardar');
+    expect(date().value).toBe(text);
+    if (expected === undefined) {
+      expect(errorOf(date())).toBe(wrongDate);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } else {
+      expect(errorOf(date())).toBeNull();
+      expect(bodyOf(0).expiryDate).toBe(expected);
+    }
+  });
+
+  it.each([
+    ['1250', 1250],
+    ['1250,5', 1250.5],
+    ['1250,50', 1250.5],
+    ['1250.50', 1250.5],
+    ['1.250', undefined],
+    ['1,250', undefined],
+    ['1.250,00', undefined],
+    ['$ 1250', undefined],
+    // As copied from the list.
+    ['$\u00A01.250,00', undefined],
+    ['12,555', undefined],
+  ])('accepts or rejects the amount "%s"', async (text, expected) => {
+    fetchMock.mockResolvedValue(json(entry, 201));
+    open();
+    type(cost(), text);
+    type(price(), text);
+    await click('Guardar');
+    if (expected === undefined) {
+      expect([errorOf(cost()), errorOf(price())]).toEqual([
+        wrongAmount('costo'),
+        wrongAmount('precio'),
+      ]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } else {
+      expect(bodyOf(0)).toMatchObject({ cost: expected, price: expected });
+    }
   });
 
   it('removes the error about the serial number when either field changes', async () => {
     open('SN-1');
     type(quantity(), '2');
-    await click('Save');
+    await click('Guardar');
     expect(errorOf(quantity())).toBe(withSerial);
     type(serialNumber(), '');
     expect(errorOf(quantity())).toBeNull();
 
     type(serialNumber(), 'SN-1');
-    await click('Save');
+    await click('Guardar');
     expect(errorOf(quantity())).toBe(withSerial);
     type(quantity(), '1');
     expect(errorOf(quantity())).toBeNull();
@@ -202,9 +321,9 @@ describe('EntryForm', () => {
   it('keeps another error of the quantity when the serial number changes', async () => {
     open();
     type(quantity(), '-1');
-    await click('Save');
+    await click('Guardar');
     type(serialNumber(), 'SN-1');
-    expect(errorOf(quantity())).toBe("The quantity can't be negative.");
+    expect(errorOf(quantity())).toBe('La cantidad no puede ser menor que 0.');
   });
 
   it('sends one request for a double click or Enter twice', async () => {
@@ -213,23 +332,23 @@ describe('EntryForm', () => {
     open();
     // Inside one `act`, React doesn't update between the events.
     await act(async () => {
-      fireEvent.click(button('Save'));
-      fireEvent.click(button('Save'));
+      fireEvent.click(button('Guardar'));
+      fireEvent.click(button('Guardar'));
       fireEvent.submit(screen.getByRole('form'));
     });
     expect(fields().every((field) => field.readOnly)).toBe(true);
-    for (const name of ['Saving…', 'Cancel']) {
+    for (const name of ['Guardando…', 'Cancelar']) {
       expect(button(name).getAttribute('aria-disabled')).toBe('true');
       await click(name);
     }
     await act(async () => answer(json(entry, 201)));
     // The parent removes the form a moment later.
-    await click('Saving…');
-    await click('Cancel');
+    await click('Guardando…');
+    await click('Cancelar');
     expect(onCancel).not.toHaveBeenCalled();
     expect(onSaved).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(announce.mock.calls).toEqual([['Saving…']]);
+    expect(announce.mock.calls).toEqual([['Guardando…']]);
   });
 
   it('shows the errors of the API in their fields', async () => {
@@ -237,44 +356,44 @@ describe('EntryForm', () => {
     const errors = Object.fromEntries(names.map((name) => [name, [`Wrong ${name}`]]));
     fetchMock.mockResolvedValue(json({ errors }, 400));
     open();
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
     expect(fields().map(errorOf)).toEqual(names.map((name) => `Wrong ${name}`));
     expect(document.activeElement).toBe(quantity());
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('shows a repeated serial number in its field, and then the lists are old', async () => {
     fetchMock.mockResolvedValue(conflict());
     open('SN-1');
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
     expect(errorOf(serialNumber())).toBe(duplicate);
     expect(document.activeElement).toBe(serialNumber());
     expect(serialNumber().value).toBe('SN-1');
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it.each(unclearAnswers)(
-    'warns that saving again can add it twice for %s, away from "Save"',
+    'warns that saving again can add it twice for %s, away from "Guardar"',
     async (_, answer) => {
       fetchMock.mockImplementation(answer);
       open();
-      button('Save').focus();
-      await click('Save');
+      button('Guardar').focus();
+      await click('Guardar');
 
       const warning = screen.getByText(canAddTwice);
       expect(document.activeElement).toBe(warning);
       expect(onMayBeAdded).toHaveBeenCalledOnce();
-      expect(announce.mock.calls).toEqual([['Saving…'], [canAddTwice]]);
+      expect(announce.mock.calls).toEqual([['Guardando…'], [canAddTwice]]);
       expect(cost().value).toBe('12,50');
 
-      await click('Save');
+      await click('Guardar');
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(document.activeElement).toBe(screen.getByText(canAddTwice));
-      await click('Cancel');
+      await click('Cancelar');
       expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
     },
   );
@@ -282,10 +401,10 @@ describe('EntryForm', () => {
   it('keeps the warning after a save that sends nothing', async () => {
     fetchMock.mockImplementation(async () => json({}, 500));
     open();
-    await click('Save');
+    await click('Guardar');
     type(cost(), '1.250');
-    await click('Save');
-    expect(errorOf(cost())).not.toBe('');
+    await click('Guardar');
+    expect(errorOf(cost())).toBe(wrongAmount('costo'));
     expect(fetchMock).toHaveBeenCalledOnce();
     screen.getByText(canAddTwice);
   });
@@ -294,9 +413,9 @@ describe('EntryForm', () => {
     vi.useFakeTimers();
     fetchMock.mockImplementation(neverAnswer);
     open();
-    await click('Save');
+    await click('Guardar');
     await act(() => vi.advanceTimersByTimeAsync(4999));
-    button('Saving…');
+    button('Guardando…');
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(document.activeElement).toBe(screen.getByText(canAddTwice));
   });
@@ -304,20 +423,22 @@ describe('EntryForm', () => {
   it('explains a repeated serial number after an unknown result, only for the same one', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockImplementation(async () => conflict());
     open('SN-1');
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
     screen.getByText(canAddAgain);
-    expect(document.activeElement).toBe(button('Save'));
+    expect(document.activeElement).toBe(button('Guardar'));
     expect(onMayBeAdded).not.toHaveBeenCalled();
 
     type(serialNumber(), 'SN-2');
-    await click('Save');
+    await click('Guardar');
     expect(errorOf(serialNumber())).toBe(duplicate);
 
     type(serialNumber(), ' sn-1 ');
-    await click('Save');
-    expect(errorOf(serialNumber())).toBe(`${duplicate} Your earlier attempt may have saved it.`);
-    await click('Cancel');
+    await click('Guardar');
+    expect(errorOf(serialNumber())).toBe(
+      `${duplicate} Puede que se haya guardado en tu intento anterior.`,
+    );
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -327,13 +448,13 @@ describe('EntryForm', () => {
   ])('keeps what was typed when %s no longer exists', async (_, title, text) => {
     fetchMock.mockResolvedValue(json({ title }, 404));
     open();
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
     screen.getByText(text);
     expect(announce).toHaveBeenLastCalledWith(text);
-    expect(document.activeElement).toBe(button('Save'));
+    expect(document.activeElement).toBe(button('Guardar'));
     expect(cost().value).toBe('12,50');
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -345,49 +466,56 @@ describe('EntryForm', () => {
   ])('says that nothing was saved for %s', async (_, answer) => {
     fetchMock.mockResolvedValueOnce(answer()).mockResolvedValueOnce(json(entry, 201));
     open();
-    await click('Save');
-    screen.getByText('The entry was not saved. Check the values and try again.');
-    await click('Save');
+    await click('Guardar');
+    screen.getByText('El lote no se guardó. Revisá los datos y probá de nuevo.');
+    await click('Guardar');
     expect(onSaved).toHaveBeenCalledOnce();
   });
 
-  it('loads the lists again on "Cancel" after a rejection without a known field', async () => {
+  it.each(defaultAnswers)('never shows the text of the answer for %s', async (status, answer) => {
+    fetchMock.mockResolvedValue(answer());
+    open();
+    await click('Guardar');
+    const notSaved = 'El lote no se guardó. Revisá los datos y probá de nuevo.';
+    screen.getByText(status === '500' ? canAddTwice : notSaved);
+    expect(document.body.textContent).not.toMatch(defaultTexts);
+  });
+
+  it('loads the lists again on "Cancelar" after a rejection without a known field', async () => {
     fetchMock.mockResolvedValue(json({}, 400));
     open();
-    await click('Save');
-    await click('Cancel');
+    await click('Guardar');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 
 describe('EntryForm with an entry', () => {
-  it.each([
-    ['en-US', '1234.50', '20.00'],
-    ['es-AR', '1234,50', '20,00'],
-  ])(
-    'shows the values in %s, and saves the same ones without changes',
-    async (language, ...amounts) => {
-      useLanguage(language);
-      fetchMock.mockResolvedValue(json(entry, 200));
-      show(entry);
-      screen.getByRole('form', { name: 'Edit entry of “Drill”' });
-      expect(fields().map((field) => field.value)).toEqual([
-        '1',
-        ...amounts,
-        '2026-12-31',
-        'SN-1',
-        'Shelf A',
-      ]);
-      await click('Save');
+  it.each<[Partial<Entry>, string[]]>([
+    [{}, ['1', '1234,50', '20,00', '31/12/2026', 'SN-1', 'Shelf A']],
+    [
+      { quantity: 1250, cost: 12.5, price: 1250, expiryDate: '2027-01-05', serialNumber: null },
+      ['1250', '12,50', '1250,00', '05/01/2027', '', 'Shelf A'],
+    ],
+    [
+      { quantity: 0, cost: 0, price: 9999999999.99, expiryDate: null, location: null },
+      ['0', '0,00', '9999999999,99', '', 'SN-1', ''],
+    ],
+  ])('shows %j to edit, and saves the same values without changes', async (changes, texts) => {
+    const saved = { ...entry, ...changes };
+    fetchMock.mockResolvedValue(json(saved, 200));
+    show(saved);
+    screen.getByRole('form', { name: 'Editar lote de “Drill”' });
+    expect(fields().map((field) => field.value)).toEqual(texts);
+    await click('Guardar');
 
-      expect(fetchMock).toHaveBeenCalledOnce();
-      expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries/46');
-      expect(fetchMock.mock.calls[0][1]!.method).toBe('PUT');
-      const { id: _, ...values } = entry;
-      expect(bodyOf(0)).toEqual(values);
-      expect(onSaved).toHaveBeenCalledExactlyOnceWith(entry);
-    },
-  );
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries/46');
+    expect(fetchMock.mock.calls[0][1]!.method).toBe('PUT');
+    const { id: _, ...values } = saved;
+    expect(bodyOf(0)).toEqual(values);
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
+  });
 
   it('sends null for the optional fields that were emptied', async () => {
     fetchMock.mockResolvedValue(json(entry, 200));
@@ -395,7 +523,7 @@ describe('EntryForm with an entry', () => {
     for (const field of [date(), serialNumber(), location()]) {
       type(field, '');
     }
-    await click('Save');
+    await click('Guardar');
     expect(bodyOf(0)).toMatchObject({ expiryDate: null, serialNumber: null, location: null });
   });
 
@@ -403,21 +531,21 @@ describe('EntryForm with an entry', () => {
     const long = 'a'.repeat(150);
     show({ ...entry, location: long });
     expect(location().value).toBe(long);
-    await click('Save');
-    expect(errorOf(location())).toBe('The location can have at most 100 characters.');
+    await click('Guardar');
+    expect(errorOf(location())).toBe('La ubicación puede tener hasta 100 caracteres.');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each(unclearAnswers)('can save again after %s', async (_, answer) => {
     fetchMock.mockImplementationOnce(answer).mockResolvedValueOnce(json(entry, 200));
     show({ ...entry, serialNumber: null });
-    button('Save').focus();
-    await click('Save');
+    button('Guardar').focus();
+    await click('Guardar');
     screen.getByText(unknownChange);
-    expect(document.activeElement).toBe(button('Save'));
+    expect(document.activeElement).toBe(button('Guardar'));
     expect(onMayBeAdded).not.toHaveBeenCalled();
 
-    await click('Save');
+    await click('Guardar');
     expect(bodyOf(1)).toEqual(bodyOf(0));
     expect(onSaved).toHaveBeenCalledOnce();
   });
@@ -425,15 +553,15 @@ describe('EntryForm with an entry', () => {
   it('shows a repeated serial number without an earlier attempt', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(conflict());
     show(entry);
-    await click('Save');
-    await click('Save');
+    await click('Guardar');
+    await click('Guardar');
     expect(errorOf(serialNumber())).toBe(duplicate);
   });
 
   it('says that the changes were not saved for another rejection', async () => {
     fetchMock.mockResolvedValue(json({}, 415));
     show(entry);
-    await click('Save');
-    screen.getByText('The changes were not saved. Check the values and try again.');
+    await click('Guardar');
+    screen.getByText('Los cambios no se guardaron. Revisá los datos y probá de nuevo.');
   });
 });

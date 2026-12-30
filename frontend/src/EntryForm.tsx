@@ -9,17 +9,17 @@ import {
   type Product,
 } from './api.ts';
 import { checkEntry, quantityWithSerialText } from './entryRules.ts';
-import { formatAmountToEdit } from './format.ts';
+import { formatAmountToEdit, formatDate } from './format.ts';
 import type { Announce } from './PagedList.tsx';
 import { useForm } from './useForm.tsx';
 
 const labels = {
-  quantity: 'Quantity (required)',
-  cost: 'Cost per unit (required)',
-  price: 'Price per unit (required)',
-  expiryDate: 'Expiry date (optional)',
-  serialNumber: 'Serial number (optional)',
-  location: 'Location (optional)',
+  quantity: 'Cantidad (obligatoria)',
+  cost: 'Costo por unidad (obligatorio)',
+  price: 'Precio por unidad (obligatorio)',
+  expiryDate: 'Vencimiento (opcional)',
+  serialNumber: 'Número de serie (opcional)',
+  location: 'Ubicación (opcional)',
 };
 
 // Not `type="number"`, which hides what was typed when it is wrong.
@@ -27,20 +27,24 @@ const inputProps: Partial<Record<keyof typeof labels, ComponentProps<'input'>>> 
   quantity: { inputMode: 'numeric', autoFocus: true },
   cost: { inputMode: 'decimal' },
   price: { inputMode: 'decimal' },
-  // Without `max`, Chromium accepts years with 6 digits.
-  expiryDate: { type: 'date', max: '9999-12-31' },
+  // Not `type="date"`, which the browser shows in its own language, also as month/day/year.
+  expiryDate: { inputMode: 'numeric' },
+};
+
+const hints: Partial<Record<keyof typeof labels, string>> = {
+  expiryDate: 'Día, mes y año. Por ejemplo: 31/12/2026',
 };
 
 const goneTexts = {
-  productNotFound: "This product no longer exists, so the values can't be saved.",
-  entryNotFound: "This entry no longer exists, so the values can't be saved.",
+  productNotFound: 'Este producto ya no existe, así que no se puede guardar el lote.',
+  entryNotFound: 'Este lote ya no existe, así que no se pueden guardar los cambios.',
 };
 const canAddTwiceText =
-  'The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.';
+  'No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.';
 const canAddAgainText =
-  "The entry may or may not have been added. You can save again: with the same serial number, it won't be added twice.";
-const unknownChangeText = 'The changes may or may not have been saved. You can save them again.';
-const earlierAttemptText = 'Your earlier attempt may have saved it.';
+  'No sabemos si el lote se agregó. Podés guardar de nuevo: con el mismo número de serie, no se va a agregar dos veces.';
+const unknownChangeText = 'No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.';
+const earlierAttemptText = 'Puede que se haya guardado en tu intento anterior.';
 
 type Props = {
   product: Product;
@@ -62,20 +66,19 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
       quantity: entry ? String(entry.quantity) : '',
       cost: entry ? formatAmountToEdit(entry.cost) : '',
       price: entry ? formatAmountToEdit(entry.price) : '',
-      expiryDate: entry?.expiryDate ?? '',
+      expiryDate: entry?.expiryDate ? formatDate(entry.expiryDate) : '',
       serialNumber: entry?.serialNumber ?? '',
       location: entry?.location ?? '',
     },
     announce,
   );
   const { generalError, setGeneralError, showFieldErrors, clearError, fieldProps } = form;
-  const dateInput = useRef<HTMLInputElement>(null);
   const errorText = useRef<HTMLParagraphElement>(null);
   const unknownSerialNumbers = useRef(new Set<string>());
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    const { values, errors } = checkEntry(form.typed, dateInput.current!.validity.badInput);
+    const { values, errors } = checkEntry(form.typed);
     if (!form.start(errors)) {
       return;
     }
@@ -102,7 +105,9 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
       setGeneralError(goneTexts[result.kind]);
     } else if (Object.keys(result.errors).length === 0) {
       setGeneralError(
-        `${entry ? 'The changes were' : 'The entry was'} not saved. Check the values and try again.`,
+        entry
+          ? 'Los cambios no se guardaron. Revisá los datos y probá de nuevo.'
+          : 'El lote no se guardó. Revisá los datos y probá de nuevo.',
       );
     } else if (
       result.isConflict &&
@@ -128,7 +133,7 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
     } else {
       // The warning must be on the page before the focus moves.
       flushSync(() => setGeneralError(canAddTwiceText));
-      // Away from the fields and "Save", so that pressing Enter again doesn't add it twice.
+      // Away from the fields and "Guardar", so that pressing Enter again doesn't add it twice.
       errorText.current!.focus();
       onMayBeAdded?.();
     }
@@ -137,18 +142,24 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
   return (
     <form
       className="form"
-      aria-label={`${entry ? 'Edit entry of' : 'Add entry to'} “${product.name}”`}
+      aria-label={entry ? `Editar lote de “${product.name}”` : `Agregar lote a “${product.name}”`}
       autoComplete="off"
       noValidate
       onSubmit={save}
     >
       {entryFields.map((field) => {
-        const { onChange, ...props } = fieldProps(field);
+        const hint = hints[field];
+        const hintId = hint && `entry-${field}-hint`;
+        const { onChange, ...props } = fieldProps(field, hintId);
         return (
           <div key={field} className="field">
             <label htmlFor={props.id}>{labels[field]}</label>
+            {hint && (
+              <p id={hintId} className="hint">
+                {hint}
+              </p>
+            )}
             <input
-              ref={field === 'expiryDate' ? dateInput : undefined}
               {...inputProps[field]}
               {...props}
               onChange={(event) => {

@@ -161,5 +161,5 @@ internal static class EntryEndpoints
             : ProductNotFound();
 
     private static ProblemHttpResult DuplicateSerialNumber() =>
-        Conflict(nameof(EntryRequest.SerialNumber), "This product already has an entry with this serial number.");
+        Conflict(nameof(EntryRequest.SerialNumber), "Este producto ya tiene un lote con este número de serie.");
 }

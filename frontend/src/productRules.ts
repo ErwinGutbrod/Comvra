@@ -8,19 +8,19 @@ const maxLengths = { sku: 50, name: 200, description: 1000 };
 
 const texts = {
   sku: {
-    empty: 'Enter a SKU.',
-    tooLong: 'The SKU can have at most 50 characters.',
-    characters: "The SKU has line breaks or other characters that can't be used.",
+    empty: 'Escribí un código.',
+    tooLong: 'El código puede tener hasta 50 caracteres.',
+    characters: 'El código tiene más de un renglón o símbolos que no se pueden usar.',
   },
   name: {
-    empty: 'Enter a name.',
-    tooLong: 'The name can have at most 200 characters.',
-    characters: "The name has line breaks or other characters that can't be used.",
+    empty: 'Escribí un nombre.',
+    tooLong: 'El nombre puede tener hasta 200 caracteres.',
+    characters: 'El nombre tiene más de un renglón o símbolos que no se pueden usar.',
   },
   description: {
     empty: undefined,
-    tooLong: 'The description can have at most 1,000 characters.',
-    characters: "The description has characters that can't be used.",
+    tooLong: 'La descripción puede tener hasta 1.000 caracteres.',
+    characters: 'La descripción tiene símbolos que no se pueden usar.',
   },
 };
 

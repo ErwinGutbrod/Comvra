@@ -85,7 +85,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
         var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
         Assert.Equal("entries", error.Name);
         Assert.Equal(
-            "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.",
+            "Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.",
             Assert.Single(error.Value.EnumerateArray()).GetString());
         Assert.Single(api.Log.Split("Failed executing DbCommand")[1..]);
         Assert.Equal(products, await GetItemsAsync("/products"));

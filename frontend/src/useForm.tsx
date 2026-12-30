@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Announce } from './PagedList.tsx';
 
-const savingText = 'Saving…';
+const savingText = 'Guardando…';
 
 type FormErrors<Field extends string> = Partial<Record<Field, string>>;
 
@@ -78,13 +78,16 @@ export function useForm<Field extends string>(
     );
   }
 
-  function fieldProps(field: Field) {
+  // `hintId` is the id of a text that explains the field. The error is read before it.
+  function fieldProps(field: Field, hintId?: string) {
     return {
       id: `${prefix}-${field}`,
       value: typed[field],
       readOnly: isSaving,
       'aria-invalid': errors[field] !== undefined,
-      'aria-describedby': errors[field] && `${prefix}-${field}-error`,
+      'aria-describedby':
+        [errors[field] && `${prefix}-${field}-error`, hintId].filter(Boolean).join(' ') ||
+        undefined,
       onChange: (event: { target: { value: string } }) => {
         const { value } = event.target;
         setTyped((current) => ({ ...current, [field]: value }));
@@ -109,7 +112,7 @@ export function useForm<Field extends string>(
     return (
       <div className="buttons">
         <button type="submit" aria-disabled={isSaving}>
-          {isSaving ? savingText : 'Save'}
+          {isSaving ? savingText : 'Guardar'}
         </button>
         <button
           type="button"
@@ -120,7 +123,7 @@ export function useForm<Field extends string>(
             }
           }}
         >
-          Cancel
+          Cancelar
         </button>
       </div>
     );

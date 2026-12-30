@@ -9,90 +9,90 @@ import {
   test,
 } from './test.ts';
 
-const entriesError = 'The entries could not be loaded.';
-const totalError = 'The total could not be loaded.';
+const entriesError = 'No se pudieron cargar los lotes.';
+const totalError = 'No se pudo cargar el stock.';
 
 test('the API stops, and starts again', async ({ page, request, api }) => {
   await test.step('open a product with an entry, and stop the API', async () => {
     await addDrill(request, { withEntry: true });
     await page.goto('/');
     await button(page, 'Drill').click();
-    await expect(button(page, /^Delete entry:/)).toBeVisible();
+    await expect(button(page, /^Borrar lote:/)).toBeVisible();
     api.stop();
   });
 
   await test.step('delete the entry', async () => {
-    await button(page, /^Delete entry:/).click();
-    await confirmDelete(page, 'Delete this entry of “Drill”?');
-    const warning = 'The entry may or may not have been deleted. You can try again.';
+    await button(page, /^Borrar lote:/).click();
+    await confirmDelete(page, '¿Querés borrar este lote de “Drill”?');
+    const warning = 'No sabemos si el lote se borró. Podés probar de nuevo.';
     await expect(message(page, warning)).toBeVisible();
   });
 
   await test.step('load the total and the entries', async () => {
-    await button(page, 'Cancel').click();
+    await button(page, 'Cancelar').click();
     await expect(message(page, totalError)).toBeVisible();
     await expect(message(page, entriesError)).toBeVisible();
-    await expect(button(page, 'Try again')).toHaveCount(2);
+    await expect(button(page, 'Probar de nuevo')).toHaveCount(2);
   });
 
-  await test.step('open "Edit"', async () => {
-    await button(page, 'Edit “Drill”').click();
-    await expect(message(page, 'The product could not be loaded.')).toBeVisible();
-    await button(page, 'Cancel').click();
+  await test.step('open "Editar"', async () => {
+    await button(page, 'Editar “Drill”').click();
+    await expect(message(page, 'No se pudo cargar el producto.')).toBeVisible();
+    await button(page, 'Cancelar').click();
   });
 
   await test.step('add an entry with a serial number', async () => {
-    await button(page, 'Add entry to “Drill”').click();
-    await page.getByLabel('Quantity (required)').fill('1');
-    await page.getByLabel('Cost per unit (required)').fill('5');
-    await page.getByLabel('Price per unit (required)').fill('9.99');
-    await page.getByLabel('Serial number (optional)').fill('SN-1');
-    await button(page, 'Save').click();
+    await button(page, 'Agregar lote a “Drill”').click();
+    await page.getByLabel('Cantidad (obligatoria)').fill('1');
+    await page.getByLabel('Costo por unidad (obligatorio)').fill('5');
+    await page.getByLabel('Precio por unidad (obligatorio)').fill('9.99');
+    await page.getByLabel('Número de serie (opcional)').fill('SN-1');
+    await button(page, 'Guardar').click();
     const warning =
-      "The entry may or may not have been added. You can save again: with the same serial number, it won't be added twice.";
+      'No sabemos si el lote se agregó. Podés guardar de nuevo: con el mismo número de serie, no se va a agregar dos veces.';
     await expect(message(page, warning)).toBeVisible();
-    await expect(page.getByLabel('Quantity (required)')).toHaveValue('1');
-    await expect(page.getByLabel('Cost per unit (required)')).toHaveValue('5');
-    await expect(page.getByLabel('Price per unit (required)')).toHaveValue('9.99');
-    await expect(page.getByLabel('Serial number (optional)')).toHaveValue('SN-1');
-    await button(page, 'Cancel').click();
+    await expect(page.getByLabel('Cantidad (obligatoria)')).toHaveValue('1');
+    await expect(page.getByLabel('Costo por unidad (obligatorio)')).toHaveValue('5');
+    await expect(page.getByLabel('Precio por unidad (obligatorio)')).toHaveValue('9.99');
+    await expect(page.getByLabel('Número de serie (opcional)')).toHaveValue('SN-1');
+    await button(page, 'Cancelar').click();
   });
 
   await test.step('delete the product', async () => {
-    await button(page, 'Delete “Drill”').click();
-    await confirmDelete(page, 'Delete “Drill”?');
-    const warning = 'The product may or may not have been deleted. You can try again.';
+    await button(page, 'Borrar “Drill”').click();
+    await confirmDelete(page, '¿Querés borrar “Drill”?');
+    const warning = 'No sabemos si el producto se borró. Podés probar de nuevo.';
     await expect(message(page, warning)).toBeVisible();
   });
 
   await test.step('load the products', async () => {
-    await button(page, 'Cancel').click();
-    await expect(message(page, 'The products could not be loaded.')).toBeVisible();
+    await button(page, 'Cancelar').click();
+    await expect(message(page, 'No se pudieron cargar los productos.')).toBeVisible();
   });
 
   await test.step('add a product', async () => {
-    await button(page, 'Add product').click();
-    await page.getByLabel('SKU (required)').fill('SA-1');
-    await page.getByLabel('Name (required)').fill('Saw');
-    await page.getByLabel('Description (optional)').fill('For wood');
-    await button(page, 'Save').click();
+    await button(page, 'Agregar producto').click();
+    await page.getByLabel('Código (obligatorio)').fill('SA-1');
+    await page.getByLabel('Nombre (obligatorio)').fill('Saw');
+    await page.getByLabel('Descripción (opcional)').fill('For wood');
+    await button(page, 'Guardar').click();
     const warning =
-      "The product may or may not have been saved. You can save again: a SKU can't be repeated, so it won't be added twice.";
+      'No sabemos si el producto se guardó. Podés guardar de nuevo: como el código no se puede repetir, no se va a agregar dos veces.';
     await expect(message(page, warning)).toBeVisible();
   });
 
   await test.step('start the API, and load the products again', async () => {
     api.start();
-    await button(page, 'Try again').click();
+    await button(page, 'Probar de nuevo').click();
     await expect(page.getByRole('cell')).toHaveText(['DR-1', 'Drill', '1']);
   });
 
   await test.step('save what was typed', async () => {
-    await expect(page.getByLabel('SKU (required)')).toHaveValue('SA-1');
-    await expect(page.getByLabel('Name (required)')).toHaveValue('Saw');
-    await expect(page.getByLabel('Description (optional)')).toHaveValue('For wood');
-    await button(page, 'Save').click();
-    await expect(message(page, '“Saw” was added.')).toBeVisible();
+    await expect(page.getByLabel('Código (obligatorio)')).toHaveValue('SA-1');
+    await expect(page.getByLabel('Nombre (obligatorio)')).toHaveValue('Saw');
+    await expect(page.getByLabel('Descripción (opcional)')).toHaveValue('For wood');
+    await button(page, 'Guardar').click();
+    await expect(message(page, 'Se agregó “Saw”.')).toBeVisible();
     await expect(page.getByRole('cell')).toHaveText(['DR-1', 'Drill', '1', 'SA-1', 'Saw', '0']);
   });
 });
@@ -102,7 +102,7 @@ test("the API doesn't answer in 5 seconds", async ({ page, request }) => {
     await addDrill(request);
     await page.goto('/');
     await button(page, 'Drill').click();
-    await expect(message(page, 'This product has no entries.')).toBeVisible();
+    await expect(message(page, 'Este producto no tiene lotes.')).toBeVisible();
   });
 
   await test.step('add an entry without a serial number, and never get the answer', async () => {
@@ -110,21 +110,21 @@ test("the API doesn't answer in 5 seconds", async ({ page, request }) => {
     await page.route(/\/entries$/, async (route) => {
       await route.fetch();
     });
-    await button(page, 'Add entry to “Drill”').click();
-    await page.getByLabel('Quantity (required)').fill('3');
-    await page.getByLabel('Cost per unit (required)').fill('5');
-    await page.getByLabel('Price per unit (required)').fill('9.99');
-    await button(page, 'Save').click();
+    await button(page, 'Agregar lote a “Drill”').click();
+    await page.getByLabel('Cantidad (obligatoria)').fill('3');
+    await page.getByLabel('Costo por unidad (obligatorio)').fill('5');
+    await page.getByLabel('Precio por unidad (obligatorio)').fill('9.99');
+    await button(page, 'Guardar').click();
     const warning =
-      'The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.';
+      'No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.';
     await expect(message(page, warning)).toBeVisible();
   });
 
   await test.step('see the entry that was added, next to what was typed', async () => {
     const cells = entriesOfDrill(page).getByRole('cell');
-    await expect(cells).toHaveText(['3', '5.00', '9.99', '-', '-', '-']);
+    await expect(cells).toHaveText(['3', '$ 5,00', '$ 9,99', '-', '-', '-']);
     await expect(productRow(page, 'DR-1 Drill 3')).toBeVisible();
-    await expect(page.getByLabel('Quantity (required)')).toHaveValue('3');
+    await expect(page.getByLabel('Cantidad (obligatoria)')).toHaveValue('3');
   });
 });
 
@@ -144,13 +144,13 @@ test('a 404 says that a product was deleted only when it is true', async ({ page
     await button(page, 'Drill').click();
     expect(await (await response).json()).toMatchObject({ status: 404, title: 'Not Found' });
     await expect(message(page, entriesError)).toBeVisible();
-    await expect(message(page, 'This product no longer exists.')).toBeHidden();
+    await expect(message(page, 'Este producto ya no existe.')).toBeHidden();
   });
 
   await test.step('load the entries again from the right address', async () => {
     await page.unrouteAll();
-    await button(page, 'Try again').click();
-    await expect(button(page, /^Delete entry:/)).toBeVisible();
+    await button(page, 'Probar de nuevo').click();
+    await expect(button(page, /^Borrar lote:/)).toBeVisible();
   });
 
   await test.step('open a product that was deleted', async () => {
@@ -160,7 +160,7 @@ test('a 404 says that a product was deleted only when it is true', async ({ page
     await request.delete(`${entries}/${items[0]!.id}`, { failOnStatusCode: true });
     await request.delete(`/api/products/${id}`, { failOnStatusCode: true });
     await button(page, 'Drill').click();
-    await expect(message(page, 'This product no longer exists.')).toBeVisible();
-    await expect(button(page, 'Try again')).toBeHidden();
+    await expect(message(page, 'Este producto ya no existe.')).toBeVisible();
+    await expect(button(page, 'Probar de nuevo')).toBeHidden();
   });
 });

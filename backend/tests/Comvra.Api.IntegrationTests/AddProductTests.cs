@@ -11,7 +11,7 @@ namespace Comvra.Api.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
 {
-    private const string Duplicate = "A product with this SKU already exists.";
+    private const string Duplicate = "Ya hay un producto con este código.";
 
     private readonly ApiFactory _api = database.CreateApi();
 

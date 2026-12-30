@@ -11,34 +11,34 @@ type Column = {
 
 export const entryColumns: Column[] = [
   {
-    title: 'Quantity',
+    title: 'Cantidad',
     headerClass: 'number',
     cellClass: 'number',
     text: ({ quantity }) => formatWholeNumber(quantity),
   },
   {
-    title: 'Cost',
+    title: 'Costo',
     headerClass: 'number',
     cellClass: 'number',
     text: ({ cost }) => formatMoney(cost),
   },
   {
-    title: 'Price',
+    title: 'Precio',
     headerClass: 'number',
     cellClass: 'number',
     text: ({ price }) => formatMoney(price),
   },
   {
-    title: 'Expiry date',
+    title: 'Vencimiento',
     cellClass: 'date',
     text: ({ expiryDate }) => (expiryDate ? formatDate(expiryDate) : ''),
   },
   {
-    title: 'Serial number',
+    title: 'Número de serie',
     headerClass: 'text',
     text: ({ serialNumber }) => serialNumber ?? '',
   },
-  { title: 'Location', headerClass: 'text', text: ({ location }) => location ?? '' },
+  { title: 'Ubicación', headerClass: 'text', text: ({ location }) => location ?? '' },
 ];
 
 // Tells the buttons of one entry from those of another, for screen readers.

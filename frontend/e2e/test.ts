@@ -1,7 +1,8 @@
-import { test as base, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import { compose } from './globalSetup.ts';
+import { sendTexts } from './sendTexts.ts';
 
-export { expect } from '@playwright/test';
+export { expect };
 
 const api = {
   stop() {
@@ -15,8 +16,50 @@ const api = {
   },
 };
 
+// Words of the old texts in English, and two that the app doesn't use in Spanish. Without "no", "a"
+// and "total", which are also Spanish. The data of the tests must not have any of them.
+const forbiddenWords = [
+  ...[
+    'the',
+    'this',
+    'product',
+    'products',
+    'entry',
+    'entries',
+    'quantity',
+    'cost',
+    'price',
+    'name',
+  ],
+  ...['required', 'optional', 'add', 'edit', 'delete', 'save', 'saving', 'deleting', 'loading'],
+  ...['cancel', 'try', 'again', 'page', 'of', 'previous', 'next', 'actions', 'date', 'location'],
+  ...['not', 'was', 'were', 'sku', 'serial', 'number', 'exists', 'longer', 'earlier', 'attempt'],
+  ...['inventario', 'ítem'],
+];
+// Whole words. Not with `\b`, which finds "not" in "notó".
+const forbidden = new RegExp(
+  `(?<![\\p{L}\\p{N}])(${forbiddenWords.join('|')})(?![\\p{L}\\p{N}])`,
+  'iu',
+);
+
 export const test = base.extend<{ api: typeof api; emptyTables: void }>({
   api: ({}, use) => use(api),
+  // Fails if the page had a forbidden word at any moment, also only for screen readers.
+  page: async ({ page }, use) => {
+    const texts = new Set<string>();
+    await page.exposeFunction('sendText', (text: string) => {
+      texts.add(text);
+    });
+    await page.addInitScript(sendTexts);
+    await use(page);
+    // The texts arrive in order, so all of them are here before this answer.
+    await page.evaluate(() => {});
+    expect([...texts], 'the texts of the page were read').toContain('COMVRA');
+    expect(
+      [...texts].filter((text) => forbidden.test(text)),
+      'texts with a forbidden word',
+    ).toEqual([]);
+  },
   baseURL: ({}, use) => use(process.env.E2E_WEB_URL),
   emptyTables: [
     async ({}, use) => {
@@ -47,7 +90,7 @@ export const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true });
 
 /** A visible text, and not its copy for screen readers. */
-export const message = (page: Page, text: string) =>
+export const message = (page: Page, text: string | RegExp) =>
   page.getByRole('paragraph').and(page.getByText(text, { exact: true }));
 
 /** The row of a product with all its values, such as "DR-1 Drill 5". */
@@ -55,11 +98,11 @@ export const productRow = (page: Page, values: string) =>
   page.getByRole('row', { name: values, exact: true });
 
 export const entriesOfDrill = (page: Page) =>
-  page.getByRole('region', { name: 'Entries of Drill', exact: true });
+  page.getByRole('region', { name: 'Lotes de Drill', exact: true });
 
 /** Confirms in the panel with this title. */
 export const confirmDelete = (page: Page, title: string) =>
   page
     .getByRole('group', { name: title, exact: true })
-    .getByRole('button', { name: 'Delete', exact: true })
+    .getByRole('button', { name: 'Borrar', exact: true })
     .click();

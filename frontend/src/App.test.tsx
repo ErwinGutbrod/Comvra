@@ -9,7 +9,6 @@ const scrollMock = vi.fn<(this: Element, options?: unknown) => Promise<void>>();
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
   // jsdom doesn't have it. In new browsers it returns a promise.
   scrollMock.mockResolvedValue();
   Element.prototype.scrollIntoView = scrollMock;
@@ -18,7 +17,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   fetchMock.mockReset();
   scrollMock.mockReset();
 });
@@ -93,8 +91,8 @@ describe('products', () => {
     const products = pending();
     answerWith({ [productsUrl()]: [() => products.promise] });
     render(<App />);
-    expect(announced()).toBe('Loading products…');
-    expect(screen.getAllByText('Loading products…')).toHaveLength(2);
+    expect(announced()).toBe('Cargando productos…');
+    expect(screen.getAllByText('Cargando productos…')).toHaveLength(2);
     expect(screen.queryByRole('table')).toBeNull();
 
     await products.answer(
@@ -105,8 +103,8 @@ describe('products', () => {
     );
 
     expect(cellsOf(screen.getByRole('table'))).toEqual([
-      ['SKU', 'Name', 'Total quantity'],
-      ['SKU-3', 'zinc', '4,000,000,000'],
+      ['Código', 'Nombre', 'Stock'],
+      ['SKU-3', 'zinc', '4.000.000.000'],
       ['SKU-1', '<b>Apple</b>', '0'],
     ]);
     expect(screen.getAllByRole('columnheader')).toHaveLength(3);
@@ -118,10 +116,10 @@ describe('products', () => {
   it('shows a message instead of a table when there are none', async () => {
     answerWith({ [productsUrl()]: [() => list([])] });
     render(<App />);
-    await waitFor(() => expect(announced()).toBe('There are no products yet.'));
-    expect(screen.getAllByText('There are no products yet.')).toHaveLength(2);
+    await waitFor(() => expect(announced()).toBe('Todavía no hay productos.'));
+    expect(screen.getAllByText('Todavía no hay productos.')).toHaveLength(2);
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getAllByRole('button')).toEqual([button('Add product')]);
+    expect(screen.getAllByRole('button')).toEqual([button('Agregar producto')]);
   });
 
   it('shows 45 products in 3 pages', async () => {
@@ -131,27 +129,27 @@ describe('products', () => {
       [productsUrl(3)]: [() => list(twentyFrom(41).slice(0, 5), 45)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
-    expect(button('Previous').getAttribute('aria-disabled')).toBe('true');
-    expect(button('Next').getAttribute('aria-disabled')).toBe('false');
-    await click('Previous');
+    await screen.findByText('Página 1 de 3');
+    expect(button('Anterior').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Siguiente').getAttribute('aria-disabled')).toBe('false');
+    await click('Anterior');
     expect(requests()).toHaveLength(1);
 
-    await click('Next');
-    screen.getByText('Page 2 of 3');
+    await click('Siguiente');
+    screen.getByText('Página 2 de 3');
     button('Product 21');
     expect(screen.queryByRole('button', { name: 'Product 1' })).toBeNull();
 
-    await click('Next');
-    screen.getByText('Page 3 of 3');
+    await click('Siguiente');
+    screen.getByText('Página 3 de 3');
     button('Product 45');
-    expect(button('Previous').getAttribute('aria-disabled')).toBe('false');
-    expect(button('Next').getAttribute('aria-disabled')).toBe('true');
-    await click('Next');
+    expect(button('Anterior').getAttribute('aria-disabled')).toBe('false');
+    expect(button('Siguiente').getAttribute('aria-disabled')).toBe('true');
+    await click('Siguiente');
     expect(requests()).toHaveLength(3);
 
-    await click('Previous');
-    screen.getByText('Page 2 of 3');
+    await click('Anterior');
+    screen.getByText('Página 2 de 3');
     button('Product 40');
   });
 
@@ -159,8 +157,8 @@ describe('products', () => {
     answerWith({ [productsUrl()]: [() => list(twentyFrom(1))] });
     render(<App />);
     await findButton('Product 20');
-    expect(screen.queryByText(/^Page/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    expect(screen.queryByText(/^Página/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Siguiente' })).toBeNull();
   });
 
   it('goes to the last page when the page no longer exists', async () => {
@@ -170,10 +168,10 @@ describe('products', () => {
       [productsUrl(2)]: [() => list([], 20)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
+    await screen.findByText('Página 1 de 3');
 
-    await click('Next');
-    expect(announced()).toBe('Loading products…');
+    await click('Siguiente');
+    expect(announced()).toBe('Cargando productos…');
     expect(screen.queryByRole('table')).toBeNull();
 
     await lastPage.answer(list(twentyFrom(1)));
@@ -187,11 +185,11 @@ describe('products', () => {
       [productsUrl(2)]: [() => list([])],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
+    await screen.findByText('Página 1 de 3');
 
-    await click('Next');
-    await waitFor(() => expect(announced()).toBe('There are no products yet.'));
-    expect(screen.queryByText(/^Page/)).toBeNull();
+    await click('Siguiente');
+    await waitFor(() => expect(announced()).toBe('Todavía no hay productos.'));
+    expect(screen.queryByText(/^Página/)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     expect(requests()).toEqual([productsUrl(1), productsUrl(2), productsUrl(1)]);
   });
@@ -205,12 +203,12 @@ describe('products', () => {
       [productsUrl(3)]: [() => page3.promise],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
-    await click('Next');
-    await click('Next');
+    await screen.findByText('Página 1 de 3');
+    await click('Siguiente');
+    await click('Siguiente');
 
     await page2.answer(list(twentyFrom(21), 45));
-    expect(announced()).toBe('Loading products…');
+    expect(announced()).toBe('Cargando productos…');
     expect(screen.queryByRole('table')).toBeNull();
 
     await page3.answer(list([product(41)], 45));
@@ -229,17 +227,52 @@ describe('product errors', () => {
     const second = pending();
     answerWith({ [productsUrl()]: [failure, () => second.promise] });
     render(<App />);
-    await waitFor(() => expect(announced()).toBe('The products could not be loaded.'));
-    expect(screen.queryByText('There are no products yet.')).toBeNull();
+    await waitFor(() => expect(announced()).toBe('No se pudieron cargar los productos.'));
+    expect(screen.queryByText('Todavía no hay productos.')).toBeNull();
 
-    await click('Try again');
-    expect(announced()).toBe('Loading products…');
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Products' }));
+    await click('Probar de nuevo');
+    expect(announced()).toBe('Cargando productos…');
+    expect(screen.queryByRole('button', { name: 'Probar de nuevo' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Productos' }));
 
     await second.answer(list([product(1)]));
     button('Product 1');
     expect(requests()).toEqual([productsUrl(), productsUrl()]);
+  });
+
+  it.each([
+    [400, 'Bad Request'],
+    [404, 'Not Found'],
+    [500, 'An error occurred while processing your request.'],
+  ])('never shows the text of the answer for %s', async (status, title) => {
+    const failure = () => json({ title, status }, status);
+    answerWith({
+      [productsUrl()]: [failure, () => list([product(1)])],
+      [entriesUrl(1)]: [failure],
+      '/api/products/1': [failure, failure],
+    });
+    render(<App />);
+    await waitFor(() => expect(announced()).toBe('No se pudieron cargar los productos.'));
+    expect(document.body.textContent).not.toContain(title);
+
+    await click('Probar de nuevo');
+    await click('Product 1');
+    expect(announced()).toBe('No se pudieron cargar los lotes.');
+    expect(document.body.textContent).not.toContain(title);
+
+    await click('Editar “Product 1”');
+    expect(announced()).toBe('No se pudo cargar el producto.');
+    expect(document.body.textContent).not.toContain(title);
+    await click('Cancelar');
+
+    await click('Borrar “Product 1”');
+    await click('Borrar');
+    expect(announced()).toBe(
+      status === 500
+        ? 'No sabemos si el producto se borró. Podés probar de nuevo.'
+        : 'El producto no se borró.',
+    );
+    expect(document.body.textContent).not.toContain(title);
   });
 
   it('can leave or repeat a page that fails', async () => {
@@ -248,18 +281,18 @@ describe('product errors', () => {
       [productsUrl(2)]: [() => json({}, 500), () => json({}, 500)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
+    await screen.findByText('Página 1 de 3');
 
-    await click('Next');
-    screen.getByText('Page 2 of 3');
-    expect(announced()).toBe('The products could not be loaded.');
+    await click('Siguiente');
+    screen.getByText('Página 2 de 3');
+    expect(announced()).toBe('No se pudieron cargar los productos.');
 
-    await click('Try again');
-    screen.getByText('Page 2 of 3');
+    await click('Probar de nuevo');
+    screen.getByText('Página 2 de 3');
     expect(requests()).toEqual([productsUrl(1), productsUrl(2), productsUrl(2)]);
 
-    await click('Previous');
-    screen.getByText('Page 1 of 3');
+    await click('Anterior');
+    screen.getByText('Página 1 de 3');
     button('Product 1');
   });
 
@@ -280,11 +313,11 @@ describe('product errors', () => {
     render(<App />);
 
     await act(() => vi.advanceTimersByTimeAsync(4999));
-    expect(announced()).toBe('Loading products…');
+    expect(announced()).toBe('Cargando productos…');
 
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(announced()).toBe('The products could not be loaded.');
-    button('Try again');
+    expect(announced()).toBe('No se pudieron cargar los productos.');
+    button('Probar de nuevo');
   });
 });
 
@@ -306,7 +339,7 @@ describe('entries', () => {
 
     await click('Drill');
     expect(isOpen('Drill')).toBe(true);
-    expect(announced()).toBe('Loading entries…');
+    expect(announced()).toBe('Cargando lotes…');
 
     await entries.answer(
       list([
@@ -327,11 +360,51 @@ describe('entries', () => {
     expect(details.textContent).toMatch(/^With <i>two<\/i> batteries/);
     const table = within(details).getByRole('table');
     expect(cellsOf(table)).toEqual([
-      ['Quantity', 'Cost', 'Price', 'Expiry date', 'Serial number', 'Location', 'Actions'],
-      ['1,000', '1,234.50', '1,999.99', '12/31/2026', 'SN-1', 'Shelf A', 'EditDelete'],
-      ['0', '1.00', '2.00', '-', '-', '-', 'EditDelete'],
+      ['Cantidad', 'Costo', 'Precio', 'Vencimiento', 'Número de serie', 'Ubicación', 'Acciones'],
+      [
+        '1.000',
+        '$\u00A01.234,50',
+        '$\u00A01.999,99',
+        '31/12/2026',
+        'SN-1',
+        'Shelf A',
+        'EditarBorrar',
+      ],
+      ['0', '$\u00A01,00', '$\u00A02,00', '-', '-', '-', 'EditarBorrar'],
     ]);
     expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
+  });
+
+  it('starts the name of every button with its visible text', async () => {
+    answerWith({
+      [productsUrl()]: [() => list(products, 21)],
+      [entriesUrl(1)]: [() => list([entry(1), entry(2)], 21)],
+    });
+    render(<App />);
+    await findButton('Drill');
+    await click('Drill');
+    const names = screen.getAllByRole('button').map((item) => {
+      const name = item.getAttribute('aria-label') ?? item.textContent;
+      expect(name.startsWith(item.textContent)).toBe(true);
+      expect(item.textContent).not.toBe('');
+      return name;
+    });
+    expect(names).toEqual([
+      'Agregar producto',
+      'Anterior',
+      'Siguiente',
+      'Drill',
+      'Editar “Drill”',
+      'Borrar “Drill”',
+      'Agregar lote a “Drill”',
+      'Anterior',
+      'Siguiente',
+      'Editar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 1',
+      'Borrar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 1',
+      'Editar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 2',
+      'Borrar lote: cantidad 5, costo $\u00A01,00, precio $\u00A02,00, ubicación Shelf 2',
+      'Hammer',
+    ]);
   });
 
   it('closes a product when it or another one is selected', async () => {
@@ -353,7 +426,7 @@ describe('entries', () => {
 
     await click('Hammer');
     expect(isOpen('Hammer')).toBe(false);
-    expect(screen.queryByRole('region', { name: /Entries/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /Lotes/ })).toBeNull();
   });
 
   it('closes the product when the product page changes', async () => {
@@ -367,19 +440,15 @@ describe('entries', () => {
     await click('Product 1');
     screen.getByText('Shelf 1');
 
-    await click('Next');
-    await click('Previous');
+    await click('Siguiente');
+    await click('Anterior');
     expect(isOpen('Product 1')).toBe(false);
     expect(screen.queryByText('Shelf 1')).toBeNull();
   });
 
   it.each([
-    ['has no entries', () => list([]), 'This product has no entries.'],
-    [
-      'was deleted',
-      () => json({ title: 'Product not found' }, 404),
-      'This product no longer exists.',
-    ],
+    ['has no entries', () => list([]), 'Este producto no tiene lotes.'],
+    ['was deleted', () => json({ title: 'Product not found' }, 404), 'Este producto ya no existe.'],
   ])('shows a message when the product %s', async (_, answer, expected) => {
     answerWith({ [productsUrl()]: [() => list(products)], [entriesUrl(1)]: [answer] });
     render(<App />);
@@ -387,8 +456,8 @@ describe('entries', () => {
     await click('Drill');
 
     expect(announced()).toBe(expected);
-    within(screen.getByRole('region', { name: 'Entries of Drill' })).getByText(expected);
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    within(screen.getByRole('region', { name: 'Lotes de Drill' })).getByText(expected);
+    expect(screen.queryByRole('button', { name: 'Probar de nuevo' })).toBeNull();
     button('Hammer');
 
     await click('Drill');
@@ -406,16 +475,16 @@ describe('entries', () => {
     render(<App />);
     await findButton('Drill');
     await click('Drill');
-    screen.getByText('Page 1 of 2');
+    screen.getByText('Página 1 de 2');
 
-    await click('Next');
-    screen.getByText('Page 2 of 2');
+    await click('Siguiente');
+    screen.getByText('Página 2 de 2');
     screen.getByText('Shelf 21');
     expect(isOpen('Drill')).toBe(true);
 
     await click('Hammer');
     screen.getByText('Shelf 30');
-    expect(screen.queryByText(/^Page/)).toBeNull();
+    expect(screen.queryByText(/^Página/)).toBeNull();
   });
 
   it.each([
@@ -429,12 +498,12 @@ describe('entries', () => {
     render(<App />);
     await findButton('Drill');
     await click('Drill');
-    expect(announced()).toBe('The entries could not be loaded.');
+    expect(announced()).toBe('No se pudieron cargar los lotes.');
     button('Hammer');
 
-    await click('Try again');
+    await click('Probar de nuevo');
     screen.getByText('Shelf 1');
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Entries of Drill' }));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Lotes de Drill' }));
     expect(requests()).toEqual([productsUrl(), entriesUrl(1), entriesUrl(1)]);
   });
 
@@ -460,12 +529,12 @@ describe('entries', () => {
 
 describe('adding a product', () => {
   const drill = product(46, { sku: 'AB-1', name: 'Drill', totalQuantity: 0 });
-  const added = '“Drill” was added.';
+  const added = 'Se agregó “Drill”.';
   const createUrl = '/api/products';
   const findUrl = (page = 1) => `${productsUrl(page)}&pageOf=46`;
   const found = (items: Product[], totalCount: number, page: number) =>
     json({ items, totalCount, page });
-  const form = () => screen.queryByRole('form', { name: 'Add product' });
+  const form = () => screen.queryByRole('form', { name: 'Agregar producto' });
   const field = (label: RegExp) => screen.getByLabelText<HTMLInputElement>(label);
   const newRows = () => [...document.querySelectorAll('tr.new')];
 
@@ -473,10 +542,10 @@ describe('adding a product', () => {
     act(async () => fireEvent.change(field(label), { target: { value } }));
 
   async function fillAndSave() {
-    await click('Add product');
-    await type(/^SKU/, 'AB-1');
-    await type(/^Name/, 'Drill');
-    await click('Save');
+    await click('Agregar producto');
+    await type(/^Código/, 'AB-1');
+    await type(/^Nombre/, 'Drill');
+    await click('Guardar');
   }
 
   // Every text that the status had, without repeating it while it doesn't change.
@@ -506,41 +575,41 @@ describe('adding a product', () => {
       [productsUrl(2)]: [() => list([drill, product(21)], 46)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
+    await screen.findByText('Página 1 de 3');
     expect(document.activeElement).toBe(document.body);
     await waitFor(() => expect(announced()).toBe(''));
     const statuses = recordStatus();
 
     await fillAndSave();
-    expect(announced()).toBe('Saving…');
+    expect(announced()).toBe('Guardando…');
     button('Product 1');
 
     await saved.answer(json(drill, 201));
     expect(form()).toBeNull();
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect(screen.getAllByText(added)).toHaveLength(2);
     // The list is loading, but the status keeps the confirmation.
-    screen.getByText('Loading products…');
+    screen.getByText('Cargando productos…');
     expect(announced()).toBe(added);
 
     await page2.answer(found([drill, product(21)], 46, 2));
-    screen.getByText('Page 2 of 3');
+    screen.getByText('Página 2 de 3');
     expect(newRows()).toEqual([button('Drill').closest('tr')]);
     expect(scrollMock).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
     expect(scrollMock.mock.contexts).toEqual(newRows());
-    expect(document.activeElement).toBe(button('Add product'));
-    expect(statuses).toEqual(['Saving…', added]);
+    expect(document.activeElement).toBe(button('Agregar producto'));
+    expect(statuses).toEqual(['Guardando…', added]);
 
-    await click('Next');
-    screen.getByText('Page 3 of 3');
-    await click('Previous');
+    await click('Siguiente');
+    screen.getByText('Página 3 de 3');
+    await click('Anterior');
     button('Drill');
     expect(newRows()).toEqual([]);
     // The visible confirmation stays until the form is opened again.
     screen.getByText(added);
-    await click('Add product');
+    await click('Agregar producto');
     expect(screen.queryByText(added)).toBeNull();
-    expect(field(/^SKU/).value).toBe('');
+    expect(field(/^Código/).value).toBe('');
   });
 
   it('replaces the empty message with the table', async () => {
@@ -550,12 +619,24 @@ describe('adding a product', () => {
       [findUrl()]: [() => found([drill], 1, 1)],
     });
     render(<App />);
-    await screen.findAllByText('There are no products yet.');
+    await screen.findAllByText('Todavía no hay productos.');
 
     await fillAndSave();
     expect(cellsOf(screen.getByRole('table'))[1]).toEqual(['AB-1', 'Drill', '0']);
-    expect(screen.queryByText('There are no products yet.')).toBeNull();
+    expect(screen.queryByText('Todavía no hay productos.')).toBeNull();
     expect(announced()).toBe(added);
+  });
+
+  it('writes long page numbers as in Argentina', async () => {
+    answerWith({
+      [productsUrl()]: [() => list(twentyFrom(1), 40_000)],
+      [createUrl]: [() => json(drill, 201)],
+      [findUrl()]: [() => found([drill], 40_000, 1250)],
+    });
+    render(<App />);
+    await screen.findByText('Página 1 de 2.000');
+    await fillAndSave();
+    screen.getByText('Página 1.250 de 2.000');
   });
 
   it('uses the page of the answer when there are fewer pages than before', async () => {
@@ -566,8 +647,8 @@ describe('adding a product', () => {
       [findUrl(2)]: [() => found([drill], 1, 1)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 2');
-    await click('Next');
+    await screen.findByText('Página 1 de 2');
+    await click('Siguiente');
 
     await fillAndSave();
     button('Drill');
@@ -582,16 +663,16 @@ describe('adding a product', () => {
       [findUrl()]: [() => json({}, 500), () => second.promise],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
+    await screen.findByText('Página 1 de 3');
 
     await fillAndSave();
     screen.getByText(added);
-    expect(announced()).toBe('The products could not be loaded.');
+    expect(announced()).toBe('No se pudieron cargar los productos.');
 
-    await click('Try again');
-    expect(announced()).toBe('Loading products…');
+    await click('Probar de nuevo');
+    expect(announced()).toBe('Cargando productos…');
     await second.answer(found([drill], 46, 2));
-    screen.getByText('Page 2 of 3');
+    screen.getByText('Página 2 de 3');
     expect(newRows()).toHaveLength(1);
   });
 
@@ -604,8 +685,8 @@ describe('adding a product', () => {
       [findUrl(1)]: [() => found(twentyFrom(1), 20, 1)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 2');
-    await click('Next');
+    await screen.findByText('Página 1 de 2');
+    await click('Siguiente');
 
     await fillAndSave();
     button('Product 1');
@@ -623,12 +704,12 @@ describe('adding a product', () => {
     await findButton('Product 1');
     await click('Product 1');
 
-    await click('Add product');
+    await click('Agregar producto');
     screen.getByText('Shelf 1');
-    await click('Cancel');
+    await click('Cancelar');
     screen.getByText('Shelf 1');
     expect(form()).toBeNull();
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect(requests()).toEqual([productsUrl(), entriesUrl(1)]);
   });
 
@@ -636,37 +717,37 @@ describe('adding a product', () => {
     const products = pending();
     answerWith({ [productsUrl()]: [() => products.promise] });
     render(<App />);
-    await click('Add product');
-    expect(document.activeElement).toBe(field(/^SKU/));
-    await type(/^SKU/, 'AB-1');
+    await click('Agregar producto');
+    expect(document.activeElement).toBe(field(/^Código/));
+    await type(/^Código/, 'AB-1');
 
     await products.answer(json({}, 500));
-    button('Try again');
-    expect(field(/^SKU/).value).toBe('AB-1');
-    await click('Cancel');
-    await click('Add product');
-    expect(field(/^SKU/).value).toBe('');
+    button('Probar de nuevo');
+    expect(field(/^Código/).value).toBe('AB-1');
+    await click('Cancelar');
+    await click('Agregar producto');
+    expect(field(/^Código/).value).toBe('');
   });
 
   it('announces the same error again when an empty SKU is saved twice', async () => {
     answerWith({ [productsUrl()]: [() => list([product(1)])] });
     render(<App />);
     await findButton('Product 1');
-    await click('Add product');
+    await click('Agregar producto');
 
-    await click('Save');
-    expect(announced()).toBe('Enter a SKU.');
+    await click('Guardar');
+    expect(announced()).toBe('Escribí un código.');
     const first = screen.getByRole('status').firstChild;
-    await click('Save');
-    expect(announced()).toBe('Enter a SKU.');
+    await click('Guardar');
+    expect(announced()).toBe('Escribí un código.');
     // Screen readers read a new element, also with the same text.
     expect(screen.getByRole('status').firstChild).not.toBe(first);
 
-    await type(/^SKU/, 'A');
+    await type(/^Código/, 'A');
     expect(announced()).toBe('');
   });
 
-  it('keeps "Saving…" in the status when the list ends loading', async () => {
+  it('keeps "Guardando…" in the status when the list ends loading', async () => {
     const products = pending();
     const saved = pending();
     answerWith({ [productsUrl()]: [() => products.promise], [createUrl]: [() => saved.promise] });
@@ -675,23 +756,23 @@ describe('adding a product', () => {
 
     await products.answer(list([product(1)]));
     button('Product 1');
-    expect(announced()).toBe('Saving…');
+    expect(announced()).toBe('Guardando…');
   });
 
-  it('loads the current page again on "Cancel" after an unknown result', async () => {
+  it('loads the current page again on "Cancelar" after an unknown result', async () => {
     answerWith({
       [productsUrl(1)]: [() => list(twentyFrom(1), 21)],
       [productsUrl(2)]: [() => list([product(21)], 21), () => list([product(21), drill], 22)],
       [createUrl]: [() => json({}, 500)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 2');
-    await click('Next');
+    await screen.findByText('Página 1 de 2');
+    await click('Siguiente');
 
     await fillAndSave();
-    await click('Cancel');
+    await click('Cancelar');
     button('Drill');
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect(requests().slice(-2)).toEqual([createUrl, productsUrl(2)]);
   });
 });
@@ -702,8 +783,8 @@ describe('editing a product', () => {
   const productUrl = (id: number) => `/api/products/${id}`;
   const findUrl = (id: number, page = 1) => `${productsUrl(page)}&pageOf=${id}`;
   const gone = () => json({ title: 'Product not found' }, 404);
-  const sku = () => screen.getByLabelText<HTMLInputElement>(/^SKU/);
-  const name = () => screen.getByLabelText<HTMLInputElement>(/^Name/);
+  const sku = () => screen.getByLabelText<HTMLInputElement>(/^Código/);
+  const name = () => screen.getByLabelText<HTMLInputElement>(/^Nombre/);
   const type = (field: HTMLElement, value: string) =>
     act(async () => fireEvent.change(field, { target: { value } }));
   const has = (text: string) => screen.queryByRole('button', { name: text }) !== null;
@@ -712,30 +793,30 @@ describe('editing a product', () => {
   async function openForm(text = 'Drill') {
     await findButton(text);
     await click(text);
-    await click(`Edit “${text}”`);
+    await click(`Editar “${text}”`);
   }
 
-  it('shows "Edit" only in an open product, between its description and entries', async () => {
+  it('shows "Editar" only in an open product, between its description and entries', async () => {
     answerWith({
       [productsUrl()]: [() => list([drill, hammer])],
       [entriesUrl(5)]: [() => list([entry(1)])],
     });
     render(<App />);
     await findButton('Drill');
-    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Editar/ })).toBeNull();
 
     await click('Drill');
-    const edit = button('Edit “Drill”');
-    expect(edit.textContent).toBe('Edit');
+    const edit = button('Editar “Drill”');
+    expect(edit.textContent).toBe('Editar');
     expect(edit.previousElementSibling!.textContent).toBe('Big');
-    const deleteButton = button('Delete “Drill”');
+    const deleteButton = button('Borrar “Drill”');
     expect(edit.nextElementSibling).toBe(deleteButton);
     const addEntry = deleteButton.nextElementSibling!;
-    expect(addEntry.textContent).toBe('Add entry');
+    expect(addEntry.textContent).toBe('Agregar lote');
     expect(addEntry.nextElementSibling).toBe(
-      screen.getByRole('region', { name: 'Entries of Drill' }),
+      screen.getByRole('region', { name: 'Lotes de Drill' }),
     );
-    expect(screen.queryByRole('button', { name: 'Edit “Hammer”' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar “Hammer”' })).toBeNull();
   });
 
   it('saves the changes, goes to the page of the product and highlights it', async () => {
@@ -764,35 +845,35 @@ describe('editing a product', () => {
       subtree: true,
     });
 
-    await click('Edit “Drill”');
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Edit “Drill”' }));
-    expect([has('Edit “Drill”'), has('Add product')]).toEqual([false, false]);
+    await click('Editar “Drill”');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Editar “Drill”' }));
+    expect([has('Editar “Drill”'), has('Agregar producto')]).toEqual([false, false]);
     screen.getByText('Shelf 1');
 
     await read.answer(json(drill));
     expect(document.activeElement).toBe(sku());
-    expect([has('Edit “Drill”'), has('Add product')]).toEqual([false, false]);
+    expect([has('Editar “Drill”'), has('Agregar producto')]).toEqual([false, false]);
     await type(name(), 'Zinc drill');
-    await click('Save');
+    await click('Guardar');
     await saved.answer(json(changed));
 
-    const confirmation = '“Zinc drill” was saved.';
+    const confirmation = 'Se guardaron los cambios de “Zinc drill”.';
     expect(screen.queryByRole('form')).toBeNull();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect(screen.getAllByText(confirmation)).toHaveLength(2);
 
     await page2.answer(json({ items: [product(30), changed], totalCount: 45, page: 2 }));
-    screen.getByText('Page 2 of 3');
+    screen.getByText('Página 2 de 3');
     expect(newRows()).toEqual([button('Zinc drill').closest('tr')]);
-    expect(document.activeElement).toBe(button('Add product'));
-    expect(statuses).toEqual(['Loading product…', '', 'Saving…', confirmation]);
+    expect(document.activeElement).toBe(button('Agregar producto'));
+    expect(statuses).toEqual(['Cargando el producto…', '', 'Guardando…', confirmation]);
     expect(requests().slice(-3)).toEqual([productUrl(5), productUrl(5), findUrl(5)]);
 
     // Opening a form removes the confirmation for good.
     await click('Zinc drill');
-    await click('Edit “Zinc drill”');
-    await click('Cancel');
+    await click('Editar “Zinc drill”');
+    await click('Cancelar');
     expect(screen.queryByText(confirmation)).toBeNull();
   });
 
@@ -804,11 +885,11 @@ describe('editing a product', () => {
     });
     render(<App />);
     await openForm();
-    await click('Save');
+    await click('Guardar');
     expect(newRows()).toEqual([button('Drill').closest('tr')]);
   });
 
-  it('returns to the "Edit" button on "Cancel", without loading the list', async () => {
+  it('returns to the "Editar" button on "Cancelar", without loading the list', async () => {
     answerWith({
       [productsUrl()]: [() => list([drill, hammer])],
       [entriesUrl(5)]: [() => list([])],
@@ -816,8 +897,8 @@ describe('editing a product', () => {
     });
     render(<App />);
     await openForm();
-    await click('Cancel');
-    expect(document.activeElement).toBe(button('Edit “Drill”'));
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button('Editar “Drill”'));
     expect(requests()).toEqual([productsUrl(), entriesUrl(5), productUrl(5)]);
   });
 
@@ -831,20 +912,20 @@ describe('editing a product', () => {
     await openForm();
     await type(name(), 'Typed');
 
-    await click('Next');
+    await click('Siguiente');
     await click('Hammer');
     expect(isOpen('Hammer')).toBe(true);
-    expect([has('Edit “Hammer”'), has('Add product')]).toEqual([false, false]);
+    expect([has('Editar “Hammer”'), has('Agregar producto')]).toEqual([false, false]);
     expect(name().value).toBe('Typed');
-    screen.getByRole('heading', { name: 'Edit “Drill”' });
+    screen.getByRole('heading', { name: 'Editar “Drill”' });
 
-    // Its "Edit" button is no longer on the page.
-    await click('Cancel');
-    expect(document.activeElement).toBe(button('Add product'));
-    button('Edit “Hammer”');
+    // Its "Editar" button is no longer on the page.
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button('Agregar producto'));
+    button('Editar “Hammer”');
   });
 
-  it('goes to "Add product" on "Cancel" when the product was closed', async () => {
+  it('goes to "Agregar producto" on "Cancelar" when the product was closed', async () => {
     answerWith({
       [productsUrl()]: [() => list([drill])],
       [productUrl(5)]: [() => json(drill)],
@@ -852,22 +933,22 @@ describe('editing a product', () => {
     render(<App />);
     await openForm();
     await click('Drill');
-    await click('Cancel');
-    expect(document.activeElement).toBe(button('Add product'));
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button('Agregar producto'));
   });
 
-  it('hides "Edit" while a product is added', async () => {
+  it('hides "Editar" while a product is added', async () => {
     answerWith({ [productsUrl()]: [() => list([drill])] });
     render(<App />);
     await findButton('Drill');
     await click('Drill');
-    await click('Add product');
-    expect(has('Edit “Drill”')).toBe(false);
-    await click('Cancel');
-    expect(has('Edit “Drill”')).toBe(true);
+    await click('Agregar producto');
+    expect(has('Editar “Drill”')).toBe(false);
+    await click('Cancelar');
+    expect(has('Editar “Drill”')).toBe(true);
   });
 
-  it('ignores a late answer after "Cancel", also with another form open', async () => {
+  it('ignores a late answer after "Cancelar", also with another form open', async () => {
     const late = pending();
     answerWith({
       [productsUrl()]: [() => list([drill, hammer])],
@@ -876,19 +957,19 @@ describe('editing a product', () => {
     });
     render(<App />);
     await openForm();
-    await click('Cancel');
+    await click('Cancelar');
     await openForm('Hammer');
 
     await late.answer(json(drill));
-    screen.getByRole('form', { name: 'Edit “Hammer”' });
+    screen.getByRole('form', { name: 'Editar “Hammer”' });
     expect(name().value).toBe('Hammer');
   });
 
   it.each<[string, (() => Reply)[], string[]]>([
-    ['was deleted before "Edit"', [gone], []],
-    ['was deleted before "Save"', [() => json(drill), gone], ['Save']],
-    ['may have been saved', [() => json(drill), () => json({}, 500)], ['Save']],
-  ])('loads the list again on "Cancel" when the product %s', async (_, answers, clicks) => {
+    ['was deleted before "Editar"', [gone], []],
+    ['was deleted before "Guardar"', [() => json(drill), gone], ['Guardar']],
+    ['may have been saved', [() => json(drill), () => json({}, 500)], ['Guardar']],
+  ])('loads the list again on "Cancelar" when the product %s', async (_, answers, clicks) => {
     const second = pending();
     answerWith({
       [productsUrl()]: [() => list([drill, hammer]), () => second.promise],
@@ -899,13 +980,13 @@ describe('editing a product', () => {
     for (const text of clicks) {
       await click(text);
     }
-    await click('Cancel');
-    expect(document.activeElement).toBe(button('Add product'));
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button('Agregar producto'));
 
     await second.answer(list([hammer]));
     button('Hammer');
     expect(has('Drill')).toBe(false);
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect(requests().filter((url) => url === productsUrl())).toHaveLength(2);
   });
 
@@ -917,11 +998,11 @@ describe('editing a product', () => {
     });
     render(<App />);
     await openForm();
-    await click('Save');
-    screen.getByText('“Drill” was saved.');
-    expect(announced()).toBe('The products could not be loaded.');
+    await click('Guardar');
+    screen.getByText('Se guardaron los cambios de “Drill”.');
+    expect(announced()).toBe('No se pudieron cargar los productos.');
 
-    await click('Try again');
+    await click('Probar de nuevo');
     expect(newRows()).toHaveLength(1);
   });
 
@@ -933,8 +1014,8 @@ describe('editing a product', () => {
     });
     render(<App />);
     await openForm();
-    await click('Save');
-    expect(screen.getAllByText('“Drill” was saved.')).toHaveLength(2);
+    await click('Guardar');
+    expect(screen.getAllByText('Se guardaron los cambios de “Drill”.')).toHaveLength(2);
     button('Hammer');
     expect(has('Drill')).toBe(false);
     expect(newRows()).toEqual([]);
@@ -951,12 +1032,13 @@ describe('deleting a product', () => {
   const deleted = () => new Response(null, { status: 204 });
   const gone = () => json({ title: 'Product not found' }, 404);
   const blocked = () => json({ errors: { entries: ['Text of the API'] } }, 409);
-  const deletedText = '“Drill” was deleted.';
-  const goneText = '“Drill” no longer exists.';
+  const deletedText = 'Se borró “Drill”.';
+  const goneText = '“Drill” ya no existe.';
   const blockedText =
-    "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.";
-  const unknownText = 'The product may or may not have been deleted. You can try again.';
-  const panel = (name = 'Drill') => screen.queryByRole('group', { name: `Delete “${name}”?` });
+    'Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.';
+  const unknownText = 'No sabemos si el producto se borró. Podés probar de nuevo.';
+  const panel = (name = 'Drill') =>
+    screen.queryByRole('group', { name: `¿Querés borrar “${name}”?` });
   const has = (text: string) => screen.queryByRole('button', { name: text }) !== null;
   const newRows = () => [...document.querySelectorAll('tr.new')];
   const deletions = () =>
@@ -965,7 +1047,7 @@ describe('deleting a product', () => {
   async function openPanel(name = 'Drill') {
     await findButton(name);
     await click(name);
-    await click(`Delete “${name}”`);
+    await click(`Borrar “${name}”`);
   }
 
   // Every text that the status had, without repeating it while it doesn't change.
@@ -1000,18 +1082,20 @@ describe('deleting a product', () => {
     await findButton('Drill');
     await click('Drill');
     const statuses = recordStatus();
-    await click('Delete “Drill”');
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Delete “Drill”?' }));
+    await click('Borrar “Drill”');
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: '¿Querés borrar “Drill”?' }),
+    );
     expect(deletions()).toEqual([]);
 
-    await click('Delete');
-    expect(announced()).toBe('Deleting…');
+    await click('Borrar');
+    expect(announced()).toBe('Borrando…');
     await deletion.answer(answer());
     expect(panel()).toBeNull();
     expect(screen.getAllByText(text)).toHaveLength(2);
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     // The list is loading, but the status keeps the confirmation.
-    screen.getByText('Loading products…');
+    screen.getByText('Cargando productos…');
     expect(announced()).toBe(text);
 
     await second.answer(page([hammer], 1, 1));
@@ -1019,15 +1103,15 @@ describe('deleting a product', () => {
     expect(has('Drill')).toBe(false);
     expect(newRows()).toEqual([]);
     expect(scrollMock).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(button('Add product'));
-    expect(statuses.filter(Boolean)).toEqual(['Deleting…', text]);
+    expect(document.activeElement).toBe(button('Agregar producto'));
+    expect(statuses.filter(Boolean)).toEqual(['Borrando…', text]);
     expect(requests()).toEqual([productsUrl(), entriesUrl(5), productUrl(5), afterUrl(5)]);
     expect(deletions()).toEqual([productUrl(5)]);
 
     // Opening the panel again removes the confirmation for good.
     await click('Hammer');
-    await click('Delete “Hammer”');
-    await click('Cancel');
+    await click('Borrar “Hammer”');
+    await click('Cancelar');
     expect(screen.queryByText(text)).toBeNull();
   });
 
@@ -1039,11 +1123,11 @@ describe('deleting a product', () => {
       [afterUrl(5, 2)]: [() => page([hammer], 44, 2)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 3');
-    await click('Next');
+    await screen.findByText('Página 1 de 3');
+    await click('Siguiente');
     await openPanel();
-    await click('Delete');
-    screen.getByText('Page 2 of 3');
+    await click('Borrar');
+    screen.getByText('Página 2 de 3');
     button('Hammer');
     expect(newRows()).toEqual([]);
   });
@@ -1057,17 +1141,17 @@ describe('deleting a product', () => {
       [afterUrl(5, 1)]: [() => page(twentyFrom(10), 20, 1)],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 2');
-    await click('Next');
+    await screen.findByText('Página 1 de 2');
+    await click('Siguiente');
     await openPanel();
     const statuses = recordStatus();
-    await click('Delete');
+    await click('Borrar');
     button('Product 10');
-    expect(screen.queryByText(/^Page/)).toBeNull();
+    expect(screen.queryByText(/^Página/)).toBeNull();
     expect(newRows()).toEqual([]);
     expect(announced()).toBe(deletedText);
     await waitFor(() => expect(statuses).toContain(deletedText));
-    expect(statuses).not.toContain('Loading products…');
+    expect(statuses).not.toContain('Cargando productos…');
   });
 
   it('says that there are no products left, and then only highlights an added one', async () => {
@@ -1081,33 +1165,33 @@ describe('deleting a product', () => {
     });
     render(<App />);
     await openPanel();
-    await click('Delete');
+    await click('Borrar');
     screen.getByText(deletedText);
-    expect(announced()).toBe('There are no products yet.');
+    expect(announced()).toBe('Todavía no hay productos.');
     expect(screen.queryByRole('table')).toBeNull();
 
-    await click('Add product');
-    fireEvent.change(screen.getByLabelText(/^SKU/), { target: { value: 'N' } });
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Nail' } });
-    await click('Save');
+    await click('Agregar producto');
+    fireEvent.change(screen.getByLabelText(/^Código/), { target: { value: 'N' } });
+    fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: 'Nail' } });
+    await click('Guardar');
     expect(newRows()).toEqual([button('Nail').closest('tr')]);
   });
 
-  it('returns to the "Delete" button on "Cancel", and changes nothing', async () => {
+  it('returns to the "Borrar" button on "Cancelar", and changes nothing', async () => {
     answerWith({
       [productsUrl(1)]: [() => list(twentyFrom(10), 22)],
       [productsUrl(2)]: [() => list([drill, hammer], 22)],
       [entriesUrl(5)]: [() => list([entry(1)])],
     });
     render(<App />);
-    await screen.findByText('Page 1 of 2');
-    await click('Next');
+    await screen.findByText('Página 1 de 2');
+    await click('Siguiente');
     await openPanel();
     const statuses = recordStatus();
-    await click('Cancel');
+    await click('Cancelar');
     expect(panel()).toBeNull();
-    expect(document.activeElement).toBe(button('Delete “Drill”'));
-    screen.getByText('Page 2 of 2');
+    expect(document.activeElement).toBe(button('Borrar “Drill”'));
+    screen.getByText('Página 2 de 2');
     screen.getByText('Shelf 1');
     expect(isOpen('Drill')).toBe(true);
     expect(statuses).toEqual([]);
@@ -1121,33 +1205,33 @@ describe('deleting a product', () => {
       [productUrl(5)]: [blocked],
     });
     const hidden = (name: string) =>
-      ['Add product', `Edit “${name}”`, `Delete “${name}”`].every((text) => !has(text));
+      ['Agregar producto', `Editar “${name}”`, `Borrar “${name}”`].every((text) => !has(text));
     render(<App />);
     await openPanel();
     expect(hidden('Drill')).toBe(true);
 
-    await click('Next');
+    await click('Siguiente');
     await click('Hammer');
     expect(isOpen('Hammer')).toBe(true);
     expect(hidden('Hammer')).toBe(true);
     expect(panel()).not.toBeNull();
 
-    await click('Delete');
+    await click('Borrar');
     expect(deletions()).toEqual([productUrl(5)]);
     expect(panel()).not.toBeNull();
     expect(hidden('Hammer')).toBe(true);
   });
 
-  it('goes to "Add product" on "Cancel" when the product was closed', async () => {
+  it('goes to "Agregar producto" on "Cancelar" when the product was closed', async () => {
     answerWith({ [productsUrl()]: [() => list([drill])] });
     render(<App />);
     await openPanel();
     await click('Drill');
-    await click('Cancel');
-    expect(document.activeElement).toBe(button('Add product'));
+    await click('Cancelar');
+    expect(document.activeElement).toBe(button('Agregar producto'));
   });
 
-  it('hides "Delete" while a product is added or edited', async () => {
+  it('hides "Borrar" while a product is added or edited', async () => {
     answerWith({
       [productsUrl()]: [() => list([drill])],
       [productUrl(5)]: [() => json(drill)],
@@ -1155,19 +1239,19 @@ describe('deleting a product', () => {
     render(<App />);
     await findButton('Drill');
     await click('Drill');
-    for (const text of ['Add product', 'Edit “Drill”']) {
+    for (const text of ['Agregar producto', 'Editar “Drill”']) {
       await click(text);
-      expect(has('Delete “Drill”')).toBe(false);
-      await click('Cancel');
-      expect(has('Delete “Drill”')).toBe(true);
+      expect(has('Borrar “Drill”')).toBe(false);
+      await click('Cancelar');
+      expect(has('Borrar “Drill”')).toBe(true);
     }
   });
 
   it.each([
     ['has entries', blocked, blockedText],
     ['may have been deleted', () => json({}, 500), unknownText],
-    ['was not deleted', () => json({}, 400), 'The product was not deleted.'],
-  ])('loads the list again on "Cancel" when the product %s', async (_, answer, text) => {
+    ['was not deleted', () => json({}, 400), 'El producto no se borró.'],
+  ])('loads the list again on "Cancelar" when the product %s', async (_, answer, text) => {
     const second = pending();
     answerWith({
       [productsUrl()]: [() => list([drill, hammer]), () => second.promise],
@@ -1176,17 +1260,17 @@ describe('deleting a product', () => {
     });
     render(<App />);
     await openPanel();
-    await click('Delete');
+    await click('Borrar');
     within(panel()!).getByText(text);
     expect(announced()).toBe(text);
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(panel()).toBeNull();
-    expect(announced()).toBe('Loading products…');
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(announced()).toBe('Cargando productos…');
+    expect(document.activeElement).toBe(button('Agregar producto'));
     await second.answer(list([{ ...drill, totalQuantity: 99 }, hammer]));
     screen.getByText('99');
-    expect(document.activeElement).toBe(button('Add product'));
+    expect(document.activeElement).toBe(button('Agregar producto'));
     expect(requests()).toEqual([productsUrl(), entriesUrl(5), productUrl(5), productsUrl()]);
   });
 
@@ -1198,11 +1282,11 @@ describe('deleting a product', () => {
     });
     render(<App />);
     await openPanel();
-    await click('Delete');
+    await click('Borrar');
     screen.getByText(deletedText);
-    expect(announced()).toBe('The products could not be loaded.');
+    expect(announced()).toBe('No se pudieron cargar los productos.');
 
-    await click('Try again');
+    await click('Probar de nuevo');
     button('Hammer');
     screen.getByText(deletedText);
     expect(newRows()).toEqual([]);
@@ -1218,8 +1302,8 @@ describe('deleting a product', () => {
     render(<App />);
     await openPanel(name);
     expect(panel(name)).not.toBeNull();
-    await click('Delete');
-    screen.getByText(`“${name}” was deleted.`);
+    await click('Borrar');
+    screen.getByText(`Se borró “${name}”.`);
   });
 });
 
@@ -1237,7 +1321,7 @@ describe('StrictMode', () => {
     renderStrict();
 
     await act(() => vi.advanceTimersByTimeAsync(4999));
-    expect(announced()).toBe('Loading products…');
+    expect(announced()).toBe('Cargando productos…');
   });
 
   it('keeps a slow answer', async () => {

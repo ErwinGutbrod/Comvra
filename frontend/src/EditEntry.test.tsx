@@ -28,12 +28,12 @@ const saved = {
   serialNumber: null,
   location: 'Shelf B',
 };
-const loading = 'Loading entry…';
-const failed = 'The entry could not be loaded.';
+const loading = 'Cargando el lote…';
+const failed = 'No se pudo cargar el lote.';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const title = () => screen.getByRole('heading', { level: 2 });
-const quantity = () => screen.getByLabelText<HTMLInputElement>(/^Quantity/);
+const quantity = () => screen.getByLabelText<HTMLInputElement>(/^Cantidad/);
 const buttons = () => screen.getAllByRole('button').map((button) => button.textContent);
 const click = (name: string) =>
   act(async () => fireEvent.click(screen.getByRole('button', { name })));
@@ -56,23 +56,23 @@ describe('EditEntry', () => {
     let answer!: (response: Response) => void;
     fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await open();
-    expect(title().textContent).toBe('Edit entry of “Drill”');
+    expect(title().textContent).toBe('Editar lote de “Drill”');
     expect(document.activeElement).toBe(title());
     screen.getByText(loading);
     expect(screen.queryAllByRole('textbox')).toEqual([]);
-    expect(buttons()).toEqual(['Cancel']);
+    expect(buttons()).toEqual(['Cancelar']);
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       '/api/products/1/entries/46',
       expect.objectContaining({ method: 'GET' }),
     );
 
     await act(async () => answer(json(saved)));
-    screen.getByRole('form', { name: 'Edit entry of “Drill”' });
+    screen.getByRole('form', { name: 'Editar lote de “Drill”' });
     expect(quantity().value).toBe('7');
     expect(document.activeElement).toBe(quantity());
     expect(announce.mock.calls).toEqual([[loading]]);
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -86,9 +86,9 @@ describe('EditEntry', () => {
     fetchMock.mockImplementationOnce(failure).mockResolvedValueOnce(json(saved));
     await open();
     screen.getByText(failed);
-    expect(buttons()).toEqual(['Try again', 'Cancel']);
+    expect(buttons()).toEqual(['Probar de nuevo', 'Cancelar']);
 
-    await click('Try again');
+    await click('Probar de nuevo');
     expect(quantity().value).toBe('7');
     expect(announce.mock.calls).toEqual([[loading], [failed], [loading]]);
   });
@@ -107,20 +107,20 @@ describe('EditEntry', () => {
     screen.getByText(loading);
     await act(() => vi.advanceTimersByTimeAsync(1));
     screen.getByText(failed);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it.each([
-    ['Entry not found', 'This entry no longer exists.'],
-    ['Product not found', 'This product no longer exists.'],
+    ['Entry not found', 'Este lote ya no existe.'],
+    ['Product not found', 'Este producto ya no existe.'],
   ])('says what is missing for "%s"', async (missing, text) => {
     fetchMock.mockResolvedValue(json({ title: missing }, 404));
     await open();
     screen.getByText(text);
     expect(announce).toHaveBeenLastCalledWith(text);
-    expect(buttons()).toEqual(['Cancel']);
-    await click('Cancel');
+    expect(buttons()).toEqual(['Cancelar']);
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 });

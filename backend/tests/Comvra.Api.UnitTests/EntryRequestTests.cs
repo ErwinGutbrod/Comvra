@@ -6,20 +6,20 @@ namespace Comvra.Api.UnitTests;
 
 public class EntryRequestTests
 {
-    private const string OneUnit = "The quantity can only be 0 or 1 with a serial number.";
+    private const string OneUnit = "Si hay número de serie, la cantidad solo puede ser 0 o 1.";
 
     private static readonly EntryRequest Valid = new() { Quantity = 1, Cost = 1, Price = 2 };
 
     [Fact]
     public void MissingNumbers_AreRejected_AndTheOtherFieldsAreOptional()
     {
-        Assert.Equal(["Enter a quantity.", "Enter a cost.", "Enter a price."], Validate(new EntryRequest()));
+        Assert.Equal(["Escribí una cantidad.", "Escribí un costo.", "Escribí un precio."], Validate(new EntryRequest()));
         Assert.Empty(Validate(Valid));
     }
 
     [Theory]
-    [InlineData(int.MinValue, "The quantity can't be negative.")]
-    [InlineData(-1, "The quantity can't be negative.")]
+    [InlineData(int.MinValue, "La cantidad no puede ser menor que 0.")]
+    [InlineData(-1, "La cantidad no puede ser menor que 0.")]
     [InlineData(0)]
     [InlineData(int.MaxValue)]
     public void AQuantity_IsZeroOrMore(int quantity, params string[] expected) =>
@@ -27,25 +27,25 @@ public class EntryRequestTests
 
     // Each amount gives only the first error.
     [Theory]
-    [InlineData("-0.01", "The {0} can't be negative.")]
-    [InlineData("-0.001", "The {0} can't be negative.")]
+    [InlineData("-0.01", "El {0} no puede ser menor que 0.")]
+    [InlineData("-0.001", "El {0} no puede ser menor que 0.")]
     [InlineData("0")]
     [InlineData("0.01")]
     [InlineData("12.5")]
     [InlineData("12.500")]
-    [InlineData("12.505", "The {0} can have at most 2 decimals.")]
-    [InlineData("0.001", "The {0} can have at most 2 decimals.")]
+    [InlineData("12.505", "El {0} puede tener 2 decimales como máximo.")]
+    [InlineData("0.001", "El {0} puede tener 2 decimales como máximo.")]
     [InlineData("9999999999.99")]
     [InlineData("9999999999.990")]
-    [InlineData("9999999999.991", "The {0} can be at most 9999999999.99.")]
-    [InlineData("10000000000", "The {0} can be at most 9999999999.99.")]
+    [InlineData("9999999999.991", "El {0} no puede ser mayor que 9.999.999.999,99 pesos.")]
+    [InlineData("10000000000", "El {0} no puede ser mayor que 9.999.999.999,99 pesos.")]
     public void Amounts_HaveLimits_AndTwoDecimals(string text, params string[] expected)
     {
         var amount = decimal.Parse(text, CultureInfo.InvariantCulture);
         Assert.Equal(
-            expected.Select(error => error.Replace("{0}", "cost")), Validate(Valid with { Cost = amount }));
+            expected.Select(error => error.Replace("{0}", "costo")), Validate(Valid with { Cost = amount }));
         Assert.Equal(
-            expected.Select(error => error.Replace("{0}", "price")), Validate(Valid with { Price = amount }));
+            expected.Select(error => error.Replace("{0}", "precio")), Validate(Valid with { Price = amount }));
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public class EntryRequestTests
     [InlineData("9999-12-31", true)]
     public void AnExpiryDate_IsFromTheYear1900On(string date, bool isValid)
     {
-        string[] expected = isValid ? [] : ["Enter a complete date from the year 1900 on, or leave it empty."];
+        string[] expected = isValid ? [] : ["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."];
         var request = Valid with { ExpiryDate = DateOnly.Parse(date, CultureInfo.InvariantCulture) };
         Assert.Equal(expected, Validate(request));
     }
@@ -65,7 +65,7 @@ public class EntryRequestTests
     [InlineData(1, "S")]
     [InlineData(2, "S", OneUnit)]
     [InlineData(int.MaxValue, "S", OneUnit)]
-    [InlineData(-1, "S", "The quantity can't be negative.")]
+    [InlineData(-1, "S", "La cantidad no puede ser menor que 0.")]
     [InlineData(2, null)]
     [InlineData(2, " \t")]
     public void AQuantityWithASerialNumber_IsZeroOrOne(int quantity, string? serialNumber, params string[] expected) =>
@@ -89,8 +89,8 @@ public class EntryRequestTests
         Assert.Empty(Validate(WithLength(100)));
         Assert.Equal(
             [
-                "The serial number can have at most 100 characters.",
-                "The location can have at most 100 characters.",
+                "El número de serie puede tener hasta 100 caracteres.",
+                "La ubicación puede tener hasta 100 caracteres.",
             ],
             Validate(WithLength(101)));
 
@@ -114,8 +114,8 @@ public class EntryRequestTests
         var text = $"a{character}b";
         Assert.Equal(
             [
-                "The serial number has line breaks or other characters that can't be used.",
-                "The location has line breaks or other characters that can't be used.",
+                "El número de serie tiene más de un renglón o símbolos que no se pueden usar.",
+                "La ubicación tiene más de un renglón o símbolos que no se pueden usar.",
             ],
             Validate(Valid with { SerialNumber = text, Location = text }));
     }

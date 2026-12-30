@@ -137,7 +137,7 @@ internal static class InventoryEndpoints
         {
             return Conflict(
                 nameof(Product.Entries),
-                "This product can't be deleted because it has inventory entries. Entries with quantity 0 also count.");
+                "Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.");
         }
     }
 
@@ -146,7 +146,7 @@ internal static class InventoryEndpoints
         TypedResults.Problem(title: "Product not found", statusCode: StatusCodes.Status404NotFound);
 
     private static ProblemHttpResult DuplicateSku() =>
-        Conflict(nameof(ProductRequest.Sku), "A product with this SKU already exists.");
+        Conflict(nameof(ProductRequest.Sku), "Ya hay un producto con este código.");
 
     public static ProblemHttpResult Conflict(string key, string text) =>
         TypedResults.Problem(new HttpValidationProblemDetails(new Dictionary<string, string[]>

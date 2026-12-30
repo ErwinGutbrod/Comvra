@@ -7,16 +7,19 @@ test('add, edit and delete a product', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('COMVRA');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('COMVRA');
-    await expect(message(page, 'There are no products yet.')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es-AR');
+    // No other element has another language.
+    await expect(page.locator('[lang]')).toHaveCount(1);
+    await expect(message(page, 'Todavía no hay productos.')).toBeVisible();
   });
 
   await test.step('add the product', async () => {
-    await button(page, 'Add product').click();
-    await page.getByLabel('SKU (required)').fill('DR-1');
-    await page.getByLabel('Name (required)').fill('Drill');
-    await page.getByLabel('Description (optional)').fill('With two batteries');
-    await button(page, 'Save').click();
-    await expect(message(page, '“Drill” was added.')).toBeVisible();
+    await button(page, 'Agregar producto').click();
+    await page.getByLabel('Código (obligatorio)').fill('DR-1');
+    await page.getByLabel('Nombre (obligatorio)').fill('Drill');
+    await page.getByLabel('Descripción (opcional)').fill('With two batteries');
+    await button(page, 'Guardar').click();
+    await expect(message(page, 'Se agregó “Drill”.')).toBeVisible();
     await expect(cells).toHaveText(['DR-1', 'Drill', '0']);
   });
 
@@ -28,15 +31,15 @@ test('add, edit and delete a product', async ({ page }) => {
   });
 
   await test.step('edit the product', async () => {
-    await button(page, 'Edit “Drill”').click();
-    await expect(page.getByLabel('SKU (required)')).toHaveValue('DR-1');
-    await expect(page.getByLabel('Name (required)')).toHaveValue('Drill');
-    await expect(page.getByLabel('Description (optional)')).toHaveValue('With two batteries');
-    await page.getByLabel('SKU (required)').fill('HD-2');
-    await page.getByLabel('Name (required)').fill('Hammer drill');
-    await page.getByLabel('Description (optional)').fill('With a case');
-    await button(page, 'Save').click();
-    await expect(message(page, '“Hammer drill” was saved.')).toBeVisible();
+    await button(page, 'Editar “Drill”').click();
+    await expect(page.getByLabel('Código (obligatorio)')).toHaveValue('DR-1');
+    await expect(page.getByLabel('Nombre (obligatorio)')).toHaveValue('Drill');
+    await expect(page.getByLabel('Descripción (opcional)')).toHaveValue('With two batteries');
+    await page.getByLabel('Código (obligatorio)').fill('HD-2');
+    await page.getByLabel('Nombre (obligatorio)').fill('Hammer drill');
+    await page.getByLabel('Descripción (opcional)').fill('With a case');
+    await button(page, 'Guardar').click();
+    await expect(message(page, 'Se guardaron los cambios de “Hammer drill”.')).toBeVisible();
     await expect(cells).toHaveText(['HD-2', 'Hammer drill', '0']);
   });
 
@@ -48,14 +51,14 @@ test('add, edit and delete a product', async ({ page }) => {
   });
 
   await test.step('delete the product', async () => {
-    await button(page, 'Delete “Hammer drill”').click();
-    await confirmDelete(page, 'Delete “Hammer drill”?');
-    await expect(message(page, '“Hammer drill” was deleted.')).toBeVisible();
-    await expect(message(page, 'There are no products yet.')).toBeVisible();
+    await button(page, 'Borrar “Hammer drill”').click();
+    await confirmDelete(page, '¿Querés borrar “Hammer drill”?');
+    await expect(message(page, 'Se borró “Hammer drill”.')).toBeVisible();
+    await expect(message(page, 'Todavía no hay productos.')).toBeVisible();
   });
 
   await test.step('see the empty list after reloading the page', async () => {
     await page.reload();
-    await expect(message(page, 'There are no products yet.')).toBeVisible();
+    await expect(message(page, 'Todavía no hay productos.')).toBeVisible();
   });
 });

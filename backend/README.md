@@ -39,7 +39,7 @@ Use only letters and digits in the password, because Compose and the API read ot
 
 If you use the full app, also run [its start command](../README.md#run-the-full-app) again, in both cases.
 
-After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. Repeat it: it is correct after some seconds at most. The same can happen to the inventory list: press "Try again".
+After the database restarts, the first `/health` request can still answer "Unhealthy", because the API finds that its old connection is closed. Repeat it: it is correct after some seconds at most. The same can happen to the inventory list: press "Probar de nuevo".
 
 ### Tables
 

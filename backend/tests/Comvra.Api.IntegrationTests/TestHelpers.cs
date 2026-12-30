@@ -18,26 +18,26 @@ internal static class TestHelpers
 
     public static TheoryData<string, string> InvalidProducts => new()
     {
-        { "{}", """{"sku":["Enter a SKU."],"name":["Enter a name."]}""" },
-        { """{"sku":null,"name":null}""", """{"sku":["Enter a SKU."],"name":["Enter a name."]}""" },
-        { """{"sku":" \t\u00A0","name":"\n"}""", """{"sku":["Enter a SKU."],"name":["Enter a name."]}""" },
-        { """{"sku":"1"}""", """{"name":["Enter a name."]}""" },
+        { "{}", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":null,"name":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":" \t\u00A0","name":"\n"}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":"1"}""", """{"name":["Escribí un nombre."]}""" },
         {
             $$"""{"sku":"{{new string('a', 51)}}","name":"{{new string('a', 201)}}","description":"{{new string('a', 1001)}}"}""",
             """
-            {"sku":["The SKU can have at most 50 characters."],"name":["The name can have at most 200 characters."],"description":["The description can have at most 1,000 characters."]}
+            {"sku":["El código puede tener hasta 50 caracteres."],"name":["El nombre puede tener hasta 200 caracteres."],"description":["La descripción puede tener hasta 1.000 caracteres."]}
             """
         },
         {
             """{"sku":"a\u0000b","name":"a\nb","description":"a\u0000b"}""",
             """
-            {"sku":["The SKU has line breaks or other characters that can't be used."],"name":["The name has line breaks or other characters that can't be used."],"description":["The description has characters that can't be used."]}
+            {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."],"description":["La descripción tiene símbolos que no se pueden usar."]}
             """
         },
         {
             """{"sku":"a\u2028b","name":"a\u001Fb","description":"a\t\r\n\u2028b"}""",
             """
-            {"sku":["The SKU has line breaks or other characters that can't be used."],"name":["The name has line breaks or other characters that can't be used."]}
+            {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."]}
             """
         },
     };
@@ -46,39 +46,39 @@ internal static class TestHelpers
     {
         {
             "{}",
-            """{"quantity":["Enter a quantity."],"cost":["Enter a cost."],"price":["Enter a price."]}"""
+            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."],"price":["Escribí un precio."]}"""
         },
         {
             """{"quantity":null,"cost":null,"price":null,"expiryDate":null,"serialNumber":null,"location":null}""",
-            """{"quantity":["Enter a quantity."],"cost":["Enter a cost."],"price":["Enter a price."]}"""
+            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."],"price":["Escribí un precio."]}"""
         },
         {
             """{"quantity":-1,"cost":-0.01,"price":-1}""",
             """
-            {"quantity":["The quantity can't be negative."],"cost":["The cost can't be negative."],"price":["The price can't be negative."]}
+            {"quantity":["La cantidad no puede ser menor que 0."],"cost":["El costo no puede ser menor que 0."],"price":["El precio no puede ser menor que 0."]}
             """
         },
         {
             """{"quantity":1,"cost":10000000000,"price":10000000000.001}""",
             """
-            {"cost":["The cost can be at most 9999999999.99."],"price":["The price can be at most 9999999999.99."]}
+            {"cost":["El costo no puede ser mayor que 9.999.999.999,99 pesos."],"price":["El precio no puede ser mayor que 9.999.999.999,99 pesos."]}
             """
         },
         {
             $$"""{"quantity":2,"cost":12.505,"price":0.001,"expiryDate":"1899-12-31","serialNumber":"{{new string('a', 101)}}","location":"{{new string('a', 101)}}"}""",
             """
-            {"quantity":["The quantity can only be 0 or 1 with a serial number."],"cost":["The cost can have at most 2 decimals."],"price":["The price can have at most 2 decimals."],"expiryDate":["Enter a complete date from the year 1900 on, or leave it empty."],"serialNumber":["The serial number can have at most 100 characters."],"location":["The location can have at most 100 characters."]}
+            {"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."],"cost":["El costo puede tener 2 decimales como máximo."],"price":["El precio puede tener 2 decimales como máximo."],"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie puede tener hasta 100 caracteres."],"location":["La ubicación puede tener hasta 100 caracteres."]}
             """
         },
         {
             """{"quantity":1,"cost":1,"price":1,"expiryDate":"0027-12-31","serialNumber":"a\nb","location":"a\u0000b"}""",
             """
-            {"expiryDate":["Enter a complete date from the year 1900 on, or leave it empty."],"serialNumber":["The serial number has line breaks or other characters that can't be used."],"location":["The location has line breaks or other characters that can't be used."]}
+            {"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie tiene más de un renglón o símbolos que no se pueden usar."],"location":["La ubicación tiene más de un renglón o símbolos que no se pueden usar."]}
             """
         },
         {
             """{"quantity":2,"cost":1,"price":1,"serialNumber":"S"}""",
-            """{"quantity":["The quantity can only be 0 or 1 with a serial number."]}"""
+            """{"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."]}"""
         },
     };
 
@@ -218,7 +218,7 @@ internal static class TestHelpers
         Assert.Equal(["type", "title", "status", "errors", "traceId"], GetNames(problem));
         Assert.Equal("Conflict", problem.GetProperty("title").GetString());
         Assert.Equal(
-            """{"serialNumber":["This product already has an entry with this serial number."]}""",
+            """{"serialNumber":["Este producto ya tiene un lote con este número de serie."]}""",
             problem.GetProperty("errors").GetRawText());
     }
 

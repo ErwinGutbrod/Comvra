@@ -10,13 +10,11 @@ const announce = vi.fn(() => () => {});
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   vi.resetAllMocks();
   announce.mockImplementation(() => () => {});
 });
@@ -31,9 +29,9 @@ const entry: Entry = {
   serialNumber: null,
   location: '<b>Shelf</b>',
 };
-const deleting = 'Deleting…';
-const unknown = 'The entry may or may not have been deleted. You can try again.';
-const rejected = 'The entry was not deleted.';
+const deleting = 'Borrando…';
+const unknown = 'No sabemos si el lote se borró. Podés probar de nuevo.';
+const rejected = 'El lote no se borró.';
 
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
 const deleted = () => new Response(null, { status: 204 });
@@ -57,29 +55,29 @@ const show = () =>
 describe('DeleteEntry', () => {
   it('names the product, and shows the values and the rule, without a request', async () => {
     show();
-    screen.getByRole('group', { name: 'Delete this entry of “Drill”?' });
+    screen.getByRole('group', { name: '¿Querés borrar este lote de “Drill”?' });
     expect(document.activeElement).toBe(title());
     const values = screen
       .getAllByRole('term')
       .map((term) => [term.textContent, term.nextElementSibling!.textContent]);
     expect(values).toEqual([
-      ['Quantity', '5,000'],
-      ['Cost', '1,234.50'],
-      ['Price', '20.00'],
-      ['Expiry date', '12/31/2026'],
-      ['Serial number', '-'],
-      ['Location', '<b>Shelf</b>'],
+      ['Cantidad', '5.000'],
+      ['Costo', '$\u00A01.234,50'],
+      ['Precio', '$\u00A020,00'],
+      ['Vencimiento', '31/12/2026'],
+      ['Número de serie', '-'],
+      ['Ubicación', '<b>Shelf</b>'],
     ]);
     // Read together with the title.
     const description = document.getElementById(title().getAttribute('aria-describedby')!)!;
     expect(description.contains(screen.getAllByRole('term')[0])).toBe(true);
-    expect(description.contains(screen.getByText("This can't be undone."))).toBe(true);
+    expect(description.contains(screen.getByText('Esto no se puede deshacer.'))).toBe(true);
     expect(screen.getAllByRole('button').map((item) => item.textContent)).toEqual([
-      'Delete',
-      'Cancel',
+      'Borrar',
+      'Cancelar',
     ]);
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -92,18 +90,18 @@ describe('DeleteEntry', () => {
     let answer!: (response: Response) => void;
     fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     show();
-    const deleteButton = button('Delete');
+    const deleteButton = button('Borrar');
     // Both clicks arrive before React shows the new state.
     await act(async () => {
       deleteButton.click();
       deleteButton.click();
     });
     await click(deleting);
-    await click('Cancel');
+    await click('Cancelar');
     await act(async () => answer(response()));
     // The parent hasn't removed the panel yet.
     await click(deleting);
-    await click('Cancel');
+    await click('Cancelar');
 
     expect(onDone).toHaveBeenCalledExactlyOnceWith(result);
     expect(onCancel).not.toHaveBeenCalled();
@@ -124,23 +122,23 @@ describe('DeleteEntry', () => {
   ])('shows an error for %s, and can try again', async (_, failure, text) => {
     fetchMock.mockImplementationOnce(failure).mockImplementationOnce(failure);
     show();
-    button('Delete').focus();
-    await click('Delete');
+    button('Borrar').focus();
+    await click('Borrar');
     screen.getByText(text);
-    expect(document.activeElement).toBe(button('Delete'));
-    await click('Delete');
+    expect(document.activeElement).toBe(button('Borrar'));
+    await click('Borrar');
     expect(announce.mock.calls).toEqual([[deleting], [text], [deleting], [text]]);
 
     fetchMock.mockResolvedValueOnce(missing('Entry not found')());
-    await click('Delete');
+    await click('Borrar');
     expect(onDone).toHaveBeenCalledExactlyOnceWith('entryNotFound');
   });
 
-  it('loads the lists again on "Cancel" after an error', async () => {
+  it('loads the lists again on "Cancelar" after an error', async () => {
     fetchMock.mockResolvedValue(json({}, 500));
     show();
-    await click('Delete');
-    await click('Cancel');
+    await click('Borrar');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -154,7 +152,7 @@ describe('DeleteEntry', () => {
         }),
     );
     show();
-    await click('Delete');
+    await click('Borrar');
     await act(() => vi.advanceTimersByTimeAsync(4999));
     button(deleting);
     await act(() => vi.advanceTimersByTimeAsync(1));

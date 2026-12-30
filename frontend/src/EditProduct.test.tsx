@@ -22,9 +22,9 @@ afterEach(() => {
 // The list has old values.
 const inList = { id: 46, sku: 'OLD', name: 'Drill', description: 'Old', totalQuantity: 1 };
 const saved = { id: 46, sku: 'AB-1', name: 'Big drill', description: null, totalQuantity: 12 };
-const loading = 'Loading product…';
-const failed = 'The product could not be loaded.';
-const gone = 'This product no longer exists.';
+const loading = 'Cargando el producto…';
+const failed = 'No se pudo cargar el producto.';
+const gone = 'Este producto ya no existe.';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const title = () => screen.getByRole('heading', { level: 2 });
@@ -48,29 +48,29 @@ describe('EditProduct', () => {
     let answer!: (response: Response) => void;
     fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await open();
-    expect(title().textContent).toBe('Edit “Drill”');
+    expect(title().textContent).toBe('Editar “Drill”');
     expect(document.activeElement).toBe(title());
     screen.getByText(loading);
     expect(screen.queryAllByRole('textbox')).toEqual([]);
-    expect(buttons()).toEqual(['Cancel']);
+    expect(buttons()).toEqual(['Cancelar']);
 
     await act(async () => answer(json(saved)));
-    expect(title().textContent).toBe('Edit “Big drill”');
-    screen.getByRole('form', { name: 'Edit “Big drill”' });
+    expect(title().textContent).toBe('Editar “Big drill”');
+    screen.getByRole('form', { name: 'Editar “Big drill”' });
     const fields = screen.getAllByRole<HTMLInputElement>('textbox');
     expect(fields.map((field) => field.value)).toEqual(['AB-1', 'Big drill', '']);
     expect(document.activeElement).toBe(fields[0]);
     expect(announce.mock.calls).toEqual([[loading]]);
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/products/46', expect.anything());
 
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('cancels the request when it is closed while waiting', async () => {
     fetchMock.mockImplementation(neverAnswer);
     const { unmount } = render(form);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
 
     const { signal } = fetchMock.mock.calls[0][1]!;
@@ -91,18 +91,18 @@ describe('EditProduct', () => {
     await open();
     screen.getByText(failed);
     expect(screen.queryAllByRole('textbox')).toEqual([]);
-    expect(buttons()).toEqual(['Try again', 'Cancel']);
+    expect(buttons()).toEqual(['Probar de nuevo', 'Cancelar']);
 
-    await click('Try again');
-    screen.getByRole('form', { name: 'Edit “Big drill”' });
+    await click('Probar de nuevo');
+    screen.getByRole('form', { name: 'Editar “Big drill”' });
     expect(announce.mock.calls).toEqual([[loading], [failed], [loading]]);
   });
 
   it('keeps the keyboard position while it tries again', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockImplementationOnce(neverAnswer);
     await open();
-    screen.getByRole('button', { name: 'Try again' }).focus();
-    await click('Try again');
+    screen.getByRole('button', { name: 'Probar de nuevo' }).focus();
+    await click('Probar de nuevo');
     screen.getByText(loading);
     expect(document.activeElement).toBe(title());
   });
@@ -115,7 +115,7 @@ describe('EditProduct', () => {
     screen.getByText(loading);
     await act(() => vi.advanceTimersByTimeAsync(1));
     screen.getByText(failed);
-    await click('Cancel');
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
@@ -125,8 +125,8 @@ describe('EditProduct', () => {
     screen.getByText(gone);
     expect(announce).toHaveBeenLastCalledWith(gone);
     expect(screen.queryAllByRole('textbox')).toEqual([]);
-    expect(buttons()).toEqual(['Cancel']);
-    await click('Cancel');
+    expect(buttons()).toEqual(['Cancelar']);
+    await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -138,7 +138,7 @@ describe('EditProduct', () => {
     await act(async () => render(<StrictMode>{form}</StrictMode>));
     screen.getByText(loading);
     await act(async () => answer(json(saved)));
-    screen.getByRole('form', { name: 'Edit “Big drill”' });
+    screen.getByRole('form', { name: 'Editar “Big drill”' });
     expect(announce).not.toHaveBeenCalledWith(failed);
   });
 });
