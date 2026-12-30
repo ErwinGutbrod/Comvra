@@ -283,6 +283,8 @@ describe('EntryForm', () => {
     ['1,250', undefined],
     ['1.250,00', undefined],
     ['$ 1250', undefined],
+    // As copied from the list.
+    ['$\u00A01.250,00', undefined],
     ['12,555', undefined],
   ])('accepts or rejects the amount "%s"', async (text, expected) => {
     fetchMock.mockResolvedValue(json(entry, 201));

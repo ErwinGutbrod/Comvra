@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { button, expect, message, productRow, test } from './test.ts';
+import { button, confirmDelete, expect, message, productRow, test } from './test.ts';
 
 const options = { failOnStatusCode: true };
 const highestAmount = 9_999_999_999.99;
@@ -210,6 +210,79 @@ test('says that a code or a serial number is repeated', async ({ page, request }
     await expect(message(page, /^No sabemos si el lote se agregó\./)).toBeVisible();
     await button(page, 'Guardar').click();
     await expect(errorOf(serialNumber)).toHaveText(`${repeatedNumber} ${earlierAttempt}`);
+  });
+});
+
+test('says that a product or a lote no longer exists', async ({ page, request }) => {
+  const lote = { quantity: 1, cost: 1, price: 1 };
+  const id = await addYerba(request, [
+    { ...lote, location: 'Estante A' },
+    { ...lote, location: 'Estante B' },
+    { ...lote, location: 'Estante C' },
+  ]);
+  const address = `/api/products/${id}`;
+  const response = await request.get(`${address}/entries`, options);
+  const { items } = (await response.json()) as { items: { id: number; location: string }[] };
+  const deleteLote = (location: string) => {
+    const { id: loteId } = items.find((item) => item.location === location)!;
+    return request.delete(`${address}/entries/${loteId}`, options);
+  };
+  await page.goto('/');
+  await button(page, 'Yerba').click();
+
+  await test.step('a lote', async () => {
+    await expect(button(page, /^Editar lote:.*Estante A$/)).toBeVisible();
+    await deleteLote('Estante A');
+    await button(page, /^Editar lote:.*Estante A$/).click();
+    await expect(message(page, 'Este lote ya no existe.')).toBeVisible();
+    await button(page, 'Cancelar').click();
+
+    await button(page, /^Editar lote:.*Estante B$/).click();
+    await expect(page.getByLabel('Ubicación (opcional)')).toHaveValue('Estante B');
+    await deleteLote('Estante B');
+    await button(page, 'Guardar').click();
+    const notSaved = 'Este lote ya no existe, así que no se pueden guardar los cambios.';
+    await expect(message(page, notSaved)).toBeVisible();
+    await button(page, 'Cancelar').click();
+
+    await button(page, /^Borrar lote:.*Estante C$/).click();
+    await deleteLote('Estante C');
+    await confirmDelete(page, '¿Querés borrar este lote de “Yerba”?');
+    await expect(message(page, 'Este lote de “Yerba” ya no existe.')).toBeVisible();
+  });
+
+  await test.step('a product', async () => {
+    await button(page, 'Editar “Yerba”').click();
+    await expect(page.getByLabel('Nombre (obligatorio)')).toHaveValue('Yerba');
+    await request.delete(address, options);
+    await button(page, 'Guardar').click();
+    const notSaved = 'Este producto ya no existe, así que no se pueden guardar los cambios.';
+    await expect(message(page, notSaved)).toBeVisible();
+    // As a list that was loaded before.
+    await page.route(/\/api\/products\?/, (route) =>
+      route.fulfill({
+        json: {
+          items: [{ id, sku: 'YE-1', name: 'Yerba', description: null, totalQuantity: 0 }],
+          totalCount: 1,
+          page: 1,
+        },
+      }),
+    );
+    await button(page, 'Cancelar').click();
+
+    await button(page, 'Yerba').click();
+    await button(page, 'Agregar lote a “Yerba”').click();
+    await page.getByLabel('Cantidad (obligatoria)').fill('1');
+    await page.getByLabel('Costo por unidad (obligatorio)').fill('1');
+    await page.getByLabel('Precio por unidad (obligatorio)').fill('1');
+    await button(page, 'Guardar').click();
+    const loteNotSaved = 'Este producto ya no existe, así que no se puede guardar el lote.';
+    await expect(message(page, loteNotSaved)).toBeVisible();
+    await button(page, 'Cancelar').click();
+
+    await button(page, 'Borrar “Yerba”').click();
+    await confirmDelete(page, '¿Querés borrar “Yerba”?');
+    await expect(message(page, '“Yerba” ya no existe.')).toBeVisible();
   });
 });
 
