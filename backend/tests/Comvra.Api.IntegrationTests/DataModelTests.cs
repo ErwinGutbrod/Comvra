@@ -1,3 +1,4 @@
+using System.Globalization;
 using Comvra.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,23 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Empty(saved.Entries);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0.00")]
+    [InlineData("0.01")]
+    [InlineData("9999999999.99")]
+    public async Task APrice_ReadsBackAsSaved(string? price)
+    {
+        var id = await SaveAsync(new Product
+        {
+            Sku = "ab-1",
+            Name = "Drill",
+            Price = price is null ? null : decimal.Parse(price, CultureInfo.InvariantCulture),
+        });
+
+        Assert.Equal(price, (await ReadAsync(id)).Price?.ToString(CultureInfo.InvariantCulture));
+    }
+
     [Fact]
     public async Task Entries_ReadBackAsSaved()
     {
@@ -44,31 +62,29 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
                 {
                     Quantity = 5,
                     Cost = 1.25m,
-                    Price = 2.50m,
                     ExpiryDate = new DateOnly(2020, 2, 29),
                     Location = "Shelf 1",
                 },
                 new InventoryEntry
                 {
                     Quantity = 1,
-                    Cost = 3.10m,
-                    Price = 9_999_999_999.99m,
+                    Cost = 9_999_999_999.99m,
                     ExpiryDate = new DateOnly(2030, 12, 31),
                     SerialNumber = "Sn-1",
                     Location = "Shelf 2",
                 },
-                new InventoryEntry { Quantity = 0, Cost = 0, Price = 0 },
+                new InventoryEntry { Quantity = 0, Cost = 0 },
             },
         });
 
         var saved = (await ReadAsync(id)).Entries
             .OrderByDescending(e => e.Quantity)
-            .Select(e => (e.ProductId, e.Quantity, e.Cost, e.Price, e.ExpiryDate, e.SerialNumber, e.Location));
-        (int, int, decimal, decimal, DateOnly?, string?, string?)[] expected =
+            .Select(e => (e.ProductId, e.Quantity, e.Cost, e.ExpiryDate, e.SerialNumber, e.Location));
+        (int, int, decimal, DateOnly?, string?, string?)[] expected =
         [
-            (id, 5, 1.25m, 2.50m, new DateOnly(2020, 2, 29), null, "Shelf 1"),
-            (id, 1, 3.10m, 9_999_999_999.99m, new DateOnly(2030, 12, 31), "Sn-1", "Shelf 2"),
-            (id, 0, 0m, 0m, null, null, null),
+            (id, 5, 1.25m, new DateOnly(2020, 2, 29), null, "Shelf 1"),
+            (id, 1, 9_999_999_999.99m, new DateOnly(2030, 12, 31), "Sn-1", "Shelf 2"),
+            (id, 0, 0m, null, null, null),
         ];
         Assert.Equal(expected, saved);
     }
@@ -86,38 +102,35 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
     // Name
     [InlineData("INSERT INTO products (sku) VALUES ('ef-3')", "23502", "name")]
     [InlineData(@"INSERT INTO products (sku, name) VALUES ('ef-3', E' \t')", "23514", "ck_products_name")]
+    // Price
+    [InlineData("INSERT INTO products (sku, name, price) VALUES ('ef-3', 'Saw', -0.01)", "23514", "ck_products_price")]
+    [InlineData("UPDATE products SET price = -0.01", "23514", "ck_products_price")]
     // Entry
     [InlineData(
-        "INSERT INTO inventory_entries (quantity, cost, price) VALUES (1, 1, 1)", "23502", "product_id")]
+        "INSERT INTO inventory_entries (quantity, cost) VALUES (1, 1)", "23502", "product_id")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, cost, price) VALUES (1, 1, 1)", "23502", "quantity")]
+        "INSERT INTO inventory_entries (product_id, cost) VALUES (1, 1)", "23502", "quantity")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, price) VALUES (1, 1, 1)", "23502", "cost")]
+        "INSERT INTO inventory_entries (product_id, quantity) VALUES (1, 1)", "23502", "cost")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost) VALUES (1, 1, 1)", "23502", "price")]
-    [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price) VALUES (9, 1, 1, 1)",
+        "INSERT INTO inventory_entries (product_id, quantity, cost) VALUES (9, 1, 1)",
         "23503", "fk_inventory_entries_product")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price) VALUES (1, -1, 1, 1)",
+        "INSERT INTO inventory_entries (product_id, quantity, cost) VALUES (1, -1, 1)",
         "23514", "ck_inventory_entries_quantity")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price) VALUES (1, 1, -0.01, 1)",
+        "INSERT INTO inventory_entries (product_id, quantity, cost) VALUES (1, 1, -0.01)",
         "23514", "ck_inventory_entries_cost")]
-    [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price) VALUES (1, 1, 1, -0.01)",
-        "23514", "ck_inventory_entries_price")]
     [InlineData("UPDATE inventory_entries SET quantity = -1", "23514", "ck_inventory_entries_quantity")]
     [InlineData("UPDATE inventory_entries SET cost = -0.01", "23514", "ck_inventory_entries_cost")]
-    [InlineData("UPDATE inventory_entries SET price = -0.01", "23514", "ck_inventory_entries_price")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price, serial_number) VALUES (1, 2, 1, 1, 'sn-2')",
+        "INSERT INTO inventory_entries (product_id, quantity, cost, serial_number) VALUES (1, 2, 1, 'sn-2')",
         "23514", "ck_inventory_entries_serial_number_quantity")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price, serial_number) VALUES (1, 1, 1, 1, ' ')",
+        "INSERT INTO inventory_entries (product_id, quantity, cost, serial_number) VALUES (1, 1, 1, ' ')",
         "23514", "ck_inventory_entries_serial_number")]
     [InlineData(
-        "INSERT INTO inventory_entries (product_id, quantity, cost, price, serial_number) VALUES (1, 1, 1, 1, 'SN-1')",
+        "INSERT INTO inventory_entries (product_id, quantity, cost, serial_number) VALUES (1, 1, 1, 'SN-1')",
         "23505", "ux_inventory_entries_product_serial_number")]
     // Delete
     [InlineData("DELETE FROM products WHERE id = 1", "23503", "fk_inventory_entries_product")]
@@ -160,7 +173,7 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
         {
             Sku = "ab-1",
             Name = "Drill",
-            Entries = { new InventoryEntry { Quantity = 0, Cost = 1, Price = 2, SerialNumber = "sn-1" } },
+            Entries = { new InventoryEntry { Quantity = 0, Cost = 1, SerialNumber = "sn-1" } },
         });
 
         Assert.Equal(0, Assert.Single((await ReadAsync(id)).Entries).Quantity);
@@ -200,7 +213,7 @@ public sealed class DataModelTests(DatabaseFixture database) : IAsyncLifetime
     }
 
     private static InventoryEntry CreateEntry(string? serialNumber) =>
-        new() { Quantity = 1, Cost = 1, Price = 2, SerialNumber = serialNumber };
+        new() { Quantity = 1, Cost = 1, SerialNumber = serialNumber };
 
     private static ComvraDbContext GetContext(IServiceScope scope) =>
         scope.ServiceProvider.GetRequiredService<ComvraDbContext>();

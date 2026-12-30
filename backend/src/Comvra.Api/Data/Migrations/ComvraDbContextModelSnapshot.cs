@@ -44,11 +44,6 @@ namespace Comvra.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("location");
 
-                    b.Property<decimal>("Price")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)")
-                        .HasColumnName("price");
-
                     b.Property<int>("ProductId")
                         .HasColumnType("integer")
                         .HasColumnName("product_id");
@@ -79,8 +74,6 @@ namespace Comvra.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_inventory_entries_cost", "cost >= 0");
 
-                            t.HasCheckConstraint("ck_inventory_entries_price", "price >= 0");
-
                             t.HasCheckConstraint("ck_inventory_entries_quantity", "quantity >= 0");
 
                             t.HasCheckConstraint("ck_inventory_entries_serial_number", "serial_number COLLATE \"pg_c_utf8\" ~ '^\\S(.*\\S)?$'");
@@ -107,6 +100,11 @@ namespace Comvra.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("price");
+
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasColumnType("text")
@@ -129,6 +127,8 @@ namespace Comvra.Api.Data.Migrations
                     b.ToTable("products", null, t =>
                         {
                             t.HasCheckConstraint("ck_products_name", "name COLLATE \"pg_c_utf8\" ~ '\\S'");
+
+                            t.HasCheckConstraint("ck_products_price", "price >= 0");
 
                             t.HasCheckConstraint("ck_products_sku", "sku COLLATE \"pg_c_utf8\" ~ '^\\S(.*\\S)?$'");
                         });

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Xunit;
 
 namespace Comvra.Api.UnitTests;
@@ -18,6 +19,7 @@ public class ProductRequestTests
             Sku = $"{WhiteSpace}Ab  1{WhiteSpace}",
             Name = $"{WhiteSpace}Big  Drill{WhiteSpace}",
             Description = $"{WhiteSpace}One\n\tTwo{WhiteSpace}",
+            Price = null,
         };
 
         Assert.Equal(("Ab  1", "Big  Drill", "One\n\tTwo"), (request.Sku, request.Name, request.Description));
@@ -30,7 +32,7 @@ public class ProductRequestTests
     [InlineData(WhiteSpace)]
     public void BlankValues_AreEmpty(string? blank)
     {
-        var request = new ProductRequest { Sku = blank, Name = blank, Description = blank };
+        var request = new ProductRequest { Sku = blank, Name = blank, Description = blank, Price = null };
 
         Assert.Equal((null, null, null), (request.Sku, request.Name, request.Description));
         Assert.Equal(["Escribí un código.", "Escribí un nombre."], Validate(request));
@@ -53,6 +55,7 @@ public class ProductRequestTests
             Sku = $" {new string('a', sku)} ",
             Name = $" {new string('a', name)} ",
             Description = $" {new string('a', description)} ",
+            Price = null,
         };
     }
 
@@ -60,10 +63,10 @@ public class ProductRequestTests
     public void AnEmoji_CountsAsTwoCharacters()
     {
         var emoji = string.Concat(Enumerable.Repeat("\U0001F600", 25));
-        Assert.Empty(Validate(new ProductRequest { Sku = emoji, Name = "Drill" }));
+        Assert.Empty(Validate(new ProductRequest { Sku = emoji, Name = "Drill", Price = null }));
         Assert.Equal(
             ["El código puede tener hasta 50 caracteres."],
-            Validate(new ProductRequest { Sku = emoji + "\U0001F600", Name = "Drill" }));
+            Validate(new ProductRequest { Sku = emoji + "\U0001F600", Name = "Drill", Price = null }));
     }
 
     [Theory]
@@ -91,7 +94,35 @@ public class ProductRequestTests
                 : ["La descripción tiene símbolos que no se pueden usar."],
         ];
 
-        Assert.Equal(expected, Validate(new ProductRequest { Sku = text, Name = text, Description = text }));
+        Assert.Equal(
+            expected,
+            Validate(new ProductRequest { Sku = text, Name = text, Description = text, Price = null }));
+    }
+
+    [Fact]
+    public void APrice_CanBeNull_ButNotMissing()
+    {
+        Assert.Empty(Validate(new ProductRequest { Sku = "1", Name = "Drill", Price = null }));
+        Assert.Equal(
+            ["Falta el precio. Para guardar el producto sin precio, mandá null."],
+            Validate(new ProductRequest { Sku = "1", Name = "Drill" }));
+    }
+
+    // It gives only the first error.
+    [Theory]
+    [InlineData("-0.01", "El precio no puede ser menor que 0.")]
+    [InlineData("-0.001", "El precio no puede ser menor que 0.")]
+    [InlineData("0")]
+    [InlineData("0.01")]
+    [InlineData("12.500")]
+    [InlineData("12.505", "El precio puede tener 2 decimales como máximo.")]
+    [InlineData("9999999999.99")]
+    [InlineData("9999999999.991", "El precio no puede ser mayor que 9.999.999.999,99 pesos.")]
+    [InlineData("10000000000", "El precio no puede ser mayor que 9.999.999.999,99 pesos.")]
+    public void APrice_HasLimits_AndTwoDecimals(string text, params string[] expected)
+    {
+        var price = decimal.Parse(text, CultureInfo.InvariantCulture);
+        Assert.Equal(expected, Validate(new ProductRequest { Sku = "1", Name = "Drill", Price = price }));
     }
 
     private static IEnumerable<string?> Validate(ProductRequest request)

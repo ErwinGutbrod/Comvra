@@ -22,12 +22,14 @@ public sealed class ComvraDbContext(DbContextOptions<ComvraDbContext> options) :
         {
             table.HasCheckConstraint("ck_products_sku", IsTrimmed("sku"));
             table.HasCheckConstraint("ck_products_name", """name COLLATE "pg_c_utf8" ~ '\S'""");
+            table.HasCheckConstraint("ck_products_price", "price >= 0");
         });
         product.HasKey(p => p.Id).HasName("pk_products");
         product.Property(p => p.Id).HasColumnName("id");
         product.Property(p => p.Sku).HasColumnName("sku");
         product.Property(p => p.Name).HasColumnName("name");
         product.Property(p => p.Description).HasColumnName("description");
+        product.Property(p => p.Price).HasColumnName("price").HasPrecision(12, 2);
 
         product.Property<string>("SkuKey").HasColumnName("sku_key")
             .HasComputedColumnSql(IgnoringCase("sku"), stored: true).UseCollation("C");
@@ -45,7 +47,6 @@ public sealed class ComvraDbContext(DbContextOptions<ComvraDbContext> options) :
         {
             table.HasCheckConstraint("ck_inventory_entries_quantity", "quantity >= 0");
             table.HasCheckConstraint("ck_inventory_entries_cost", "cost >= 0");
-            table.HasCheckConstraint("ck_inventory_entries_price", "price >= 0");
             table.HasCheckConstraint("ck_inventory_entries_serial_number", IsTrimmed("serial_number"));
             table.HasCheckConstraint(
                 "ck_inventory_entries_serial_number_quantity", "serial_number IS NULL OR quantity <= 1");
@@ -55,7 +56,6 @@ public sealed class ComvraDbContext(DbContextOptions<ComvraDbContext> options) :
         entry.Property(e => e.ProductId).HasColumnName("product_id");
         entry.Property(e => e.Quantity).HasColumnName("quantity");
         entry.Property(e => e.Cost).HasColumnName("cost").HasPrecision(12, 2);
-        entry.Property(e => e.Price).HasColumnName("price").HasPrecision(12, 2);
         entry.Property(e => e.ExpiryDate).HasColumnName("expiry_date");
         entry.Property(e => e.SerialNumber).HasColumnName("serial_number");
         entry.Property(e => e.Location).HasColumnName("location");

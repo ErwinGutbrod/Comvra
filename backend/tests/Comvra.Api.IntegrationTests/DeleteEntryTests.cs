@@ -10,7 +10,7 @@ namespace Comvra.Api.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class DeleteEntryTests(DatabaseFixture database) : IAsyncLifetime
 {
-    private const string Valid = """{"quantity":1,"cost":1,"price":2}""";
+    private const string Valid = """{"quantity":1,"cost":1}""";
 
     private readonly ApiFactory _api = database.CreateApi();
 

@@ -22,4 +22,28 @@ public sealed record ProductRequest
     [NoControlCharacters(
         AllowTabsAndLineBreaks = true, ErrorMessage = "La descripción tiene símbolos que no se pueden usar.")]
     public string? Description { get; init => field = TextInput.Clean(value); }
+
+    // Null and a missing field both give null. JSON calls init only when the field is there, also with null.
+    [SentPrice(ErrorMessage = "Falta el precio. Para guardar el producto sin precio, mandá null.")]
+    [Amount("precio")]
+    public decimal? Price { get; init { field = value; IsPriceSent = true; } }
+
+    // Not public, so it isn't part of the JSON.
+    internal bool IsPriceSent { get; private init; }
+}
+
+/// <summary>
+/// Rejects a request without the field of the price, but accepts null. Otherwise, an old web app that
+/// doesn't send it would erase the price. It inherits from [Required] so that the OpenAPI document says
+/// that the field is required. [JsonRequired] would give a 400 without "errors".
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+internal sealed class SentPriceAttribute : RequiredAttribute
+{
+    public override bool RequiresValidationContext => true;
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+        validationContext.ObjectInstance is ProductRequest { IsPriceSent: false }
+            ? new(ErrorMessage, [validationContext.MemberName!])
+            : ValidationResult.Success;
 }

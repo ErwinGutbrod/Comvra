@@ -7,14 +7,15 @@ using Npgsql;
 
 namespace Comvra.Api;
 
-internal sealed record ProductResponse(int Id, string Sku, string Name, string? Description, long TotalQuantity);
+internal sealed record ProductResponse(
+    int Id, string Sku, string Name, string? Description, decimal? Price, long TotalQuantity);
 
 internal static class InventoryEndpoints
 {
     public const string ProductForeignKey = "fk_inventory_entries_product";
 
     private static readonly Expression<Func<Product, ProductResponse>> ToResponse = p => new ProductResponse(
-        p.Id, p.Sku, p.Name, p.Description, p.Entries.Sum(e => (long)e.Quantity));
+        p.Id, p.Sku, p.Name, p.Description, p.Price, p.Entries.Sum(e => (long)e.Quantity));
 
     public static void MapInventory(this WebApplication app)
     {
@@ -58,8 +59,14 @@ internal static class InventoryEndpoints
     private static async Task<Results<Created<ProductResponse>, ProblemHttpResult>> AddProductAsync(
         ProductRequest request, ComvraDbContext context)
     {
-        // Validation has already rejected a request without a SKU or a name.
-        var product = new Product { Sku = request.Sku!, Name = request.Name!, Description = request.Description };
+        // Validation has already rejected a request without a SKU, a name or the field of the price.
+        var product = new Product
+        {
+            Sku = request.Sku!,
+            Name = request.Name!,
+            Description = request.Description,
+            Price = request.Price,
+        };
         context.Products.Add(product);
         try
         {
@@ -75,7 +82,8 @@ internal static class InventoryEndpoints
 
         // The answer has no Location header, because no client needs it.
         return TypedResults.Created(
-            (string?)null, new ProductResponse(product.Id, product.Sku, product.Name, product.Description, 0));
+            (string?)null,
+            new ProductResponse(product.Id, product.Sku, product.Name, product.Description, product.Price, 0));
     }
 
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> GetProductAsync(
@@ -91,17 +99,18 @@ internal static class InventoryEndpoints
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> UpdateProductAsync(
         int productId, ProductRequest request, ComvraDbContext context)
     {
-        // Validation has already rejected a request without a SKU or a name.
-        var (sku, name, description) = (request.Sku!, request.Name!, request.Description);
+        // Validation has already rejected a request without a SKU, a name or the field of the price.
+        var (sku, name, description, price) = (request.Sku!, request.Name!, request.Description, request.Price);
         var product = context.Products.Where(p => p.Id == productId);
         try
         {
-            // One UPDATE of the three values, so that two changes at once are never mixed. Without a
+            // One UPDATE of the four values, so that two changes at once are never mixed. Without a
             // cancellation token: a browser that stops waiting must not undo the save.
             var count = await product.ExecuteUpdateAsync(set => set
                 .SetProperty(p => p.Sku, sku)
                 .SetProperty(p => p.Name, name)
-                .SetProperty(p => p.Description, description));
+                .SetProperty(p => p.Description, description)
+                .SetProperty(p => p.Price, price));
             if (count == 0)
             {
                 return ProductNotFound();
@@ -119,7 +128,7 @@ internal static class InventoryEndpoints
             .Select(p => (long?)p.Entries.Sum(e => (long)e.Quantity))
             .SingleOrDefaultAsync();
         return total is long quantity
-            ? TypedResults.Ok(new ProductResponse(productId, sku, name, description, quantity))
+            ? TypedResults.Ok(new ProductResponse(productId, sku, name, description, price, quantity))
             : ProductNotFound();
     }
 
