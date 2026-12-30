@@ -252,7 +252,10 @@ test.describe('in a narrow window', () => {
       await expect(cellsOfYerba(page)).toHaveCount(2 * 7);
       expect(await width()).toBe(320);
       expect(await linesOf(page.getByRole('columnheader', { name: 'Código' }))).toBe(1);
-      expect(await linesOf(page.getByRole('cell', { name: '4.294.967.294' }))).toBe(1);
+      expect(await linesOf(button(page, 'Yerba'))).toBe(1);
+      // A stock this large can use two lines, but stays inside its cell.
+      const stock = page.getByRole('cell', { name: '4.294.967.294', exact: true });
+      expect(await stock.evaluate((cell) => cell.scrollWidth <= cell.clientWidth)).toBe(true);
     });
 
     await test.step('the form with errors', async () => {

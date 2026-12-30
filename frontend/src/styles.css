@@ -346,8 +346,14 @@ td.date {
     width: 4.75rem;
   }
 
+  /* Leaves room for a short name. Up to 99.999.999 fits in one line. */
   .total {
-    width: 8.5rem;
+    width: 7rem;
+  }
+
+  /* A larger number uses two lines, instead of covering the name. Not in the table of entries. */
+  .products > tbody > tr > td.number {
+    white-space: normal;
   }
 
   /* The highest amount must fit in one line. */
