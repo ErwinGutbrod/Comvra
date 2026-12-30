@@ -103,7 +103,14 @@ Never write the copy with `>`: Windows PowerShell changes the bytes, and the cop
 dotnet ef database update CreateProductsAndInventoryEntries --project backend/src/Comvra.Api
 ```
 
-Every entry then has the price of its product, or 0 if the product has none. The old prices don't come back.
+If you have only Docker, use these commands instead. The first one builds the image from the code that you have now, which must still be the version with the migration:
+
+```
+docker compose --profile app build migrations
+docker compose --profile app run --rm migrations CreateProductsAndInventoryEntries
+```
+
+Every entry then has the price of its product, or 0 if the product has none. The old prices don't come back. **A product without entries loses its price,** because it has nowhere to keep it. A price of 0 and no price become the same: if you apply the migration again, both products have no price.
 
 **To recover the old prices,** stop the API and recover the copy. **This replaces all the data with that of the copy:**
 
