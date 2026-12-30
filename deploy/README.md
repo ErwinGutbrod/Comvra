@@ -43,6 +43,7 @@ Run them one at a time from the repository root; they work in PowerShell and Lin
 | 11 | Start new pods, only in an update | `kubectl --context k3d-comvra -n comvra rollout restart deployment` |
 
 - **First time:** run 1 to 10, in order.
+- **The update to CVRA-35 deletes the price of each entry, also in the cluster:** see [Keep the prices of the entries](../backend/README.md#keep-the-prices-of-the-entries).
 - **Update after a change in the code:** run 4, 5, 8, 9, 10, 6, 11 and 7, in that order. The app can fail for a few seconds.
 - **If command 5 shows `ERRO`, run it again before continuing.** Otherwise, the old version keeps running. Keep `--mode direct`: without it, k3d can say "Successfully imported" when it loaded nothing.
 

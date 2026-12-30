@@ -32,7 +32,7 @@ You need Docker with Compose, and internet access the first time. On Windows, us
 
 If you already have a `.env` for daily development, keep it. When the start command ends, open `http://localhost:8080`. The first start is slower, because it downloads and builds everything.
 
-- **The data is shared with daily development.** What you change or delete in one is changed or deleted in the other, and the start command also applies missing migrations to it.
+- **The data is shared with daily development.** What you change or delete in one is changed or deleted in the other, and the start command also applies missing migrations to it. **The update to CVRA-35 deletes the price of each entry:** to keep them, first follow [Keep the prices of the entries](backend/README.md#keep-the-prices-of-the-entries).
 - **The stop and reset commands also stop the database.** If you are developing at the same time, use the command that leaves it running.
 - **A plain `docker compose down` isn't enough:** it removes the database and leaves the rest of the full app running. Always use `--profile app`. To recover, run the start command again. If the list then shows an error, press "Probar de nuevo".
 
