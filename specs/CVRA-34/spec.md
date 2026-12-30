@@ -279,6 +279,8 @@ General:
   - The right-click menu, the spelling check, and the browser's own page when the app is off can't be changed.
 
 ## Open questions
+**Answered on 2026-12-30:** the human approved both recommendations: a text field for the expiry date, always day/month/year, and today's rules for typing amounts.
+
 1. **What do we do with the date field?** Today the browser draws it, in its own language, and ignores the language of the page. In a trial, in a browser in English, typing `05/01/2027` gave **1 May**, without any error. An owner whose computer is in English could save wrong expiry dates.
    - **Recommended: a text field, always day/month/year,** with the example of text 43 and the rules of "Typing a date". It meets criterion 4 in any browser, and it is quick to fill in from the package. Cost: new rules and tests, and the small calendar is lost. A year with 2 digits is rejected, as today.
    - Keep the browser's field and show below it the date that was understood, such as "Vence el 05/01/2027". Cost: small. The field still shows month/day in English, so criterion 4 isn't fully met.
