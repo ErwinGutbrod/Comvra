@@ -1,6 +1,6 @@
 # CVRA-35: test report
 
-**Result: AC1 to AC14 pass on Linux with Chromium. AC15 is pending: the pull request doesn't exist yet. No defect was found in the application code. Windows, phones, other browsers and a real screen reader weren't tested.**
+**Result: AC1 to AC14 pass on Linux with Chromium, and AC15 on GitHub. No defect was found in the application code. Windows, phones, other browsers and a real screen reader weren't tested.**
 
 Checked on 2026-12-30. The code is that of commit 2608f44.
 
@@ -32,7 +32,7 @@ Checked on 2026-12-30. The code is that of commit 2608f44.
 | AC12 | Pass | See "Migration" |
 | AC13 | Pass | Full app: -0,01 is rejected by the form and the API with text 6, and by the database in `INSERT` and `UPDATE` with `ck_products_price`. Nothing changes |
 | AC14 | Pass | `texts.e2e.ts` |
-| AC15 | Pending | Needs the checks of the pull request. The same commands passed here, as above |
+| AC15 | Pass | The checks `frontend`, `backend` and `e2e` of PR #20 passed on commit `52a512e` |
 
 ## Migration
 
