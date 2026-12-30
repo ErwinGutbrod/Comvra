@@ -55,114 +55,116 @@ docker compose --project-name comvra-e2e --profile app down --volumes --remove-o
 
 ## Inventory list
 
-The page shows the products with their total quantity, 20 per page. Select a product's name to see its description, its "Edit" and "Delete" buttons, "Add entry" and its entries below it, and select it again to close them. Each entry has its own "Edit" and "Delete" buttons. Numbers and dates use the format of the browser's language. The page doesn't update by itself when someone else changes something; reload it to see new data.
+The page shows the products with their total quantity, "Stock" on the screen, 20 per page. Select a product's name to see its description, its "Editar" and "Borrar" buttons, "Agregar lote" and its entries below it, and select it again to close them. Each entry has its own "Editar" and "Borrar" buttons. The page is in Argentine Spanish. Amounts, numbers and dates always use the Argentine format, such as `$ 1.250,00` and `31/12/2026`, whatever the language and the time zone of the browser. The page doesn't update by itself when someone else changes something; reload it to see new data.
 
-| Situation               | Products                          | Entries                          |
-| ----------------------- | --------------------------------- | -------------------------------- |
-| Waiting                 | Loading products…                 | Loading entries…                 |
-| Nothing to show         | There are no products yet.        | This product has no entries.     |
-| Error                   | The products could not be loaded. | The entries could not be loaded. |
-| The product was deleted | -                                 | This product no longer exists.   |
+| Situation               | Products                             | Entries                          |
+| ----------------------- | ------------------------------------ | -------------------------------- |
+| Waiting                 | Cargando productos…                  | Cargando lotes…                  |
+| Nothing to show         | Todavía no hay productos.            | Este producto no tiene lotes.    |
+| Error                   | No se pudieron cargar los productos. | No se pudieron cargar los lotes. |
+| The product was deleted | -                                    | Este producto ya no existe.      |
 
-After a change in the entries of a product, only its total is loaded again. If that fails, the total says "The total could not be loaded.", with its own "Try again". If someone else deleted the product, it says "This product no longer exists."
+After a change in the entries of a product, only its total is loaded again. If that fails, the total says "No se pudo cargar el stock.", with its own "Probar de nuevo". If someone else deleted the product, it says "Este producto ya no existe."
 
 An error means that the API failed, or gave no valid answer within 5 seconds. To solve it in the full app, see "Run the full app" in the [README of the repository](../README.md#run-the-full-app). In the development app:
 
 1. Start the database and the API, and apply the migrations; see [backend/README.md](../backend/README.md).
 2. Open `http://localhost:5173/api/health`. "Healthy" means that the API reaches the database, but not that the migrations are applied.
 3. Look at the API log, which has the reason.
-4. Press "Try again".
+4. Press "Probar de nuevo".
 
 For example data, see "Tables" in [backend/README.md](../backend/README.md).
 
 ## Add a product
 
-Press "Add product", above the list, fill in the form and press "Save". The form closes, a message confirms the product, and the list goes to its page and highlights it. "Cancel" closes the form without asking, and what you typed is lost.
+Press "Agregar producto", above the list, fill in the form and press "Guardar". The form closes, a message confirms the product, and the list goes to its page and highlights it. "Cancelar" closes the form without asking, and what you typed is lost.
 
 | Field       | Required | Maximum          |
 | ----------- | -------- | ---------------- |
-| SKU         | Yes      | 50 characters    |
-| Name        | Yes      | 200 characters   |
-| Description | No       | 1,000 characters |
+| Código      | Yes      | 50 characters    |
+| Nombre      | Yes      | 200 characters   |
+| Descripción | No       | 1,000 characters |
 
-Spaces at the start and end are removed and don't count. Most emoji count as 2 characters. Only the description can have tabs and line breaks. Two products can't have the same SKU, and `ABC-1` is the same as `abc-1`.
+Spaces at the start and end are removed and don't count. Most emoji count as 2 characters. Only the description can have tabs and line breaks. Two products can't have the same code, and `ABC-1` is the same as `abc-1`.
 
 An error in a field is shown below it. The other messages are:
 
-| Message                                                                                                              | Meaning and what to do                                                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| “Drill” was added.                                                                                                   | The product was saved. If the list can't be loaded, only the list failed: press "Try again".                                                                              |
-| The product may or may not have been saved. You can save again: a SKU can't be repeated, so it won't be added twice. | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and save again, or press "Cancel" to load the list again. |
-| A product with this SKU already exists. Your earlier attempt may have saved it.                                      | It follows the previous message. Press "Cancel" and look for the product in the list.                                                                                     |
-| The product was not saved. Check the values and try again.                                                           | The API rejected the product without naming a field. If the values are right, look at the API's answer in the browser's developer tools.                                  |
+| Message                                                                                                                        | Meaning and what to do                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Se agregó “Drill”.                                                                                                             | The product was saved. If the list can't be loaded, only the list failed: press "Probar de nuevo".                                                                          |
+| No sabemos si el producto se guardó. Podés guardar de nuevo: como el código no se puede repetir, no se va a agregar dos veces. | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and save again, or press "Cancelar" to load the list again. |
+| Ya hay un producto con este código. Puede que se haya guardado en tu intento anterior.                                         | It follows the previous message. Press "Cancelar" and look for the product in the list.                                                                                     |
+| El producto no se guardó. Revisá los datos y probá de nuevo.                                                                   | The API rejected the product without naming a field. If the values are right, look at the API's answer in the browser's developer tools.                                    |
 
 ## Edit a product
 
-Select the product's name and press "Edit", below its description. The form opens above the list with the values that are saved now, which can be newer than the ones in the list. The fields, their rules and "Save" and "Cancel" work as in [Add a product](#add-a-product). The total quantity can't be changed here. While a form is open, every button that opens another one is hidden.
+Select the product's name and press "Editar", below its description. The form opens above the list with the values that are saved now, which can be newer than the ones in the list. The fields, their rules and "Guardar" and "Cancelar" work as in [Add a product](#add-a-product). The total quantity can't be changed here. While a form is open, every button that opens another one is hidden.
 
-The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their SKU, name and description.
+The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their code, name and description.
 
-| Message                                                              | Meaning and what to do                                                                                                                   |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| The product could not be loaded.                                     | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Try again".   |
-| This product no longer exists.                                       | It was deleted. Press "Cancel" to load the list again.                                                                                   |
-| “Drill” was saved.                                                   | The changes were saved. If the list can't be loaded, only the list failed: press "Try again".                                            |
-| The changes may or may not have been saved. You can save them again. | The API failed, or gave no valid answer within 5 seconds. Check the API and save again, or press "Cancel" to load the list again.        |
-| This product no longer exists, so the changes can't be saved.        | It was deleted while the form was open. Copy what you need, and press "Cancel" to load the list again.                                   |
-| The changes were not saved. Check the values and try again.          | The API rejected the changes without naming a field. If the values are right, look at the API's answer in the browser's developer tools. |
+| Message                                                               | Meaning and what to do                                                                                                                       |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| No se pudo cargar el producto.                                        | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Probar de nuevo". |
+| Este producto ya no existe.                                           | It was deleted. Press "Cancelar" to load the list again.                                                                                     |
+| Se guardaron los cambios de “Drill”.                                  | The changes were saved. If the list can't be loaded, only the list failed: press "Probar de nuevo".                                          |
+| No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.    | The API failed, or gave no valid answer within 5 seconds. Check the API and save again, or press "Cancelar" to load the list again.          |
+| Este producto ya no existe, así que no se pueden guardar los cambios. | It was deleted while the form was open. Copy what you need, and press "Cancelar" to load the list again.                                     |
+| Los cambios no se guardaron. Revisá los datos y probá de nuevo.       | The API rejected the changes without naming a field. If the values are right, look at the API's answer in the browser's developer tools.     |
 
 ## Delete a product
 
-1. Select the product's name and press "Delete", next to "Edit". A panel opens above the list and asks you to confirm.
-2. Press "Delete" in the panel. The panel closes, a message confirms it, and the list loads again without the product. "Cancel" closes the panel and deletes nothing.
+1. Select the product's name and press "Borrar", next to "Editar". A panel opens above the list and asks you to confirm.
+2. Press "Borrar" in the panel. The panel closes, a message confirms it, and the list loads again without the product. "Cancelar" closes the panel and deletes nothing.
 
 This can't be undone. Only a product without inventory entries can be deleted, and entries with quantity 0 also count. While the panel is open, every button that opens a form is hidden.
 
-| Message                                                                                             | Meaning and what to do                                                                                                                                                              |
-| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| “Drill” was deleted.                                                                                | If the list can't be loaded, only the list failed: press "Try again".                                                                                                               |
-| “Drill” no longer exists.                                                                           | It was already deleted, by someone else or by your earlier attempt. There is nothing to do.                                                                                         |
-| This product can't be deleted because it has inventory entries. Entries with quantity 0 also count. | Nothing was deleted. Press "Cancel" to load the list again.                                                                                                                         |
-| The product may or may not have been deleted. You can try again.                                    | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Delete" again, or press "Cancel" to load the list again. |
-| The product was not deleted.                                                                        | The API rejected the request. Look at its answer in the browser's developer tools.                                                                                                  |
+| Message                                                                                        | Meaning and what to do                                                                                                                                                                |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Se borró “Drill”.                                                                              | If the list can't be loaded, only the list failed: press "Probar de nuevo".                                                                                                           |
+| “Drill” ya no existe.                                                                          | It was already deleted, by someone else or by your earlier attempt. There is nothing to do.                                                                                           |
+| Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan. | Nothing was deleted. Press "Cancelar" to load the list again.                                                                                                                         |
+| No sabemos si el producto se borró. Podés probar de nuevo.                                     | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Borrar" again, or press "Cancelar" to load the list again. |
+| El producto no se borró.                                                                       | The API rejected the request. Look at its answer in the browser's developer tools.                                                                                                    |
 
 ## Manage the entries of a product
 
-An entry is a batch, a variant or a unit of a product, with its own quantity, cost and price. Select the product's name to see its entries.
+An entry, "lote" on the screen, is a batch, a variant or a unit of a product, with its own quantity, cost and price. Select the product's name to see its entries.
 
-- **Add:** press "Add entry", fill in the form above the list and press "Save".
-- **Edit:** press "Edit" in the row of the entry. The form opens with the values that are saved now. The last save wins, without a warning.
-- **Delete:** press "Delete" in the row of the entry, check its values, and press "Delete" in the panel. This can't be undone.
+- **Add:** press "Agregar lote", fill in the form above the list and press "Guardar".
+- **Edit:** press "Editar" in the row of the entry. The form opens with the values that are saved now. The last save wins, without a warning.
+- **Delete:** press "Borrar" in the row of the entry, check its values, and press "Borrar" in the panel. This can't be undone.
 
-Then the product stays open, a message next to "Add entry" confirms the change, and the total is loaded again. An entry that was added or changed is highlighted, on the page where it is now. If the product was closed meanwhile, the message is above the list. "Cancel" closes the form without asking, and what you typed is lost.
+Then the product stays open, a message next to "Agregar lote" confirms the change, and the total is loaded again. An entry that was added or changed is highlighted, on the page where it is now. If the product was closed meanwhile, the message is above the list. "Cancelar" closes the form without asking, and what you typed is lost.
 
-| Field          | Required | Rule                                                                                  |
-| -------------- | -------- | ------------------------------------------------------------------------------------- |
-| Quantity       | Yes      | Whole number from 0 to 2147483647. With a serial number, only 0 or 1                  |
-| Cost per unit  | Yes      | From 0 to 9999999999.99, with at most 2 decimals                                      |
-| Price per unit | Yes      | As the cost                                                                           |
-| Expiry date    | No       | A complete date from the year 1900 to 9999. It can be in the past                     |
-| Serial number  | No       | 100 characters. It can't be repeated in the product, and `SN-1` is the same as `sn-1` |
-| Location       | No       | 100 characters                                                                        |
+| Field             | Required | Rule                                                                                  |
+| ----------------- | -------- | ------------------------------------------------------------------------------------- |
+| Cantidad          | Yes      | Whole number from 0 to 2147483647. With a serial number, only 0 or 1                  |
+| Costo por unidad  | Yes      | From 0 to 9999999999.99, with at most 2 decimals                                      |
+| Precio por unidad | Yes      | As the cost                                                                           |
+| Vencimiento       | No       | Day, month and year, from 1900 to 9999. It can be in the past                         |
+| Número de serie   | No       | 100 characters. It can't be repeated in the product, and `SN-1` is the same as `sn-1` |
+| Ubicación         | No       | 100 characters                                                                        |
 
-In the cost and the price, a comma and a point both mean decimals, whatever the language of the browser: `12,50` and `12.50` are the same. Thousands separators are never accepted, so write `1250`, not `1.250` or `1,250`. An amount copied from the list can have them.
+In the cost and the price, a comma and a point both mean decimals: `12,50` and `12.50` are the same. Neither "$" nor thousands separators are accepted, so write `1250`, not `$ 1250`, `1.250` or `1,250`. An amount copied from the list has "$", and can have separators.
+
+The expiry date is a text field, and always day, month and year. `31/12/2026`, `5/1/2027`, `05-01-2027`, `05.01.2027` and `05012027` are accepted. A year with 2 digits, another order such as `2027-01-05`, and a date that doesn't exist are rejected.
 
 An entry with quantity 0 stays in the list, keeps its serial number, and prevents the deletion of its product.
 
 An error in a field is shown below it. The other messages are:
 
-| Message                                                                                                                                             | Meaning and what to do                                                                                                                                                                                                                                              |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The entry was added to “Drill”. / The entry of “Drill” was saved. / The entry of “Drill” was deleted.                                               | The change was saved. If the total or the entries can't be loaded, only that failed: press "Try again".                                                                                                                                                             |
-| The entry could not be loaded.                                                                                                                      | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Try again".                                                                                                                              |
-| This entry no longer exists. / This product no longer exists.                                                                                       | It was deleted before the form opened. Press "Cancel" to load the entries and the total again.                                                                                                                                                                      |
-| This entry of “Drill” no longer exists. / “Drill” no longer exists.                                                                                 | It was already deleted, by someone else or by your earlier attempt. There is nothing to do.                                                                                                                                                                         |
-| This entry no longer exists, so the values can't be saved. / This product no longer exists, so the values can't be saved.                           | It was deleted while the form was open. Copy what you need, and press "Cancel".                                                                                                                                                                                     |
-| The entry may or may not have been added. Saving again can add it twice. Check the entries of the product first.                                    | There was no clear answer from the API, and the entry has no serial number. If the product is open, its entries and total are loaded again: look for the entry there. If it is there, press "Cancel". If the API was slow, reload the page to see the final result. |
-| The entry may or may not have been added. You can save again: with the same serial number, it won't be added twice.                                 | There was no clear answer from the API. Check the API and save again.                                                                                                                                                                                               |
-| This product already has an entry with this serial number. Your earlier attempt may have saved it.                                                  | It follows the previous message. Press "Cancel" and look for the entry.                                                                                                                                                                                             |
-| The changes may or may not have been saved. You can save them again. / The entry may or may not have been deleted. You can try again.               | There was no clear answer from the API. Check the API and try again, or press "Cancel" to load the entries and the total again.                                                                                                                                     |
-| The entry was not saved. Check the values and try again. / The changes were not saved. Check the values and try again. / The entry was not deleted. | The API rejected the request without naming a field. Look at its answer in the browser's developer tools.                                                                                                                                                           |
+| Message                                                                                                                                           | Meaning and what to do                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Se agregó el lote a “Drill”. / Se guardaron los cambios del lote de “Drill”. / Se borró el lote de “Drill”.                                       | The change was saved. If the total or the entries can't be loaded, only that failed: press "Probar de nuevo".                                                                                                                                                         |
+| No se pudo cargar el lote.                                                                                                                        | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Probar de nuevo".                                                                                                                          |
+| Este lote ya no existe. / Este producto ya no existe.                                                                                             | It was deleted before the form opened. Press "Cancelar" to load the entries and the total again.                                                                                                                                                                      |
+| Este lote de “Drill” ya no existe. / “Drill” ya no existe.                                                                                        | It was already deleted, by someone else or by your earlier attempt. There is nothing to do.                                                                                                                                                                           |
+| Este lote ya no existe, así que no se pueden guardar los cambios. / Este producto ya no existe, así que no se puede guardar el lote.              | It was deleted while the form was open. Copy what you need, and press "Cancelar".                                                                                                                                                                                     |
+| No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.                            | There was no clear answer from the API, and the entry has no serial number. If the product is open, its entries and total are loaded again: look for the entry there. If it is there, press "Cancelar". If the API was slow, reload the page to see the final result. |
+| No sabemos si el lote se agregó. Podés guardar de nuevo: con el mismo número de serie, no se va a agregar dos veces.                              | There was no clear answer from the API. Check the API and save again.                                                                                                                                                                                                 |
+| Este producto ya tiene un lote con este número de serie. Puede que se haya guardado en tu intento anterior.                                       | It follows the previous message. Press "Cancelar" and look for the entry.                                                                                                                                                                                             |
+| No sabemos si los cambios se guardaron. Podés guardarlos de nuevo. / No sabemos si el lote se borró. Podés probar de nuevo.                       | There was no clear answer from the API. Check the API and try again, or press "Cancelar" to load the entries and the total again.                                                                                                                                     |
+| El lote no se guardó. Revisá los datos y probá de nuevo. / Los cambios no se guardaron. Revisá los datos y probá de nuevo. / El lote no se borró. | The API rejected the request without naming a field. Look at its answer in the browser's developer tools.                                                                                                                                                             |
 
 ## Settings
 
