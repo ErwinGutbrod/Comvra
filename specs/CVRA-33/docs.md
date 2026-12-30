@@ -25,7 +25,7 @@ The app is now called COMVRA. The old name, "Convra", was a typing error.
 - **Migration:** there is no new one. The existing one keeps its id and its file names, so a database that already has it isn't changed.
 - **Volume:** Compose names it after the project, so the new one is `comvra_database-data`.
 - **Tests:** `products.e2e.ts` checks the page title and the main heading, and `ApiTests` checks the title of the OpenAPI document.
-- **What keeps the old name:** the key of the Confluence space, the files of earlier stories in `specs/`, the guide for moving a computer and the line of the README that links to it, and, until it is renamed, the GitHub repository. `main` keeps it until the next release.
+- **What keeps the old name:** the key of the Confluence space, the files of earlier stories in `specs/`, the guide for moving a computer and the line of the README that links to it. `main` keeps it until the next release.
 
 ### Rules for later stories
 
@@ -34,7 +34,7 @@ The app is now called COMVRA. The old name, "Convra", was a typing error.
 | All | Write `COMVRA` in text, `Comvra` in .NET names, and `comvra` where lowercase is needed, such as Docker, Kubernetes, npm and the database |
 | All | Don't change the id or the file names of a migration that is already in develop, also in a rename |
 | All that write in Confluence | The space is called COMVRA, but its key and its addresses keep `Convra`. Don't "correct" them |
-| All that link to GitHub | Before the repository is renamed, use its old address. Afterwards, use the new one in new links. The old links redirect |
+| All that link to GitHub | Use the new address, `https://github.com/ErwinGutbrod/Comvra`, in new links. The old links redirect |
 | All | **Never create a GitHub repository with the old name.** It would break the redirects |
 | All that change the title or the main heading | Correct the check in `products.e2e.ts` |
 | Any that renames something again | Search with `git grep -i` and `git ls-files`. Besides `backend/`, the names are in `compose.yaml`, `deploy/`, `.github/workflows/ci.yml`, `frontend/e2e/` and the guides |
@@ -47,7 +47,7 @@ A developer with the old version follows [Move to the new name](../../docs/renam
 
 ## Known limits
 
-- **Tested on Linux.** At the time of this draft, nothing was tested on Windows. The human checks it before the merge, with the list at the end of the [spec](spec.md#what-the-human-checks-on-windows-before-merging). Add the result when publishing.
+- **Tested on Linux and Windows.** On 2026-12-30 (UTC), the human reported that the checks on Windows passed, with one correction: step 6 of the guide couldn't delete the old volume and images while an old container was left. The guide now removes it first.
 - The old data isn't copied to the new database.
 - No check on GitHub tests `deploy/`. The tester created a cluster by hand; see its limits in the [test report](test-report.md#limits).
 - INPI was searched on 2026-12-29, and COMVRA didn't appear. That is a first look, not a legal check.
@@ -67,7 +67,7 @@ All 23 pages of the space were read on 2026-12-29. Publish only after the merge,
 | 1 | Erwin, just before the merge | Renames the Confluence space and the Jira project to COMVRA. **Only the names:** the keys `Convra` and `CVRA` stay |
 | 2 | Erwin | Merges PR #18 |
 | 3 | doc-writer | Confirms the merge, edits the pages below, checks them, and moves CVRA-33 to Finalizada |
-| 4 | Erwin, last | Renames the GitHub repository to `Comvra`, with no session working. Then follows [the spec](spec.md#what-only-erwin-can-rename) |
+| Done | Erwin, before the merge | Renamed the GitHub repository to `Comvra`, earlier than the spec planned. The old addresses redirect, and the cloud session could still read and push with the old name |
 
 ### How to edit
 

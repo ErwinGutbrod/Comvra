@@ -94,10 +94,11 @@ Run `docker compose --profile app up -d --build --wait`. Then open `http://local
 
 Open the app in each way that you use. The browser tab and the heading must say COMVRA, and you must be able to add a product.
 
-**After these commands, the old data can't be recovered:**
+**After these commands, the old data can't be recovered.** Run them in this order, because Docker doesn't delete a volume or an image while a container uses it, even a stopped one:
 
 | Task | Command |
 |---|---|
+| Remove the old containers that are left | `docker compose -p convra --profile app down --remove-orphans` |
 | Delete the old database, **deletes data** | `docker volume rm convra_database-data` |
 | Delete the old cluster, if you made one, **deletes data** | `k3d cluster delete convra` |
 | Delete the old images | `docker image rm convra-api convra-migrations convra-web` |
@@ -106,5 +107,6 @@ Open the app in each way that you use. The browser tab and the heading must say 
 
 ## Solve problems
 
+- **Step 6 says that a volume or an image is in use:** an old container is left. Run `docker ps -a --filter name=convra` to see its name, and `docker rm -f <name>` to remove it. Then repeat the command that failed.
 - **"Port is already allocated":** the old version still runs. Repeat step 2, and then start again.
 - **You need to go back to a branch with the old name:** first run `docker compose -p comvra --profile app down` and, if you made the new cluster, `k3d cluster stop comvra`. The old names and the old data return, if you didn't do step 6.
