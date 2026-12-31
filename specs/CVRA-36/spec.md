@@ -159,7 +159,7 @@ General:
 - **`frontend/README.md`:** the fields of products and lotes.
 
 ## Open questions
-Waiting for the human's answers.
+Answered with the recommendations below; approved by the human on 2026-12-31.
 
 1. **Can the measure of a product change?**
    - **Recommended: only without lotes, and the price is written again.** Quantities, costs and prices never get a wrong meaning. Consequence: to correct a product with lotes, the owner deletes them, also the used-up ones, and loses their costs; or adds another product.

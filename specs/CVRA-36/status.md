@@ -1,7 +1,7 @@
 # CVRA-36 status
 
-Phase: spec waiting for approval. The human answers the six open questions of [spec.md](spec.md#open-questions); each one has a recommendation. The plan starts after that.
+Phase: plan. The architect writes [plan.md](plan.md) from the approved [spec.md](spec.md).
 
 Approvals:
-- Spec: not yet.
+- Spec: approved by the human on 2026-12-31, with the recommended answers to the six open questions, and pushes from the cloud session to this branch.
 - Plan: not yet.
