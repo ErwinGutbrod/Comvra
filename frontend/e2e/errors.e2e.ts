@@ -45,7 +45,6 @@ test('the API stops, and starts again', async ({ page, request, api }) => {
     await button(page, 'Agregar lote a “Drill”').click();
     await page.getByLabel('Cantidad (obligatoria)').fill('1');
     await page.getByLabel('Costo por unidad (obligatorio)').fill('5');
-    await page.getByLabel('Precio por unidad (obligatorio)').fill('9.99');
     await page.getByLabel('Número de serie (opcional)').fill('SN-1');
     await button(page, 'Guardar').click();
     const warning =
@@ -53,7 +52,6 @@ test('the API stops, and starts again', async ({ page, request, api }) => {
     await expect(message(page, warning)).toBeVisible();
     await expect(page.getByLabel('Cantidad (obligatoria)')).toHaveValue('1');
     await expect(page.getByLabel('Costo por unidad (obligatorio)')).toHaveValue('5');
-    await expect(page.getByLabel('Precio por unidad (obligatorio)')).toHaveValue('9.99');
     await expect(page.getByLabel('Número de serie (opcional)')).toHaveValue('SN-1');
     await button(page, 'Cancelar').click();
   });
@@ -75,6 +73,7 @@ test('the API stops, and starts again', async ({ page, request, api }) => {
     await page.getByLabel('Código (obligatorio)').fill('SA-1');
     await page.getByLabel('Nombre (obligatorio)').fill('Saw');
     await page.getByLabel('Descripción (opcional)').fill('For wood');
+    await page.getByLabel('Precio de venta (opcional)').fill('9.99');
     await button(page, 'Guardar').click();
     const warning =
       'No sabemos si el producto se guardó. Podés guardar de nuevo: como el código no se puede repetir, no se va a agregar dos veces.';
@@ -84,16 +83,26 @@ test('the API stops, and starts again', async ({ page, request, api }) => {
   await test.step('start the API, and load the products again', async () => {
     api.start();
     await button(page, 'Probar de nuevo').click();
-    await expect(page.getByRole('cell')).toHaveText(['DR-1', 'Drill', '1']);
+    await expect(page.getByRole('cell')).toHaveText(['DR-1', 'Drill', 'Sin precio', '1']);
   });
 
   await test.step('save what was typed', async () => {
     await expect(page.getByLabel('Código (obligatorio)')).toHaveValue('SA-1');
     await expect(page.getByLabel('Nombre (obligatorio)')).toHaveValue('Saw');
     await expect(page.getByLabel('Descripción (opcional)')).toHaveValue('For wood');
+    await expect(page.getByLabel('Precio de venta (opcional)')).toHaveValue('9.99');
     await button(page, 'Guardar').click();
     await expect(message(page, 'Se agregó “Saw”.')).toBeVisible();
-    await expect(page.getByRole('cell')).toHaveText(['DR-1', 'Drill', '1', 'SA-1', 'Saw', '0']);
+    await expect(page.getByRole('cell')).toHaveText([
+      'DR-1',
+      'Drill',
+      'Sin precio',
+      '1',
+      'SA-1',
+      'Saw',
+      '$ 9,99',
+      '0',
+    ]);
   });
 });
 
@@ -113,7 +122,6 @@ test("the API doesn't answer in 5 seconds", async ({ page, request }) => {
     await button(page, 'Agregar lote a “Drill”').click();
     await page.getByLabel('Cantidad (obligatoria)').fill('3');
     await page.getByLabel('Costo por unidad (obligatorio)').fill('5');
-    await page.getByLabel('Precio por unidad (obligatorio)').fill('9.99');
     await button(page, 'Guardar').click();
     const warning =
       'No sabemos si el lote se agregó. Si guardás de nuevo, puede quedar repetido. Primero fijate en los lotes del producto.';
@@ -122,8 +130,8 @@ test("the API doesn't answer in 5 seconds", async ({ page, request }) => {
 
   await test.step('see the entry that was added, next to what was typed', async () => {
     const cells = entriesOfDrill(page).getByRole('cell');
-    await expect(cells).toHaveText(['3', '$ 5,00', '$ 9,99', '-', '-', '-']);
-    await expect(productRow(page, 'DR-1 Drill 3')).toBeVisible();
+    await expect(cells).toHaveText(['3', '$ 5,00', '-', '-', '-']);
+    await expect(productRow(page, 'DR-1 Drill Sin precio 3')).toBeVisible();
     await expect(page.getByLabel('Cantidad (obligatoria)')).toHaveValue('3');
   });
 });

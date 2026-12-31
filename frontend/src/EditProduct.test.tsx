@@ -20,8 +20,22 @@ afterEach(() => {
 });
 
 // The list has old values.
-const inList = { id: 46, sku: 'OLD', name: 'Drill', description: 'Old', totalQuantity: 1 };
-const saved = { id: 46, sku: 'AB-1', name: 'Big drill', description: null, totalQuantity: 12 };
+const inList = {
+  id: 46,
+  sku: 'OLD',
+  name: 'Drill',
+  description: 'Old',
+  price: 10,
+  totalQuantity: 1,
+};
+const saved = {
+  id: 46,
+  sku: 'AB-1',
+  name: 'Big drill',
+  description: null,
+  price: 1250,
+  totalQuantity: 12,
+};
 const loading = 'Cargando el producto…';
 const failed = 'No se pudo cargar el producto.';
 const gone = 'Este producto ya no existe.';
@@ -58,7 +72,7 @@ describe('EditProduct', () => {
     expect(title().textContent).toBe('Editar “Big drill”');
     screen.getByRole('form', { name: 'Editar “Big drill”' });
     const fields = screen.getAllByRole<HTMLInputElement>('textbox');
-    expect(fields.map((field) => field.value)).toEqual(['AB-1', 'Big drill', '']);
+    expect(fields.map((field) => field.value)).toEqual(['AB-1', 'Big drill', '', '1250,00']);
     expect(document.activeElement).toBe(fields[0]);
     expect(announce.mock.calls).toEqual([[loading]]);
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/products/46', expect.anything());
@@ -66,6 +80,31 @@ describe('EditProduct', () => {
     await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
+
+  it.each([
+    [null, ''],
+    [0, '0,00'],
+    [1250, '1250,00'],
+    [9999999999.99, '9999999999,99'],
+  ])(
+    'shows the price %s to edit, and keeps it after saving without changes',
+    async (price, text) => {
+      fetchMock.mockImplementation(async () => json({ ...saved, price }));
+      await open();
+      expect(screen.getByLabelText<HTMLInputElement>('Precio de venta (opcional)').value).toBe(
+        text,
+      );
+      await click('Guardar');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(fetchMock.mock.calls[1][1]!.body as string)).toEqual({
+        sku: 'AB-1',
+        name: 'Big drill',
+        description: null,
+        price,
+      });
+      expect(onSaved).toHaveBeenCalledExactlyOnceWith({ ...saved, price });
+    },
+  );
 
   it('cancels the request when it is closed while waiting', async () => {
     fetchMock.mockImplementation(neverAnswer);

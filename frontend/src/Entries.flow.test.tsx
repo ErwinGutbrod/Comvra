@@ -24,6 +24,7 @@ const product = (id: number, values: Partial<Product> = {}): Product => ({
   sku: `SKU-${id}`,
   name: `Product ${id}`,
   description: null,
+  price: null,
   totalQuantity: 0,
   ...values,
 });
@@ -34,7 +35,6 @@ const entry = (id: number, values: Partial<Entry> = {}): Entry => ({
   id,
   quantity: 5,
   cost: 1,
-  price: 2,
   expiryDate: null,
   serialNumber: null,
   location: `Shelf ${id}`,
@@ -130,7 +130,6 @@ async function start(newAnswers: Record<string, Reply[]>, open = 'Drill') {
 async function fill() {
   await type(/^Cantidad/, '3');
   await type(/^Costo/, '12,50');
-  await type(/^Precio/, '20');
 }
 
 async function add() {
@@ -192,7 +191,7 @@ describe('adding an entry', () => {
     expect(totalOf('Drill')).toBe('4.008');
     expect(totalOf('Hammer')).toBe('8');
     region('Lotes de Drill').getByText('Página 2 de 3');
-    expect(newRows()).toEqual(['3$\u00A01,00$\u00A02,00--Shelf 46EditarBorrar']);
+    expect(newRows()).toEqual(['3$\u00A01,00--Shelf 46EditarBorrar']);
     expect(isOpen('Drill')).toBe(true);
     expect(document.activeElement).toBe(button(addToDrill));
     // The row isn't scrolled into view.
@@ -208,7 +207,7 @@ describe('adding an entry', () => {
   });
 
   it('works in a product without entries, and shows its values as in the list', async () => {
-    const values = { quantity: 0, cost: 0, price: 0, location: null };
+    const values = { quantity: 0, cost: 0, location: null };
     await start({
       [entries()]: [list([])],
       [create]: [() => json(entry(1, values), 201)],
@@ -217,8 +216,8 @@ describe('adding an entry', () => {
     });
     screen.getAllByText('Este producto no tiene lotes.');
     await add();
-    expect(newRows()).toEqual(['0$\u00A00,00$\u00A00,00---EditarBorrar']);
-    button('Editar lote: cantidad 0, costo $\u00A00,00, precio $\u00A00,00');
+    expect(newRows()).toEqual(['0$\u00A00,00---EditarBorrar']);
+    button('Editar lote: cantidad 0, costo $\u00A00,00');
   });
 
   it('announces the same message for the next entry', async () => {
@@ -287,7 +286,7 @@ describe('editing an entry', () => {
     });
     const statuses = recordStatus();
     const values =
-      'cantidad 5, costo $\u00A01,00, precio $\u00A02,00, vencimiento 31/12/2026, número de serie SN-1, ubicación <b>Shelf</b>';
+      'cantidad 5, costo $\u00A01,00, vencimiento 31/12/2026, número de serie SN-1, ubicación <b>Shelf</b>';
     button(`Borrar lote: ${values}`);
     await click(`Editar lote: ${values}`);
     expect(heading()).toBe('Editar lote de “Drill”');
@@ -298,7 +297,7 @@ describe('editing an entry', () => {
     await click('Guardar');
     expectMessage(wasSaved, 'in the product');
     expect(document.activeElement).toBe(button(addToDrill));
-    expect(newRows()).toEqual(['0$\u00A01,00$\u00A02,0031/12/2026SN-1Shelf BEditarBorrar']);
+    expect(newRows()).toEqual(['0$\u00A01,0031/12/2026SN-1Shelf BEditarBorrar']);
     expect(statuses).toEqual(['Cargando el lote…', '', 'Guardando…', wasSaved]);
     expect(requests()).toEqual([one('GET'), one('PUT'), readProduct(), `${entries()}&pageOf=1`]);
   });

@@ -23,12 +23,6 @@ export const entryColumns: Column[] = [
     text: ({ cost }) => formatMoney(cost),
   },
   {
-    title: 'Precio',
-    headerClass: 'number',
-    cellClass: 'number',
-    text: ({ price }) => formatMoney(price),
-  },
-  {
     title: 'Vencimiento',
     cellClass: 'date',
     text: ({ expiryDate }) => (expiryDate ? formatDate(expiryDate) : ''),

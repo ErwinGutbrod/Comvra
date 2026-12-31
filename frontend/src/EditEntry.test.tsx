@@ -18,12 +18,18 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = { id: 1, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const product = {
+  id: 1,
+  sku: 'AB-1',
+  name: 'Drill',
+  description: null,
+  price: null,
+  totalQuantity: 0,
+};
 const saved = {
   id: 46,
   quantity: 7,
   cost: 1,
-  price: 2,
   expiryDate: null,
   serialNumber: null,
   location: 'Shelf B',

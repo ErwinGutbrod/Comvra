@@ -8,12 +8,12 @@ public class EntryRequestTests
 {
     private const string OneUnit = "Si hay número de serie, la cantidad solo puede ser 0 o 1.";
 
-    private static readonly EntryRequest Valid = new() { Quantity = 1, Cost = 1, Price = 2 };
+    private static readonly EntryRequest Valid = new() { Quantity = 1, Cost = 1 };
 
     [Fact]
     public void MissingNumbers_AreRejected_AndTheOtherFieldsAreOptional()
     {
-        Assert.Equal(["Escribí una cantidad.", "Escribí un costo.", "Escribí un precio."], Validate(new EntryRequest()));
+        Assert.Equal(["Escribí una cantidad.", "Escribí un costo."], Validate(new EntryRequest()));
         Assert.Empty(Validate(Valid));
     }
 
@@ -25,27 +25,24 @@ public class EntryRequestTests
     public void AQuantity_IsZeroOrMore(int quantity, params string[] expected) =>
         Assert.Equal(expected, Validate(Valid with { Quantity = quantity }));
 
-    // Each amount gives only the first error.
+    // It gives only the first error.
     [Theory]
-    [InlineData("-0.01", "El {0} no puede ser menor que 0.")]
-    [InlineData("-0.001", "El {0} no puede ser menor que 0.")]
+    [InlineData("-0.01", "El costo no puede ser menor que 0.")]
+    [InlineData("-0.001", "El costo no puede ser menor que 0.")]
     [InlineData("0")]
     [InlineData("0.01")]
     [InlineData("12.5")]
     [InlineData("12.500")]
-    [InlineData("12.505", "El {0} puede tener 2 decimales como máximo.")]
-    [InlineData("0.001", "El {0} puede tener 2 decimales como máximo.")]
+    [InlineData("12.505", "El costo puede tener 2 decimales como máximo.")]
+    [InlineData("0.001", "El costo puede tener 2 decimales como máximo.")]
     [InlineData("9999999999.99")]
     [InlineData("9999999999.990")]
-    [InlineData("9999999999.991", "El {0} no puede ser mayor que 9.999.999.999,99 pesos.")]
-    [InlineData("10000000000", "El {0} no puede ser mayor que 9.999.999.999,99 pesos.")]
-    public void Amounts_HaveLimits_AndTwoDecimals(string text, params string[] expected)
+    [InlineData("9999999999.991", "El costo no puede ser mayor que 9.999.999.999,99 pesos.")]
+    [InlineData("10000000000", "El costo no puede ser mayor que 9.999.999.999,99 pesos.")]
+    public void ACost_HasLimits_AndTwoDecimals(string text, params string[] expected)
     {
         var amount = decimal.Parse(text, CultureInfo.InvariantCulture);
-        Assert.Equal(
-            expected.Select(error => error.Replace("{0}", "costo")), Validate(Valid with { Cost = amount }));
-        Assert.Equal(
-            expected.Select(error => error.Replace("{0}", "precio")), Validate(Valid with { Price = amount }));
+        Assert.Equal(expected, Validate(Valid with { Cost = amount }));
     }
 
     [Theory]
@@ -133,7 +130,7 @@ public class EntryRequestTests
         });
 
         Assert.Equal(
-            ["Quantity", "Cost", "Price", "ExpiryDate", "SerialNumber", "Location"],
+            ["Quantity", "Cost", "ExpiryDate", "SerialNumber", "Location"],
             results.Select(result => Assert.Single(result.MemberNames)));
     }
 

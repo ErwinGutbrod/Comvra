@@ -10,7 +10,7 @@ namespace Comvra.Api.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
 {
-    private const string Valid = """{"quantity":1,"cost":1,"price":2}""";
+    private const string Valid = """{"quantity":1,"cost":1}""";
 
     private readonly ApiFactory _api = database.CreateApi();
 
@@ -38,25 +38,25 @@ public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Null(response.Headers.Location);
         Assert.Equal(
-            """{"id":1,"quantity":1,"cost":12.5,"price":20,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf  A"}""",
+            """{"id":1,"quantity":1,"cost":12.5,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf  A"}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(
-            ["""{"id":1,"quantity":1,"cost":12.50,"price":20.00,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf  A"}"""],
+            ["""{"id":1,"quantity":1,"cost":12.50,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf  A"}"""],
             await GetEntriesAsync(_api, 1));
         Assert.Empty(await GetEntriesAsync(_api, 2));
     }
 
     [Theory]
-    [InlineData("""{"quantity":0,"cost":0,"price":0}""")]
-    [InlineData("""{"quantity":0,"cost":0,"price":0,"expiryDate":null,"serialNumber":null,"location":null}""")]
-    [InlineData("""{"quantity":0,"cost":0,"price":0,"serialNumber":"","location":" \n\t "}""")]
+    [InlineData("""{"quantity":0,"cost":0}""")]
+    [InlineData("""{"quantity":0,"cost":0,"expiryDate":null,"serialNumber":null,"location":null}""")]
+    [InlineData("""{"quantity":0,"cost":0,"serialNumber":"","location":" \n\t "}""")]
     public async Task OnlyTheNumbers_AreRequired_AndCanBeZero(string json)
     {
         using var response = await PostAsync(_api, 1, json);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(
-            ["""{"id":1,"quantity":0,"cost":0.00,"price":0.00,"expiryDate":null,"serialNumber":null,"location":null}"""],
+            ["""{"id":1,"quantity":0,"cost":0.00,"expiryDate":null,"serialNumber":null,"location":null}"""],
             await GetEntriesAsync(_api, 1));
     }
 
@@ -65,14 +65,14 @@ public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
     {
         var text = "<b>&amp;</b>".PadRight(100, 'a');
         using var numbers = await PostAsync(
-            _api, 1, """{"quantity":2147483647,"cost":9999999999.99,"price":12.500,"expiryDate":"9999-12-31"}""");
+            _api, 1, """{"quantity":2147483647,"cost":9999999999.99,"expiryDate":"9999-12-31"}""");
         using var texts = await PostAsync(
-            _api, 2, $$"""{"quantity":1,"cost":0.01,"price":0,"expiryDate":"1900-01-01","serialNumber":"{{text}}","location":" {{text}} "}""");
+            _api, 2, $$"""{"quantity":1,"cost":0.01,"expiryDate":"1900-01-01","serialNumber":"{{text}}","location":" {{text}} "}""");
 
         Assert.Equal(HttpStatusCode.Created, numbers.StatusCode);
         Assert.Equal(HttpStatusCode.Created, texts.StatusCode);
         Assert.Equal(
-            ["""{"id":1,"quantity":2147483647,"cost":9999999999.99,"price":12.50,"expiryDate":"9999-12-31","serialNumber":null,"location":null}"""],
+            ["""{"id":1,"quantity":2147483647,"cost":9999999999.99,"expiryDate":"9999-12-31","serialNumber":null,"location":null}"""],
             await GetEntriesAsync(_api, 1));
         var saved = JsonElement.Parse(Assert.Single(await GetEntriesAsync(_api, 2)));
         Assert.Equal(0.01m, saved.GetProperty("cost").GetDecimal());
@@ -81,10 +81,28 @@ public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(text, saved.GetProperty("location").GetString());
     }
 
+    // The price is of the product. An unknown field is ignored, whatever its type.
+    [Theory]
+    [InlineData("5")]
+    [InlineData("-1")]
+    [InlineData("null")]
+    [InlineData("\"abc\"")]
+    [InlineData("{}")]
+    public async Task APrice_IsIgnored(string price)
+    {
+        using var response = await PostAsync(_api, 1, $$"""{"quantity":1,"cost":1.25,"price":{{price}}}""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var expected = """{"id":1,"quantity":1,"cost":1.25,"expiryDate":null,"serialNumber":null,"location":null}""";
+        Assert.Equal(expected, await response.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal([expected], await GetEntriesAsync(_api, 1));
+        Assert.All(await GetProductsAsync(_api), product => Assert.Null(product.Price));
+    }
+
     [Fact]
     public async Task ABlankSerialNumber_DoesNotLimitTheQuantity()
     {
-        using var response = await PostAsync(_api, 1, """{"quantity":2,"cost":1,"price":1,"serialNumber":" "}""");
+        using var response = await PostAsync(_api, 1, """{"quantity":2,"cost":1,"serialNumber":" "}""");
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
@@ -93,7 +111,7 @@ public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
     {
         foreach (var expected in new[] { 2_000_000_000L, 4_000_000_000L })
         {
-            using var response = await PostAsync(_api, 1, """{"quantity":2000000000,"cost":1,"price":2}""");
+            using var response = await PostAsync(_api, 1, """{"quantity":2000000000,"cost":1}""");
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             Assert.Equal(expected, await GetTotalAsync(_api, 1));
         }
@@ -109,7 +127,7 @@ public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
         using var api = database.CreateApi(environment: environment);
         // Quantity 0: a used unit keeps its serial number.
         using var first = await PostAsync(
-            api, 1, """{"quantity":0,"cost":1,"price":2,"serialNumber":"ABC-1"}""");
+            api, 1, """{"quantity":0,"cost":1,"serialNumber":"ABC-1"}""");
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
 
         foreach (var serialNumber in new[] { "ABC-1", "abc-1", " abc-1 " })
@@ -267,7 +285,7 @@ public sealed class AddEntryTests(DatabaseFixture database) : IAsyncLifetime
     }
 
     private static string WithSerialNumber(string serialNumber) =>
-        JsonSerializer.Serialize(new { quantity = 1, cost = 1, price = 2, serialNumber });
+        JsonSerializer.Serialize(new { quantity = 1, cost = 1, serialNumber });
 
     private static Task<HttpResponseMessage> PostAsync(ApiFactory api, object productId, string content) =>
         SendAsync(api, HttpMethod.Post, $"/products/{productId}/entries", content);

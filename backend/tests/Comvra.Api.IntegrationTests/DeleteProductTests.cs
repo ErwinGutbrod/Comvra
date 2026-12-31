@@ -56,7 +56,8 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
         using var response = await DeleteAsync(_api, 1);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
-        using var added = await SendAsync(_api, HttpMethod.Post, "/products", """{"sku":"AB-1","name":"Saw"}""");
+        using var added = await SendAsync(
+            _api, HttpMethod.Post, "/products", """{"sku":"AB-1","name":"Saw","price":null}""");
 
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
         var product = Assert.Single(await GetProductsAsync(_api));
@@ -154,7 +155,8 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
         {
             await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
 
-            var change = SendAsync(_api, HttpMethod.Put, $"/products/{id}", """{"sku":"AB-1","name":"Saw"}""");
+            var change = SendAsync(
+                _api, HttpMethod.Put, $"/products/{id}", """{"sku":"AB-1","name":"Saw","price":null}""");
             using var deleted = await DeleteAsync(_api, id);
             using var changed = await change;
 
@@ -174,7 +176,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
         await connection.OpenAsync(Cancellation);
         await using var transaction = await connection.BeginTransactionAsync(Cancellation);
         await using (var insert = new NpgsqlCommand(
-            "INSERT INTO inventory_entries (product_id, quantity, cost, price) VALUES (1, 1, 1, 1)",
+            "INSERT INTO inventory_entries (product_id, quantity, cost) VALUES (1, 1, 1)",
             connection,
             transaction))
         {

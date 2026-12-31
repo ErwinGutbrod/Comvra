@@ -18,10 +18,6 @@ public sealed record EntryRequest
     [Amount("costo")]
     public decimal? Cost { get; init; }
 
-    [Required(ErrorMessage = "Escribí un precio.")]
-    [Amount("precio")]
-    public decimal? Price { get; init; }
-
     [Range(typeof(DateOnly), "1900-01-01", "9999-12-31", ParseLimitsInInvariantCulture = true,
         ErrorMessage = "Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.")]
     public DateOnly? ExpiryDate { get; init; }

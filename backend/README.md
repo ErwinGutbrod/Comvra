@@ -58,12 +58,70 @@ The commands use the same settings as the API, including `.env`. The first time,
 To add example data, with the migrations applied, run this command:
 
 ```
-docker compose exec database psql -U comvra -c "WITH p AS (INSERT INTO products (sku, name, description) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets'), ('DEMO-2', 'Digital thermometer', NULL) ON CONFLICT DO NOTHING RETURNING id, sku) INSERT INTO inventory_entries (product_id, quantity, cost, price, expiry_date, serial_number, location) SELECT p.id, e.* FROM p CROSS JOIN (VALUES (100, 1.25, 2.50, CURRENT_DATE + 365, NULL, 'Shelf A'), (40, 1.10, 2.50, CURRENT_DATE + 30, NULL, 'Shelf B'), (1, 1234.50, 1999.99, NULL, 'SN-0001', NULL)) AS e WHERE p.sku = 'DEMO-1'"
+docker compose exec database psql -U comvra -c "WITH p AS (INSERT INTO products (sku, name, description, price) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets', 2.50), ('DEMO-2', 'Digital thermometer', NULL, NULL) ON CONFLICT DO NOTHING RETURNING id, sku) INSERT INTO inventory_entries (product_id, quantity, cost, expiry_date, serial_number, location) SELECT p.id, e.* FROM p CROSS JOIN (VALUES (100, 1.25, CURRENT_DATE + 365, NULL, 'Shelf A'), (40, 1.10, CURRENT_DATE + 30, NULL, 'Shelf B'), (1, 1234.50, NULL, 'SN-0001', NULL)) AS e WHERE p.sku = 'DEMO-1'"
 ```
 
-It prints `INSERT 0 3` and adds a product with 3 entries and a product without entries. Running it again prints `INSERT 0 0` and adds nothing.
+It prints `INSERT 0 3` and adds a product with a price and 3 entries, and a product without a price or entries. Running it again prints `INSERT 0 0` and adds nothing.
 
 Don't change a migration that is already in develop; add another one. If you change the model without adding a migration, the tests fail with a message that says so.
+
+### Keep the prices of the entries
+
+The migration `MovePriceToProducts`, of CVRA-35, gives each product one price and **deletes the price of each entry**. The price of the product is that of its last entry added, first among those with stock, and never 0. Without one, the product has no price.
+
+The start command of the full app also runs it. So if you want to keep the old prices, follow these steps **before** you apply the migration or start the full app with this version. The database must be running, and nobody must be changing data. Run the commands from the repository root; they work in PowerShell and Linux.
+
+1. See the products whose entries have different prices. After the migration, check the price of these products:
+
+   ```
+   docker compose exec database psql -U comvra -c "SELECT p.sku, p.name, string_agg(e.price || ' x ' || e.quantity, ', ' ORDER BY e.id) AS prices FROM products p JOIN inventory_entries e ON e.product_id = p.id GROUP BY p.id HAVING count(DISTINCT e.price) > 1 ORDER BY p.name"
+   ```
+
+2. Copy the database inside its container:
+
+   ```
+   docker compose exec database pg_dump -U comvra -d comvra --format custom --file /tmp/comvra.dump
+   ```
+
+3. Take the copy out, next to the repository and not inside it, so that it can't be committed:
+
+   ```
+   docker compose cp database:/tmp/comvra.dump ../comvra-before-prices.dump
+   ```
+
+4. Check the copy. The list must have 3 lines with "TABLE DATA":
+
+   ```
+   docker compose exec database pg_restore --list /tmp/comvra.dump
+   ```
+
+Never write the copy with `>`: Windows PowerShell changes the bytes, and the copy can't be read.
+
+**To go back to the old code,** first stop the API and undo the migration, from a version that has it. To stop the API of the full app and leave the database running, use its command in [Run the full app](../README.md#run-the-full-app).
+
+```
+dotnet ef database update CreateProductsAndInventoryEntries --project backend/src/Comvra.Api
+```
+
+If you have only Docker, use these commands instead. The first one builds the image from the code that you have now, which must still be the version with the migration:
+
+```
+docker compose --profile app build migrations
+docker compose --profile app run --rm migrations CreateProductsAndInventoryEntries
+```
+
+Every entry then has the price of its product, or 0 if the product has none. The old prices don't come back. **A product without entries loses its price,** because it has nowhere to keep it. A price of 0 and no price become the same: if you apply the migration again, both products have no price.
+
+**To recover the old prices,** stop the API and recover the copy. **This replaces all the data with that of the copy:**
+
+```
+docker compose cp ../comvra-before-prices.dump database:/tmp/comvra.dump
+docker compose exec database pg_restore -U comvra -d comvra --clean --if-exists --single-transaction --exit-on-error /tmp/comvra.dump
+```
+
+The copy has the old tables, so then start the old code. This version would run the migration again.
+
+These commands are for the database of daily development and the full app. The [local cluster](../deploy/README.md) has another one, and they don't copy it.
 
 ## Commands
 
@@ -90,11 +148,11 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | `http://localhost:5080/health` | 200 `{"status":"Healthy","checks":{"database":"Healthy"}}` when the database answers a query |
 | | 503 `{"status":"Unhealthy","checks":{"database":"Unhealthy"}}` after any failure, or no answer in 2 seconds |
 | `http://localhost:5080/alive` | 200 `Healthy`, as plain text, when the API is running. It doesn't check the database |
-| `http://localhost:5080/products` | 200 with a page of products and their total quantity, by name |
+| `http://localhost:5080/products` | 200 with a page of products, with their price and total quantity, by name |
 | `POST http://localhost:5080/products` | 201 with the saved product |
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 409 when a product has the same SKU, ignoring case |
-| `http://localhost:5080/products/{productId}` | 200 with the product and its total quantity |
+| `http://localhost:5080/products/{productId}` | 200 with the product, its price and its total quantity |
 | | 404 when the product doesn't exist |
 | `PUT http://localhost:5080/products/{productId}` | 200 with the saved product |
 | | 400 when a value breaks a rule, or the request can't be read |
@@ -134,17 +192,18 @@ Both lists answer with `items`, `totalCount`, which counts the items of all the 
 
 ### Add or change a product
 
-Send `POST /products` to add a product, or `PUT /products/{productId}` to change one, with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null}`:
+Send `POST /products` to add a product, or `PUT /products/{productId}` to change one, with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}`:
 
 | Field | Required | Limits |
 |---|---|---|
 | `sku` | Yes | At most 50 characters, without line breaks or other control characters |
 | `name` | Yes | At most 200 characters, without line breaks or other control characters |
 | `description` | No | At most 1,000 characters. Tabs and line breaks are the only control characters allowed |
+| `price` | Yes, but it can be null | What the customer pays per unit, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded. Null is a product without a price, which isn't the same as 0 |
 
-White space at both ends is removed before checking. Blank text is the same as a missing field. Most emoji count as 2 characters. Unknown fields are ignored.
+White space at both ends is removed before checking. Blank text is the same as a missing field. The price must be a JSON number: `"5"` is rejected. Most emoji count as 2 characters. Unknown fields are ignored.
 
-`PUT` replaces the three values, so a missing description is saved as null. The entries don't change. The last change wins, without a warning. The values are checked first: wrong values for a product that doesn't exist give 400, not 404.
+`PUT` replaces the four values, so a missing description is saved as null. A missing price is rejected, so that a program that doesn't know about it can't erase it. The entries don't change. The last change wins, without a warning. The values are checked first: wrong values for a product that doesn't exist give 400, not 404.
 
 ### Delete a product
 
@@ -152,19 +211,19 @@ Send `DELETE /products/{productId}`, without a body. Only a product without inve
 
 ### Add, change or delete an entry
 
-Send `POST /products/{productId}/entries` to add an entry, or `PUT /products/{productId}/entries/{entryId}` to change one, with the content type `application/json`, for example `{"quantity":1,"cost":12.5,"price":20,"expiryDate":"2026-12-31","serialNumber":"SN-1","location":null}`:
+Send `POST /products/{productId}/entries` to add an entry, or `PUT /products/{productId}/entries/{entryId}` to change one, with the content type `application/json`, for example `{"quantity":1,"cost":12.5,"expiryDate":"2026-12-31","serialNumber":"SN-1","location":null}`:
 
 | Field | Required | Limits |
 |---|---|---|
 | `quantity` | Yes | A whole number from 0 to 2,147,483,647. With a serial number, only 0 or 1 |
-| `cost`, `price` | Yes | Per unit, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded |
+| `cost` | Yes | Per unit, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded |
 | `expiryDate` | No | `YYYY-MM-DD`, from the year 1900 on |
 | `serialNumber` | No | At most 100 characters, without line breaks or other control characters. Unique in the product, ignoring case |
 | `location` | No | At most 100 characters, without line breaks or other control characters |
 
-Numbers must be JSON numbers: `"5"` is rejected, and so is a quantity of `1.0`. An empty text isn't a date: send null. Texts and unknown fields follow the rules of products.
+Numbers must be JSON numbers: `"5"` is rejected, and so is a quantity of `1.0`. An empty text isn't a date: send null. Texts and unknown fields follow the rules of products. An entry has no price: it is in the product, and a `price` sent here is ignored.
 
-`PUT` replaces the six values, so a missing optional field is saved as null. The last change wins, without a warning. The values are checked first: wrong values for a product or an entry that doesn't exist give 400, not 404.
+`PUT` replaces the five values, so a missing optional field is saved as null. The last change wins, without a warning. The values are checked first: wrong values for a product or an entry that doesn't exist give 400, not 404.
 
 To delete an entry, whatever its quantity, send `DELETE /products/{productId}/entries/{entryId}`, without a body. **A deleted entry can't be recovered.**
 
@@ -174,7 +233,7 @@ A 404 has the title "Product not found" or "Entry not found". An entry of anothe
 
 Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
 
-When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. A request that can't be read, such as malformed JSON, a number as the SKU, a date that doesn't exist, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
+When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. A request that can't be read, such as malformed JSON, a number as the SKU, a text as the price, a date that doesn't exist, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
 
 A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. A duplicate serial number does the same, and adding an entry to a product that doesn't exist also leaves two. A deletion blocked by entries leaves one. This is expected: the database is what detects all of them.
 

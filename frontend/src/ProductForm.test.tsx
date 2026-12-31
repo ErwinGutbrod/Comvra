@@ -19,7 +19,14 @@ afterEach(() => {
   announce.mockImplementation(() => clearStatus);
 });
 
-const product = { id: 46, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const product = {
+  id: 46,
+  sku: 'AB-1',
+  name: 'Drill',
+  description: null,
+  price: null,
+  totalQuantity: 0,
+};
 const duplicate = 'Ya hay un producto con este código.';
 const mayHaveSavedIt = `${duplicate} Puede que se haya guardado en tu intento anterior.`;
 const unknown =
@@ -86,49 +93,53 @@ const defaultTexts =
 const sku = () => screen.getByLabelText<HTMLInputElement>('Código (obligatorio)');
 const name = () => screen.getByLabelText<HTMLInputElement>('Nombre (obligatorio)');
 const description = () => screen.getByLabelText<HTMLTextAreaElement>('Descripción (opcional)');
-const fields = () => [sku(), name(), description()];
+const price = () => screen.getByLabelText<HTMLInputElement>('Precio de venta (opcional)');
+const fields = () => [sku(), name(), description(), price()];
 const button = (text: string) => screen.getByRole('button', { name: text });
 const click = (text: string) => act(async () => fireEvent.click(button(text)));
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 
 const errorOf = (field: HTMLElement) => {
-  const id = field.getAttribute('aria-describedby');
+  // The price always has a description too.
+  const ids = field.getAttribute('aria-describedby')?.split(' ') ?? [];
+  const id = ids.find((item) => item.endsWith('-error')) ?? null;
   expect(field.getAttribute('aria-invalid')).toBe(String(id !== null));
   return id && document.getElementById(id)!.textContent;
 };
 
-function open(values = { sku: 'AB-1', name: 'Drill', description: '' }) {
+function open(values = { sku: 'AB-1', name: 'Drill', description: '', price: '' }) {
   render(<ProductForm announce={announce} onSaved={onSaved} onCancel={onCancel} />);
   type(sku(), values.sku);
   type(name(), values.name);
   type(description(), values.description);
+  type(price(), values.price);
 }
 
 describe('ProductForm', () => {
   it('opens empty, with the cursor in SKU', () => {
     render(<ProductForm announce={announce} onSaved={onSaved} onCancel={onCancel} />);
-    expect(fields().map((field) => field.value)).toEqual(['', '', '']);
-    expect(fields().map(errorOf)).toEqual([null, null, null]);
+    expect(fields().map((field) => field.value)).toEqual(['', '', '', '']);
+    expect(fields().map(errorOf)).toEqual([null, null, null, null]);
     expect(document.activeElement).toBe(sku());
     // Enter saves in an input and adds a line in a textarea.
-    expect(fields().map((field) => field.tagName)).toEqual(['INPUT', 'INPUT', 'TEXTAREA']);
+    expect(fields().map((field) => field.tagName)).toEqual(['INPUT', 'INPUT', 'TEXTAREA', 'INPUT']);
     expect(announce).not.toHaveBeenCalled();
   });
 
   it('sends the trimmed values', async () => {
     fetchMock.mockResolvedValue(json(product, 201));
-    open({ sku: ' AB-1 ', name: 'Drill\u00a0', description: ' ' });
+    open({ sku: ' AB-1 ', name: 'Drill\u00a0', description: ' ', price: ' 1250,5 ' });
     await click('Guardar');
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][1]!.body).toBe(
-      '{"sku":"AB-1","name":"Drill","description":null}',
+      '{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}',
     );
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(product);
   });
 
   it('shows all the errors at once, without a request', async () => {
-    open({ sku: ' ', name: '', description: 'a'.repeat(1001) });
+    open({ sku: ' ', name: '', description: 'a'.repeat(1001), price: '-1' });
     button('Guardar').focus();
     await click('Guardar');
 
@@ -136,13 +147,14 @@ describe('ProductForm', () => {
       'Escribí un código.',
       'Escribí un nombre.',
       'La descripción puede tener hasta 1.000 caracteres.',
+      'El precio no puede ser menor que 0.',
     ]);
     expect(description().value).toHaveLength(1001);
     expect(document.activeElement).toBe(sku());
     expect(fetchMock).not.toHaveBeenCalled();
 
     type(sku(), 'AB-1');
-    expect(fields().map((field) => errorOf(field) !== null)).toEqual([false, true, true]);
+    expect(fields().map((field) => errorOf(field) !== null)).toEqual([false, true, true, true]);
     await click('Guardar');
     expect(document.activeElement).toBe(name());
   });
@@ -160,7 +172,7 @@ describe('ProductForm', () => {
     });
 
     expect(announce).toHaveBeenCalledExactlyOnceWith('Guardando…');
-    expect(fields().map((field) => field.readOnly)).toEqual([true, true, true]);
+    expect(fields().map((field) => field.readOnly)).toEqual([true, true, true, true]);
     expect(button('Guardando…').getAttribute('aria-disabled')).toBe('true');
     expect(button('Cancelar').getAttribute('aria-disabled')).toBe('true');
     await click('Guardando…');
@@ -177,13 +189,13 @@ describe('ProductForm', () => {
 
   it('shows a duplicate in the SKU field, keeps the values and can save again', async () => {
     fetchMock.mockResolvedValueOnce(conflict()).mockResolvedValueOnce(json(product, 201));
-    open({ sku: ' ab-1', name: 'Drill', description: 'Big' });
+    open({ sku: ' ab-1', name: 'Drill', description: 'Big', price: '20' });
     button('Guardar').focus();
     await click('Guardar');
 
-    expect(fields().map(errorOf)).toEqual([duplicate, null, null]);
-    expect(fields().map((field) => field.value)).toEqual([' ab-1', 'Drill', 'Big']);
-    expect(fields().map((field) => field.readOnly)).toEqual([false, false, false]);
+    expect(fields().map(errorOf)).toEqual([duplicate, null, null, null]);
+    expect(fields().map((field) => field.value)).toEqual([' ab-1', 'Drill', 'Big', '20']);
+    expect(fields().map((field) => field.readOnly)).toEqual([false, false, false, false]);
     expect(document.activeElement).toBe(sku());
 
     type(sku(), 'AB-2');
@@ -193,15 +205,17 @@ describe('ProductForm', () => {
   });
 
   it('shows the errors of the API next to their fields', async () => {
-    fetchMock.mockResolvedValue(json({ errors: { description: ['One'], name: ['Two'] } }, 400));
+    fetchMock.mockResolvedValue(
+      json({ errors: { price: ['Three'], description: ['One'], name: ['Two'] } }, 400),
+    );
     open();
     await click('Guardar');
-    expect(fields().map(errorOf)).toEqual([null, 'Two', 'One']);
+    expect(fields().map(errorOf)).toEqual([null, 'Two', 'One', 'Three']);
     expect(document.activeElement).toBe(name());
   });
 
   it('shows the errors before the focus moves', async () => {
-    open({ sku: '', name: 'Drill', description: '' });
+    open({ sku: '', name: 'Drill', description: '', price: '' });
     button('Guardar').focus();
     const onFocus = vi.fn(() => errorOf(sku()));
     sku().addEventListener('focus', onFocus);
@@ -270,7 +284,7 @@ describe('ProductForm', () => {
 
     screen.getByText(unknown);
     expect(announce.mock.calls).toEqual([['Guardando…'], [unknown]]);
-    expect(fields().map((field) => field.value)).toEqual(['AB-1', 'Drill', '']);
+    expect(fields().map((field) => field.value)).toEqual(['AB-1', 'Drill', '', '']);
     // Changing a field doesn't remove it.
     type(name(), 'Big drill');
     screen.getByText(unknown);
@@ -324,8 +338,74 @@ describe('ProductForm', () => {
   });
 });
 
+describe('the price of ProductForm', () => {
+  const wrong =
+    'Escribí el precio sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.';
+  const hint =
+    'Lo que le cobrás al cliente por cada unidad. Si todavía no lo sabés, dejá el campo vacío.';
+
+  it('is the last field, with a decimal keyboard, and its error is read before its hint', async () => {
+    open();
+    expect(screen.getAllByRole('textbox').at(-1)).toBe(price());
+    expect([price().type, price().inputMode]).toEqual(['text', 'decimal']);
+    const descriptions = () =>
+      price()
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)!.textContent);
+    expect(descriptions()).toEqual([hint]);
+    expect(screen.getByText(hint).nextElementSibling).toBe(price());
+
+    type(price(), '1.250');
+    await click('Guardar');
+    expect(descriptions()).toEqual([wrong, hint]);
+    expect(document.activeElement).toBe(price());
+  });
+
+  it.each<[string, number | null]>([
+    ['1250', 1250],
+    ['1250,5', 1250.5],
+    ['1250,50', 1250.5],
+    ['1250.50', 1250.5],
+    ['0', 0],
+    ['', null],
+    ['  ', null],
+    ['9999999999,99', 9999999999.99],
+  ])('accepts "%s"', async (text, expected) => {
+    fetchMock.mockResolvedValue(json(product, 201));
+    open();
+    type(price(), text);
+    await click('Guardar');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string) as object;
+    expect(body).toHaveProperty('price', expected);
+    expect(onSaved).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['-1', 'El precio no puede ser menor que 0.'],
+    ['-0,01', 'El precio no puede ser menor que 0.'],
+    ['1.250', wrong],
+    ['1,250', wrong],
+    ['1.250,00', wrong],
+    ['$ 1250', wrong],
+    // As copied from the list.
+    ['$\u00A01.250,00', wrong],
+    ['12,555', wrong],
+    ['abc', wrong],
+    ['10000000000', 'El precio no puede ser mayor que 9.999.999.999,99 pesos.'],
+  ])('rejects "%s", without a request', async (text, error) => {
+    open();
+    type(price(), text);
+    await click('Guardar');
+    expect(errorOf(price())).toBe(error);
+    expect(price().value).toBe(text);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('ProductForm with a product', () => {
-  const drill = { ...product, description: 'Big', totalQuantity: 12 };
+  const drill = { ...product, description: 'Big', price: 1250, totalQuantity: 12 };
   const unknownChanges = 'No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.';
   const changesNotSaved = 'Los cambios no se guardaron. Revisá los datos y probá de nuevo.';
   const gone = 'Este producto ya no existe, así que no se pueden guardar los cambios.';
@@ -345,13 +425,26 @@ describe('ProductForm with a product', () => {
     const longName = 'a'.repeat(300);
     edit({ name: longName });
     screen.getByRole('form', { name: `Editar “${longName}”` });
-    expect(fields().map((field) => field.value)).toEqual(['AB-1', longName, 'Big']);
+    expect(fields().map((field) => field.value)).toEqual(['AB-1', longName, 'Big', '1250,00']);
     expect(document.activeElement).toBe(sku());
   });
 
   it('shows an empty field for a missing description', () => {
     edit({ description: null });
     expect(description().value).toBe('');
+  });
+
+  it.each([
+    [1250, '', null],
+    [null, '20', 20],
+    [1250, '0', 0],
+  ])('changes the price %s with "%s"', async (before, text, expected) => {
+    fetchMock.mockResolvedValue(json(drill, 200));
+    edit({ price: before });
+    type(price(), text);
+    await click('Guardar');
+    const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string) as object;
+    expect(body).toHaveProperty('price', expected);
   });
 
   it('sends one PUT with the trimmed values', async () => {
@@ -371,7 +464,7 @@ describe('ProductForm with a product', () => {
     expect(url).toBe('/api/products/46');
     expect(init).toMatchObject({
       method: 'PUT',
-      body: '{"sku":"AB-1","name":"Big drill","description":null}',
+      body: '{"sku":"AB-1","name":"Big drill","description":null,"price":1250}',
     });
     expect(announce.mock.calls).toEqual([['Guardando…']]);
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
@@ -382,7 +475,7 @@ describe('ProductForm with a product', () => {
     edit({ description: 'One\r\nTwo' });
     await click('Guardar');
     expect(fetchMock.mock.calls[0][1]!.body).toBe(
-      '{"sku":"AB-1","name":"Drill","description":"One\\r\\nTwo"}',
+      '{"sku":"AB-1","name":"Drill","description":"One\\r\\nTwo","price":1250}',
     );
   });
 
@@ -394,6 +487,7 @@ describe('ProductForm with a product', () => {
       'Escribí un código.',
       'El nombre puede tener hasta 200 caracteres.',
       'La descripción puede tener hasta 1.000 caracteres.',
+      null,
     ]);
     expect(fetchMock).not.toHaveBeenCalled();
   });

@@ -18,66 +18,96 @@ internal static class TestHelpers
 
     public static TheoryData<string, string> InvalidProducts => new()
     {
-        { "{}", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
-        { """{"sku":null,"name":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
-        { """{"sku":" \t\u00A0","name":"\n"}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
-        { """{"sku":"1"}""", """{"name":["Escribí un nombre."]}""" },
         {
-            $$"""{"sku":"{{new string('a', 51)}}","name":"{{new string('a', 201)}}","description":"{{new string('a', 1001)}}"}""",
+            "{}",
+            """{"sku":["Escribí un código."],"name":["Escribí un nombre."],"price":["Falta el precio. Para guardar el producto sin precio, mandá null."]}"""
+        },
+        { """{"sku":null,"name":null,"price":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":" \t\u00A0","name":"\n","price":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":"1","price":0}""", """{"name":["Escribí un nombre."]}""" },
+        {
+            $$"""{"sku":"{{new string('a', 51)}}","name":"{{new string('a', 201)}}","description":"{{new string('a', 1001)}}","price":-1}""",
             """
-            {"sku":["El código puede tener hasta 50 caracteres."],"name":["El nombre puede tener hasta 200 caracteres."],"description":["La descripción puede tener hasta 1.000 caracteres."]}
+            {"sku":["El código puede tener hasta 50 caracteres."],"name":["El nombre puede tener hasta 200 caracteres."],"description":["La descripción puede tener hasta 1.000 caracteres."],"price":["El precio no puede ser menor que 0."]}
             """
         },
         {
-            """{"sku":"a\u0000b","name":"a\nb","description":"a\u0000b"}""",
+            """{"sku":"a\u0000b","name":"a\nb","description":"a\u0000b","price":10000000000}""",
             """
-            {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."],"description":["La descripción tiene símbolos que no se pueden usar."]}
+            {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."],"description":["La descripción tiene símbolos que no se pueden usar."],"price":["El precio no puede ser mayor que 9.999.999.999,99 pesos."]}
             """
         },
         {
-            """{"sku":"a\u2028b","name":"a\u001Fb","description":"a\t\r\n\u2028b"}""",
+            """{"sku":"a\u2028b","name":"a\u001Fb","description":"a\t\r\n\u2028b","price":12.555}""",
             """
-            {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."]}
+            {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."],"price":["El precio puede tener 2 decimales como máximo."]}
             """
+        },
+        // Only the price is wrong. It gives only the first error.
+        {
+            """{"sku":"1","name":"Drill"}""",
+            """{"price":["Falta el precio. Para guardar el producto sin precio, mandá null."]}"""
+        },
+        { """{"sku":"1","name":"Drill","price":-0.01}""", """{"price":["El precio no puede ser menor que 0."]}""" },
+        { """{"sku":"1","name":"Drill","price":-0.001}""", """{"price":["El precio no puede ser menor que 0."]}""" },
+        {
+            """{"sku":"1","name":"Drill","price":9999999999.991}""",
+            """{"price":["El precio no puede ser mayor que 9.999.999.999,99 pesos."]}"""
+        },
+        {
+            """{"sku":"1","name":"Drill","price":0.001}""",
+            """{"price":["El precio puede tener 2 decimales como máximo."]}"""
         },
     };
+
+    /// <summary>A price that isn't a number, or that is too large to read.</summary>
+    public static TheoryData<string> UnreadablePrices =>
+    [
+        "\"5\"",
+        "\"\"",
+        "\"abc\"",
+        "true",
+        "{}",
+        "[]",
+        "1e30",
+    ];
 
     public static TheoryData<string, string> InvalidEntries => new()
     {
         {
             "{}",
-            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."],"price":["Escribí un precio."]}"""
+            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."]}"""
         },
         {
-            """{"quantity":null,"cost":null,"price":null,"expiryDate":null,"serialNumber":null,"location":null}""",
-            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."],"price":["Escribí un precio."]}"""
+            """{"quantity":null,"cost":null,"expiryDate":null,"serialNumber":null,"location":null}""",
+            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."]}"""
         },
         {
-            """{"quantity":-1,"cost":-0.01,"price":-1}""",
+            """{"quantity":-1,"cost":-0.01}""",
             """
-            {"quantity":["La cantidad no puede ser menor que 0."],"cost":["El costo no puede ser menor que 0."],"price":["El precio no puede ser menor que 0."]}
-            """
-        },
-        {
-            """{"quantity":1,"cost":10000000000,"price":10000000000.001}""",
-            """
-            {"cost":["El costo no puede ser mayor que 9.999.999.999,99 pesos."],"price":["El precio no puede ser mayor que 9.999.999.999,99 pesos."]}
+            {"quantity":["La cantidad no puede ser menor que 0."],"cost":["El costo no puede ser menor que 0."]}
             """
         },
         {
-            $$"""{"quantity":2,"cost":12.505,"price":0.001,"expiryDate":"1899-12-31","serialNumber":"{{new string('a', 101)}}","location":"{{new string('a', 101)}}"}""",
+            """{"quantity":1,"cost":10000000000}""",
             """
-            {"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."],"cost":["El costo puede tener 2 decimales como máximo."],"price":["El precio puede tener 2 decimales como máximo."],"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie puede tener hasta 100 caracteres."],"location":["La ubicación puede tener hasta 100 caracteres."]}
+            {"cost":["El costo no puede ser mayor que 9.999.999.999,99 pesos."]}
             """
         },
         {
-            """{"quantity":1,"cost":1,"price":1,"expiryDate":"0027-12-31","serialNumber":"a\nb","location":"a\u0000b"}""",
+            $$"""{"quantity":2,"cost":12.505,"expiryDate":"1899-12-31","serialNumber":"{{new string('a', 101)}}","location":"{{new string('a', 101)}}"}""",
+            """
+            {"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."],"cost":["El costo puede tener 2 decimales como máximo."],"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie puede tener hasta 100 caracteres."],"location":["La ubicación puede tener hasta 100 caracteres."]}
+            """
+        },
+        {
+            """{"quantity":1,"cost":1,"expiryDate":"0027-12-31","serialNumber":"a\nb","location":"a\u0000b"}""",
             """
             {"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie tiene más de un renglón o símbolos que no se pueden usar."],"location":["La ubicación tiene más de un renglón o símbolos que no se pueden usar."]}
             """
         },
         {
-            """{"quantity":2,"cost":1,"price":1,"serialNumber":"S"}""",
+            """{"quantity":2,"cost":1,"serialNumber":"S"}""",
             """{"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."]}"""
         },
     };
@@ -88,20 +118,19 @@ internal static class TestHelpers
         "",
         "null",
         "[]",
-        """{"quantity":"5","cost":1,"price":1}""",
-        """{"quantity":"abc","cost":1,"price":1}""",
-        """{"quantity":2.5,"cost":1,"price":1}""",
-        """{"quantity":1.0,"cost":1,"price":1}""",
-        """{"quantity":3000000000,"cost":1,"price":1}""",
-        """{"quantity":1,"cost":"5","price":1}""",
-        """{"quantity":1,"cost":1,"price":"5"}""",
-        """{"quantity":1,"cost":1e30,"price":1}""",
-        """{"quantity":1,"cost":1,"price":1,"expiryDate":""}""",
-        """{"quantity":1,"cost":1,"price":1,"expiryDate":"2026-02-30"}""",
-        """{"quantity":1,"cost":1,"price":1,"expiryDate":"31/12/2026"}""",
-        """{"quantity":1,"cost":1,"price":1,"expiryDate":"2026-1-5"}""",
-        """{"quantity":1,"cost":1,"price":1,"expiryDate":"2026-12-31T00:00:00"}""",
-        """{"quantity":1,"cost":1,"price":1,"serialNumber":5}""",
+        """{"quantity":"5","cost":1}""",
+        """{"quantity":"abc","cost":1}""",
+        """{"quantity":2.5,"cost":1}""",
+        """{"quantity":1.0,"cost":1}""",
+        """{"quantity":3000000000,"cost":1}""",
+        """{"quantity":1,"cost":"5"}""",
+        """{"quantity":1,"cost":1e30}""",
+        """{"quantity":1,"cost":1,"expiryDate":""}""",
+        """{"quantity":1,"cost":1,"expiryDate":"2026-02-30"}""",
+        """{"quantity":1,"cost":1,"expiryDate":"31/12/2026"}""",
+        """{"quantity":1,"cost":1,"expiryDate":"2026-1-5"}""",
+        """{"quantity":1,"cost":1,"expiryDate":"2026-12-31T00:00:00"}""",
+        """{"quantity":1,"cost":1,"serialNumber":5}""",
     ];
 
     /// <summary>The ids of the requests to an entry that isn't found, and the title of the answer.</summary>
@@ -140,7 +169,7 @@ internal static class TestHelpers
     }
 
     public static InventoryEntry CreateEntry(int quantity, DateOnly? expiryDate = null) =>
-        new() { Quantity = quantity, Cost = 1, Price = 2, ExpiryDate = expiryDate };
+        new() { Quantity = quantity, Cost = 1, ExpiryDate = expiryDate };
 
     public static async Task<(List<JsonElement> Items, int TotalCount, int Page)> GetPageAsync(ApiFactory api, string path)
     {

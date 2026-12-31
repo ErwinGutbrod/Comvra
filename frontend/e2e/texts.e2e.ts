@@ -10,7 +10,7 @@ import { addDrill, button, confirmDelete, expect, message, test } from './test.t
 
 type Case<Values> = { [Field in keyof Values]: [Field, Values[Field] | null] }[keyof Values];
 
-const product = { sku: 'YE-1', name: 'Yerba', description: null };
+const product = { sku: 'YE-1', name: 'Yerba', description: null, price: null };
 const wrongProducts: Case<ProductValues>[] = [
   ['sku', ''],
   ['sku', 'a'.repeat(51)],
@@ -20,12 +20,13 @@ const wrongProducts: Case<ProductValues>[] = [
   ['name', 'a\nb'],
   ['description', 'a'.repeat(1001)],
   ['description', 'a\u0001b'],
+  ['price', -1],
+  ['price', 10_000_000_000],
 ];
 
 const entry = {
   quantity: 5,
   cost: 1,
-  price: 1,
   expiryDate: null,
   serialNumber: null,
   location: null,
@@ -38,9 +39,6 @@ const wrongEntries: Case<EntryValues>[] = [
   ['cost', null],
   ['cost', -1],
   ['cost', 10_000_000_000],
-  ['price', null],
-  ['price', -1],
-  ['price', 10_000_000_000],
   ['expiryDate', '1899-12-31'],
   ['serialNumber', 'a'.repeat(101)],
   ['serialNumber', 'a\nb'],
@@ -61,11 +59,15 @@ test('the API and the web app say the same about each wrong value', async ({ req
   const texts = new Set<string>();
 
   for (const [field, value] of wrongProducts) {
-    const values = { ...product, [field]: value };
+    const values: Record<keyof ProductValues, string | number | null> = {
+      ...product,
+      [field]: value,
+    };
     const { errors } = checkProduct({
-      sku: values.sku,
-      name: values.name,
+      sku: typed(values.sku),
+      name: typed(values.name),
       description: typed(values.description),
+      price: typed(values.price),
     });
     const text = errors[field]!;
     expect(errors).toEqual({ [field]: expect.any(String) });
@@ -87,7 +89,6 @@ test('the API and the web app say the same about each wrong value', async ({ req
     const { errors } = checkEntry({
       quantity: typed(values.quantity),
       cost: typed(values.cost),
-      price: typed(values.price),
       expiryDate: values.expiryDate ? formatDate(String(values.expiryDate)) : '',
       serialNumber: typed(values.serialNumber),
       location: typed(values.location),
@@ -100,8 +101,9 @@ test('the API and the web app say the same about each wrong value', async ({ req
     texts.add(text);
   }
 
-  // The texts marked "Both" in the specification of CVRA-34, 78 apart.
-  expect(texts.size).toBe(22);
+  // The texts marked "Both" in the specification of CVRA-34, 78 apart, without the empty price,
+  // which CVRA-35 removed.
+  expect(texts.size).toBe(21);
 });
 
 test("the API and the web app say the same when a product can't be deleted", async ({

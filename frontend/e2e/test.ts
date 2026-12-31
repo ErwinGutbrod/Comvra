@@ -74,11 +74,11 @@ export const test = base.extend<{ api: typeof api; emptyTables: void }>({
 /** Adds the product “Drill” without the screen, with one entry of quantity 1 if asked. */
 export async function addDrill(request: APIRequestContext, { withEntry = false } = {}) {
   const options = { failOnStatusCode: true };
-  const product = { sku: 'DR-1', name: 'Drill', description: null };
+  const product = { sku: 'DR-1', name: 'Drill', description: null, price: null };
   const response = await request.post('/api/products', { ...options, data: product });
   const { id } = (await response.json()) as { id: number };
   if (withEntry) {
-    const entry = { quantity: 1, cost: 12.5, price: 20 };
+    const entry = { quantity: 1, cost: 12.5 };
     await request.post(`/api/products/${id}/entries`, { ...options, data: entry });
   }
   return id;
@@ -93,7 +93,7 @@ export const button = (page: Page, name: string | RegExp) =>
 export const message = (page: Page, text: string | RegExp) =>
   page.getByRole('paragraph').and(page.getByText(text, { exact: true }));
 
-/** The row of a product with all its values, such as "DR-1 Drill 5". */
+/** The row of a product with all its values, such as "DR-1 Drill Sin precio 5". */
 export const productRow = (page: Page, values: string) =>
   page.getByRole('row', { name: values, exact: true });
 

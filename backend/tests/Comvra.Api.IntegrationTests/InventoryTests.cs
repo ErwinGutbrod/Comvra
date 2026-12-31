@@ -32,9 +32,10 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
                 Sku = "Ab-1",
                 Name = "A",
                 Description = "Big",
+                Price = 1250.5m,
                 Entries = { CreateEntry(2_000_000_000), CreateEntry(2_000_000_000) },
             },
-            new() { Sku = "Ab-2", Name = "B", Entries = { CreateEntry(0), CreateEntry(0) } },
+            new() { Sku = "Ab-2", Name = "B", Price = 0, Entries = { CreateEntry(0), CreateEntry(0) } },
             new() { Sku = "Ab-3", Name = "C", Entries = { CreateEntry(5), CreateEntry(7) } },
             new() { Sku = "Ab-4", Name = "D" },
         ];
@@ -45,10 +46,10 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         Assert.Equal(4, page.TotalCount);
         Assert.Equal(
             [
-                $$"""{"id":{{products[0].Id}},"sku":"Ab-1","name":"A","description":"Big","totalQuantity":4000000000}""",
-                $$"""{"id":{{products[1].Id}},"sku":"Ab-2","name":"B","description":null,"totalQuantity":0}""",
-                $$"""{"id":{{products[2].Id}},"sku":"Ab-3","name":"C","description":null,"totalQuantity":12}""",
-                $$"""{"id":{{products[3].Id}},"sku":"Ab-4","name":"D","description":null,"totalQuantity":0}""",
+                $$"""{"id":{{products[0].Id}},"sku":"Ab-1","name":"A","description":"Big","price":1250.50,"totalQuantity":4000000000}""",
+                $$"""{"id":{{products[1].Id}},"sku":"Ab-2","name":"B","description":null,"price":0.00,"totalQuantity":0}""",
+                $$"""{"id":{{products[2].Id}},"sku":"Ab-3","name":"C","description":null,"price":null,"totalQuantity":12}""",
+                $$"""{"id":{{products[3].Id}},"sku":"Ab-4","name":"D","description":null,"price":null,"totalQuantity":0}""",
             ],
             page.Items.Select(p => p.GetRawText()));
     }
@@ -252,7 +253,6 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
                 {
                     Quantity = 1,
                     Cost = 1234.5m,
-                    Price = 9_999_999_999.99m,
                     ExpiryDate = new DateOnly(2026, 12, 31),
                     SerialNumber = "Sn-1",
                     Location = "Shelf A",
@@ -265,12 +265,12 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         using var client = _api.CreateClient();
         Assert.Equal(
             $$"""
-            {"items":[{"id":{{product.Entries[0].Id}},"quantity":1,"cost":1234.50,"price":9999999999.99,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}],"totalCount":1,"page":1}
+            {"items":[{"id":{{product.Entries[0].Id}},"quantity":1,"cost":1234.50,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}],"totalCount":1,"page":1}
             """,
             await client.GetStringAsync($"/products/{product.Id}/entries", Cancellation));
         Assert.Equal(
             $$"""
-            {"items":[{"id":{{other.Entries[0].Id}},"quantity":3,"cost":1.00,"price":2.00,"expiryDate":null,"serialNumber":null,"location":null}],"totalCount":1,"page":1}
+            {"items":[{"id":{{other.Entries[0].Id}},"quantity":3,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}],"totalCount":1,"page":1}
             """,
             await client.GetStringAsync($"/products/{other.Id}/entries", Cancellation));
     }
@@ -463,9 +463,10 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
             .GetProperty("components").GetProperty("schemas");
         Assert.Equal("null or integer", GetType("EntryRequest", "quantity"));
         Assert.Equal("null or number", GetType("EntryRequest", "cost"));
-        Assert.Equal("null or number", GetType("EntryRequest", "price"));
+        Assert.Equal("null or number", GetType("ProductRequest", "price"));
         Assert.Equal("integer", GetType("EntryResponse", "quantity"));
         Assert.Equal("number", GetType("EntryResponse", "cost"));
+        Assert.Equal("null or number", GetType("ProductResponse", "price"));
         Assert.Equal("integer", GetType("ProductResponse", "totalQuantity"));
 
         string GetType(string schema, string property)
@@ -473,5 +474,22 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
             var type = schemas.GetProperty(schema).GetProperty("properties").GetProperty(property).GetProperty("type");
             return type.ValueKind == JsonValueKind.Array ? string.Join(" or ", type.EnumerateArray()) : type.ToString();
         }
+    }
+
+    // A program must send the price, also when it is null. The entries don't have one.
+    [Fact]
+    public async Task OpenApi_DescribesThePrice_OnlyInTheProduct()
+    {
+        using var client = _api.CreateClient();
+        var schemas = (await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Cancellation))
+            .GetProperty("components").GetProperty("schemas");
+        Assert.Equal(["sku", "name", "description", "price"], GetProperties("ProductRequest"));
+        Assert.Equal(
+            ["sku", "name", "price"],
+            schemas.GetProperty("ProductRequest").GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+        Assert.DoesNotContain("price", GetProperties("EntryRequest"));
+        Assert.DoesNotContain("price", GetProperties("EntryResponse"));
+
+        IEnumerable<string> GetProperties(string schema) => GetNames(schemas.GetProperty(schema).GetProperty("properties"));
     }
 }

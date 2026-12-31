@@ -9,14 +9,14 @@ using static Comvra.Api.InventoryEndpoints;
 namespace Comvra.Api;
 
 internal sealed record EntryResponse(
-    int Id, int Quantity, decimal Cost, decimal Price, DateOnly? ExpiryDate, string? SerialNumber, string? Location);
+    int Id, int Quantity, decimal Cost, DateOnly? ExpiryDate, string? SerialNumber, string? Location);
 
 internal static class EntryEndpoints
 {
     private const string SerialNumberIndex = "ux_inventory_entries_product_serial_number";
 
     private static readonly Expression<Func<InventoryEntry, EntryResponse>> ToResponse = e => new EntryResponse(
-        e.Id, e.Quantity, e.Cost, e.Price, e.ExpiryDate, e.SerialNumber, e.Location);
+        e.Id, e.Quantity, e.Cost, e.ExpiryDate, e.SerialNumber, e.Location);
 
     public static void MapEntries(this WebApplication app)
     {
@@ -66,13 +66,12 @@ internal static class EntryEndpoints
     private static async Task<Results<Created<EntryResponse>, ProblemHttpResult>> AddEntryAsync(
         int productId, EntryRequest request, ComvraDbContext context)
     {
-        // Validation has already rejected a request without a quantity, a cost or a price.
+        // Validation has already rejected a request without a quantity or a cost.
         var entry = new InventoryEntry
         {
             ProductId = productId,
             Quantity = request.Quantity!.Value,
             Cost = request.Cost!.Value,
-            Price = request.Price!.Value,
             ExpiryDate = request.ExpiryDate,
             SerialNumber = request.SerialNumber,
             Location = request.Location,
@@ -112,12 +111,11 @@ internal static class EntryEndpoints
     {
         try
         {
-            // One UPDATE of the six values, so that two changes at once are never mixed. Without a
+            // One UPDATE of the five values, so that two changes at once are never mixed. Without a
             // cancellation token: a browser that stops waiting must not undo the save.
             var count = await FindEntry(context, productId, entryId).ExecuteUpdateAsync(set => set
                 .SetProperty(e => e.Quantity, request.Quantity!.Value)
                 .SetProperty(e => e.Cost, request.Cost!.Value)
-                .SetProperty(e => e.Price, request.Price!.Value)
                 .SetProperty(e => e.ExpiryDate, request.ExpiryDate)
                 .SetProperty(e => e.SerialNumber, request.SerialNumber)
                 .SetProperty(e => e.Location, request.Location));
@@ -149,7 +147,6 @@ internal static class EntryEndpoints
         id,
         request.Quantity!.Value,
         request.Cost!.Value,
-        request.Price!.Value,
         request.ExpiryDate,
         request.SerialNumber,
         request.Location);

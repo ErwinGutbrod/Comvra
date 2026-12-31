@@ -20,12 +20,18 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = { id: 1, sku: 'AB-1', name: 'Drill', description: null, totalQuantity: 0 };
+const product = {
+  id: 1,
+  sku: 'AB-1',
+  name: 'Drill',
+  description: null,
+  price: null,
+  totalQuantity: 0,
+};
 const entry: Entry = {
   id: 46,
   quantity: 1,
   cost: 1234.5,
-  price: 20,
   expiryDate: '2026-12-31',
   serialNumber: 'SN-1',
   location: 'Shelf A',
@@ -33,7 +39,6 @@ const entry: Entry = {
 const labels = [
   'Cantidad (obligatoria)',
   'Costo por unidad (obligatorio)',
-  'Precio por unidad (obligatorio)',
   'Vencimiento (opcional)',
   'Número de serie (opcional)',
   'Ubicación (opcional)',
@@ -41,8 +46,8 @@ const labels = [
 
 const duplicate = 'Este producto ya tiene un lote con este número de serie.';
 const withSerial = 'Si hay número de serie, la cantidad solo puede ser 0 o 1.';
-const wrongAmount = (name: string) =>
-  `Escribí el ${name} sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.`;
+const wrongCost =
+  'Escribí el costo sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.';
 const wrongDate =
   'Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026.';
 const canAddTwice =
@@ -111,7 +116,7 @@ const defaultTexts =
   /Bad Request|Not Found|validation errors|The field page|error occurred|tools\.ietf\.org/;
 
 const fields = () => labels.map((label) => screen.getByLabelText<HTMLInputElement>(label));
-const [quantity, cost, price, date, serialNumber, location] = labels.map(
+const [quantity, cost, date, serialNumber, location] = labels.map(
   (label) => () => screen.getByLabelText<HTMLInputElement>(label),
 );
 const button = (text: string) => screen.getByRole('button', { name: text });
@@ -143,7 +148,6 @@ function open(serial = '') {
   show();
   type(quantity(), '1');
   type(cost(), '12,50');
-  type(price(), '20');
   type(serialNumber(), serial);
 }
 
@@ -164,12 +168,13 @@ describe('EntryForm', () => {
   it('opens empty, with the cursor in the quantity', () => {
     show();
     screen.getByRole('form', { name: 'Agregar lote a “Drill”' });
-    expect(fields().map((field) => field.value)).toEqual(['', '', '', '', '', '']);
-    expect(fields().map(errorOf)).toEqual([null, null, null, null, null, null]);
+    expect(fields().map((field) => field.value)).toEqual(['', '', '', '', '']);
+    expect(fields().map(errorOf)).toEqual([null, null, null, null, null]);
     expect(document.activeElement).toBe(quantity());
+    // No price, which belongs to the product.
+    expect(screen.getAllByRole('textbox')).toEqual(fields());
     expect(fields().map((field) => [field.type, field.inputMode ?? ''])).toEqual([
       ['text', 'numeric'],
-      ['text', 'decimal'],
       ['text', 'decimal'],
       ['text', 'numeric'],
       ['text', ''],
@@ -186,7 +191,6 @@ describe('EntryForm', () => {
     show();
     type(quantity(), ' 0 ');
     type(cost(), '0');
-    type(price(), '0');
     type(location(), ' ');
     await click('Guardar');
 
@@ -194,22 +198,21 @@ describe('EntryForm', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
       method: 'POST',
-      body: '{"quantity":0,"cost":0,"price":0,"expiryDate":null,"serialNumber":null,"location":null}',
+      body: '{"quantity":0,"cost":0,"expiryDate":null,"serialNumber":null,"location":null}',
     });
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(entry);
   });
 
   it('shows all the errors at once, without a request, and keeps what was typed', async () => {
     show();
-    const typed = ['-1', '1.250', 'abc', '31/12/27', 'a'.repeat(101), 'a'.repeat(101)];
+    const typed = ['-1', '1.250', '31/12/27', 'a'.repeat(101), 'a'.repeat(101)];
     fields().forEach((field, i) => type(field, typed[i]));
     button('Guardar').focus();
     await click('Guardar');
 
     expect(fields().map(errorOf)).toEqual([
       'La cantidad no puede ser menor que 0.',
-      wrongAmount('costo'),
-      wrongAmount('precio'),
+      wrongCost,
       wrongDate,
       'El número de serie puede tener hasta 100 caracteres.',
       'La ubicación puede tener hasta 100 caracteres.',
@@ -286,20 +289,16 @@ describe('EntryForm', () => {
     // As copied from the list.
     ['$\u00A01.250,00', undefined],
     ['12,555', undefined],
-  ])('accepts or rejects the amount "%s"', async (text, expected) => {
+  ])('accepts or rejects the cost "%s"', async (text, expected) => {
     fetchMock.mockResolvedValue(json(entry, 201));
     open();
     type(cost(), text);
-    type(price(), text);
     await click('Guardar');
     if (expected === undefined) {
-      expect([errorOf(cost()), errorOf(price())]).toEqual([
-        wrongAmount('costo'),
-        wrongAmount('precio'),
-      ]);
+      expect(errorOf(cost())).toBe(wrongCost);
       expect(fetchMock).not.toHaveBeenCalled();
     } else {
-      expect(bodyOf(0)).toMatchObject({ cost: expected, price: expected });
+      expect(bodyOf(0).cost).toBe(expected);
     }
   });
 
@@ -352,7 +351,7 @@ describe('EntryForm', () => {
   });
 
   it('shows the errors of the API in their fields', async () => {
-    const names = ['quantity', 'cost', 'price', 'expiryDate', 'serialNumber', 'location'];
+    const names = ['quantity', 'cost', 'expiryDate', 'serialNumber', 'location'];
     const errors = Object.fromEntries(names.map((name) => [name, [`Wrong ${name}`]]));
     fetchMock.mockResolvedValue(json({ errors }, 400));
     open();
@@ -404,7 +403,7 @@ describe('EntryForm', () => {
     await click('Guardar');
     type(cost(), '1.250');
     await click('Guardar');
-    expect(errorOf(cost())).toBe(wrongAmount('costo'));
+    expect(errorOf(cost())).toBe(wrongCost);
     expect(fetchMock).toHaveBeenCalledOnce();
     screen.getByText(canAddTwice);
   });
@@ -492,14 +491,14 @@ describe('EntryForm', () => {
 
 describe('EntryForm with an entry', () => {
   it.each<[Partial<Entry>, string[]]>([
-    [{}, ['1', '1234,50', '20,00', '31/12/2026', 'SN-1', 'Shelf A']],
+    [{}, ['1', '1234,50', '31/12/2026', 'SN-1', 'Shelf A']],
     [
-      { quantity: 1250, cost: 12.5, price: 1250, expiryDate: '2027-01-05', serialNumber: null },
-      ['1250', '12,50', '1250,00', '05/01/2027', '', 'Shelf A'],
+      { quantity: 1250, cost: 12.5, expiryDate: '2027-01-05', serialNumber: null },
+      ['1250', '12,50', '05/01/2027', '', 'Shelf A'],
     ],
     [
-      { quantity: 0, cost: 0, price: 9999999999.99, expiryDate: null, location: null },
-      ['0', '0,00', '9999999999,99', '', 'SN-1', ''],
+      { quantity: 0, cost: 9999999999.99, expiryDate: null, location: null },
+      ['0', '9999999999,99', '', 'SN-1', ''],
     ],
   ])('shows %j to edit, and saves the same values without changes', async (changes, texts) => {
     const saved = { ...entry, ...changes };

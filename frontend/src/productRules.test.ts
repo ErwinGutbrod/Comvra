@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { formatAmountToEdit } from './format.ts';
 import { checkProduct, trimText } from './productRules.ts';
 
-const valid = { sku: 'AB-1', name: 'Drill', description: '' };
-const errorsOf = (values: Partial<typeof valid>) => checkProduct({ ...valid, ...values }).errors;
+const valid = { sku: 'AB-1', name: 'Drill', description: '', price: '' };
+const check = (values: Partial<typeof valid>) => checkProduct({ ...valid, ...values });
+const errorsOf = (values: Partial<typeof valid>) => check(values).errors;
+
+const wrongPrice =
+  'Escribí el precio sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.';
 
 const tooLong = {
   sku: 'El código puede tener hasta 50 caracteres.',
@@ -35,18 +40,23 @@ describe('trimText', () => {
 });
 
 describe('checkProduct', () => {
-  it('returns the trimmed values, and null for a blank description', () => {
-    expect(checkProduct({ sku: ' aB-1 ', name: '\tBig  drill\n', description: ' \n ' })).toEqual({
-      values: { sku: 'aB-1', name: 'Big  drill', description: null },
+  it('returns the trimmed values, and null for a blank description or price', () => {
+    expect(
+      checkProduct({ sku: ' aB-1 ', name: '\tBig  drill\n', description: ' \n ', price: ' ' }),
+    ).toEqual({
+      values: { sku: 'aB-1', name: 'Big  drill', description: null, price: null },
       errors: {},
     });
   });
 
   it('returns every error at once', () => {
-    expect(checkProduct({ sku: '', name: ' ', description: 'a'.repeat(1001) }).errors).toEqual({
+    expect(
+      checkProduct({ sku: '', name: ' ', description: 'a'.repeat(1001), price: 'abc' }).errors,
+    ).toEqual({
       sku: 'Escribí un código.',
       name: 'Escribí un nombre.',
       description: tooLong.description,
+      price: wrongPrice,
     });
   });
 
@@ -77,4 +87,38 @@ describe('checkProduct', () => {
       });
     },
   );
+
+  it.each([
+    ['', null],
+    [' \t', null],
+    ['0', 0],
+    ['1250', 1250],
+    ['1250,5', 1250.5],
+    ['1250,50', 1250.5],
+    ['1250.50', 1250.5],
+    [' 0,01 ', 0.01],
+    ['9999999999,99', 9999999999.99],
+  ])('accepts the price "%s"', (price, expected) => {
+    expect(check({ price })).toMatchObject({ values: { price: expected }, errors: {} });
+  });
+
+  it.each([
+    ['-1', 'El precio no puede ser menor que 0.'],
+    ['-0,01', 'El precio no puede ser menor que 0.'],
+    ['10000000000', 'El precio no puede ser mayor que 9.999.999.999,99 pesos.'],
+    ...['1.250', '1,250', '1.250,00', '$ 1250', '12,555', 'abc', '12,', ',50', '1e3', '-'].map(
+      (text) => [text, wrongPrice],
+    ),
+  ])('rejects the price "%s"', (price, error) => {
+    expect(errorsOf({ price })).toEqual({ price: error });
+  });
+
+  it('reads back every price to edit', () => {
+    for (const price of [0, 0.01, 0.1, 12.5, 1234.5, 9999999999.99]) {
+      expect(check({ price: formatAmountToEdit(price) })).toMatchObject({
+        values: { price },
+        errors: {},
+      });
+    }
+  });
 });
