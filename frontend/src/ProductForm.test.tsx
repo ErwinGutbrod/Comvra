@@ -754,6 +754,20 @@ describe('how a product of ProductForm is sold', () => {
     expect(price().value).toBe('3000,00');
   });
 
+  it('loads the list again on "Cancelar" when it has entries, also after another attempt', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ errors: { measure: [hasEntries] } }, 409))
+      .mockResolvedValueOnce(conflict());
+    edit();
+    await choose('weight');
+    await click('Guardar');
+    await choose('unit');
+    await click('Guardar');
+    expect(errorOf(sku())).toBe(duplicate);
+    await click('Cancelar');
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it('ignores a change while it saves', async () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     edit();

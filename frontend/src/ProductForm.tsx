@@ -99,7 +99,9 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
       onSaved(result.product);
       return;
     }
-    form.stop(result.kind !== 'rejected');
+    // The list can still say that the product has no entries.
+    const hasEntries = result.kind === 'rejected' && result.errors.measure !== undefined;
+    form.stop(result.kind !== 'rejected' || hasEntries);
     showFailure(result, values.sku.toLowerCase());
   }
 
