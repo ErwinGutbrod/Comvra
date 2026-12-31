@@ -101,7 +101,7 @@ By unit, the texts don't change. "Escribí una cantidad." and "La cantidad no pu
 
 | Mix | What is expected |
 |---|---|
-| New tables, old API | The list works. The lotes fail, and products can't be added |
+| New tables, old API | The list and the lotes load, but **weights lose their decimals without a warning**, so 0,350 kg shows as 0. Products and lotes can't be added. Never start the old API while there are products by weight |
 | Old tables, new API | Nothing loads |
 | New API, old web app | Everything loads, but no product or lote can be saved. **If one product has a stock such as 0,350, its page of the list doesn't load** |
 | Old API, new web app | Nothing loads |
