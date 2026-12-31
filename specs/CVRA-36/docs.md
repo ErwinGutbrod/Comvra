@@ -235,7 +235,7 @@ For the Confluence "User guide" page, in English like the rest of it, with the S
 
 ## Test counts
 
-Backend: 534 tests (95 unit and 439 integration). Frontend: 632. End-to-end: 39. Before, they were 421, 534 and 31.
+Backend: 534 tests (95 unit and 439 integration). Frontend: 633. End-to-end: 39. Before, they were 421, 534 and 31.
 
 AC1 to AC20 passed on Linux with Chromium, on commit `74ea4bb`; see the [test report](test-report.md). AC21 passed on GitHub on commit `066fce0`: the three checks of PR #21 are green. The change of "Cancelar" after text 8 is later, so it isn't in these counts. **Before publishing, confirm the checks of the last commit, and correct the frontend count.**
 

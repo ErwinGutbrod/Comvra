@@ -44,7 +44,7 @@ Run them one at a time from the repository root; they work in PowerShell and Lin
 
 - **First time:** run 1 to 10, in order.
 - **The update to CVRA-35 deletes the price of each entry, also in the cluster.** This guide has no commands to copy the cluster's database or to undo the migration there. [Keep the prices of the entries](../backend/README.md#keep-the-prices-of-the-entries) explains the change, but its commands are only for the other database. During this update, the entries fail to load from the migration (command 8) until the new pods are ready (command 11).
-- **During the update to CVRA-36,** saving products and entries fails from the migration (command 8) until the new pods are ready (command 11).
+- **During the update to CVRA-36,** adding products and entries fails from the migration (command 8) until the new pods are ready (command 11).
 - **Update after a change in the code:** run 4, 5, 8, 9, 10, 6, 11 and 7, in that order. The app can fail for a few seconds.
 - **If command 5 shows `ERRO`, run it again before continuing.** Otherwise, the old version keeps running. Keep `--mode direct`: without it, k3d can say "Successfully imported" when it loaded nothing.
 
