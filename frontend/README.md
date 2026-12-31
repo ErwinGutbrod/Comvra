@@ -57,7 +57,7 @@ docker compose --project-name comvra-e2e --profile app down --volumes --remove-o
 
 ## Inventory list
 
-The page shows the products with their price and their total quantity, "Stock" on the screen, 20 per page. A product without a price says "Sin precio"; `$ 0,00` is a real price. Up to 768 pixels wide, each product uses two lines: code and name, then price and stock. Select a product's name to see its description, its "Editar" and "Borrar" buttons, "Agregar lote" and its entries below it, and select it again to close them. Each entry has its own "Editar" and "Borrar" buttons. The page is in Argentine Spanish. Amounts, numbers and dates always use the Argentine format, such as `$ 1.250,00` and `31/12/2026`, whatever the language and the time zone of the browser. The page doesn't update by itself when someone else changes something; reload it to see new data.
+The page shows the products with their price and their total quantity, "Stock" on the screen, 20 per page. A product without a price says "Sin precio"; `$ 0,00` is a real price. For a product sold by weight, the price says "por kilo" and the stock is in kilos, always with 3 decimals, such as `$ 12.500,00 por kilo` and `0,350 kg`. Up to 768 pixels wide, each product uses two lines: code and name, then price and stock. Select a product's name to see its description, its "Editar" and "Borrar" buttons, "Agregar lote" and its entries below it, and select it again to close them. Each entry has its own "Editar" and "Borrar" buttons. The page is in Argentine Spanish. Amounts, numbers and dates always use the Argentine format, such as `$ 1.250,00` and `31/12/2026`, whatever the language and the time zone of the browser. The page doesn't update by itself when someone else changes something; reload it to see new data.
 
 | Situation               | Products                             | Entries                          |
 | ----------------------- | ------------------------------------ | -------------------------------- |
@@ -66,7 +66,7 @@ The page shows the products with their price and their total quantity, "Stock" o
 | Error                   | No se pudieron cargar los productos. | No se pudieron cargar los lotes. |
 | The product was deleted | -                                    | Este producto ya no existe.      |
 
-After a change in the entries of a product, only its total is loaded again. If that fails, the total says "No se pudo cargar el stock.", with its own "Probar de nuevo". If someone else deleted the product, it says "Este producto ya no existe."
+After a change in the entries of a product, only that product is loaded again, with its total. If that fails, the total says "No se pudo cargar el stock.", with its own "Probar de nuevo". If someone else deleted the product, it says "Este producto ya no existe."
 
 An error means that the API failed, or gave no valid answer within 5 seconds. To solve it in the full app, see "Run the full app" in the [README of the repository](../README.md#run-the-full-app). In the development app:
 
@@ -81,16 +81,17 @@ For example data, see "Tables" in [backend/README.md](../backend/README.md).
 
 Press "Agregar producto", above the list, fill in the form and press "Guardar". The form closes, a message confirms the product, and the list goes to its page and highlights it. "Cancelar" closes the form without asking, and what you typed is lost.
 
-| Field           | Required | Maximum                                |
-| --------------- | -------- | -------------------------------------- |
-| Código          | Yes      | 50 characters                          |
-| Nombre          | Yes      | 200 characters                         |
-| Descripción     | No       | 1,000 characters                       |
-| Precio de venta | No       | 9999999999.99, with at most 2 decimals |
+| Field           | Required | Maximum or options                                    |
+| --------------- | -------- | ----------------------------------------------------- |
+| Código          | Yes      | 50 characters                                         |
+| Nombre          | Yes      | 200 characters                                        |
+| Descripción     | No       | 1,000 characters                                      |
+| ¿Cómo se vende? | Yes      | "Por unidad", already chosen, or "Por peso, en kilos" |
+| Precio de venta | No       | 9999999999.99, with at most 2 decimals                |
 
 Spaces at the start and end are removed and don't count. Most emoji count as 2 characters. Only the description can have tabs and line breaks. Two products can't have the same code, and `ABC-1` is the same as `abc-1`.
 
-The price is what the customer pays for each unit, and applies to all the stock of the product. It can't be negative. An empty field means that the product has no price, which is not the same as 0. See [how to write an amount](#how-to-write-an-amount).
+The price is what the customer pays for each unit, or for each kilo if the product is sold by weight, and applies to all the stock of the product. It can't be negative. An empty field means that the product has no price, which is not the same as 0. See [how to write an amount](#how-to-write-an-amount).
 
 An error in a field is shown below it. The other messages are:
 
@@ -105,16 +106,20 @@ An error in a field is shown below it. The other messages are:
 
 Select the product's name and press "Editar", below its description. The form opens above the list with the values that are saved now, which can be newer than the ones in the list. The fields, their rules and "Guardar" and "Cancelar" work as in [Add a product](#add-a-product). Empty the price to remove it. The total quantity can't be changed here. While a form is open, every button that opens another one is hidden.
 
-The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their code, name, description and price.
+How the product is sold can change only while it has no entries, and entries with quantity 0 also count. A price per unit isn't a price per kilo, so choosing the other option empties the price, and a text below it says so. Choosing the saved option again brings the saved price back.
 
-| Message                                                               | Meaning and what to do                                                                                                                       |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| No se pudo cargar el producto.                                        | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Probar de nuevo". |
-| Este producto ya no existe.                                           | It was deleted. Press "Cancelar" to load the list again.                                                                                     |
-| Se guardaron los cambios de “Drill”.                                  | The changes were saved. If the list can't be loaded, only the list failed: press "Probar de nuevo".                                          |
-| No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.    | The API failed, or gave no valid answer within 5 seconds. Check the API and save again, or press "Cancelar" to load the list again.          |
-| Este producto ya no existe, así que no se pueden guardar los cambios. | It was deleted while the form was open. Copy what you need, and press "Cancelar" to load the list again.                                     |
-| Los cambios no se guardaron. Revisá los datos y probá de nuevo.       | The API rejected the changes without naming a field. If the values are right, look at the API's answer in the browser's developer tools.     |
+The last save wins, without a warning: if someone else changes the product while your form is open, your save replaces their code, name, description, price and how it is sold.
+
+| Message                                                                                                                                                                   | Meaning and what to do                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| No se pudo cargar el producto.                                                                                                                                            | The API failed, or gave no valid answer within 5 seconds. Check the API as in [Inventory list](#inventory-list) and press "Probar de nuevo". |
+| Este producto ya no existe.                                                                                                                                               | It was deleted. Press "Cancelar" to load the list again.                                                                                     |
+| Se guardaron los cambios de “Drill”.                                                                                                                                      | The changes were saved. If the list can't be loaded, only the list failed: press "Probar de nuevo".                                          |
+| No sabemos si los cambios se guardaron. Podés guardarlos de nuevo.                                                                                                        | The API failed, or gave no valid answer within 5 seconds. Check the API and save again, or press "Cancelar" to load the list again.          |
+| Este producto ya no existe, así que no se pueden guardar los cambios.                                                                                                     | It was deleted while the form was open. Copy what you need, and press "Cancelar" to load the list again.                                     |
+| Borramos el precio de este campo porque era por unidad. Escribí el precio por kilo. / Borramos el precio de este campo porque era por kilo. Escribí el precio por unidad. | You chose the other option of "¿Cómo se vende?". Write the new price, or leave the field empty. Nothing is saved until you press "Guardar".  |
+| No se puede cambiar cómo se vende porque este producto tiene lotes. Los lotes con cantidad 0 también cuentan. Borrá los lotes o agregá otro producto.                     | Nothing was saved. Choose the other option again to save the rest, or press "Cancelar" to load the list again, and delete the entries first. |
+| Los cambios no se guardaron. Revisá los datos y probá de nuevo.                                                                                                           | The API rejected the changes without naming a field. If the values are right, look at the API's answer in the browser's developer tools.     |
 
 ## Delete a product
 
@@ -135,9 +140,21 @@ This can't be undone. Only a product without inventory entries can be deleted, a
 
 In the price of a product and in the cost of an entry, a comma and a point both mean decimals: `12,50` and `12.50` are the same. There can be 2 decimals at most. Neither "$" nor thousands separators are accepted, so write `1250`, not `$ 1250`, `1.250` or `1,250`. An amount copied from the list has "$", and can have separators.
 
+## How to write a weight
+
+The quantity of an entry by weight is in kilos, with 3 decimals at most. A comma always means decimals: `0,350` and `0,35` are 350 grams, and `1,250` is a kilo and 250 grams. Grams aren't accepted: `350` is 350 kilos.
+
+| Typed                                            | Result                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `12`, `12,5`, `1,250`, `1250`                    | Accepted                                                      |
+| `12.5`, `1.25`                                   | Accepted: a point with 1 or 2 decimals is the same as a comma |
+| `0.350`                                          | Accepted: after a single 0, a point can also have 3 decimals  |
+| `1.250`, `12.500`                                | Rejected: it could be 1,250 or 1250 kilos                     |
+| `1.250,5`, `1,2505`, `0,350 kg`, `350 g`, `,350` | Rejected                                                      |
+
 ## Manage the entries of a product
 
-An entry, "lote" on the screen, is a batch, a variant or a unit of a product, with its own quantity and cost. The price belongs to the product. Select the product's name to see its entries.
+An entry, "lote" on the screen, is a batch, a variant or a unit of a product, with its own quantity and cost. The price, and whether it is sold by unit or by weight, belong to the product. Select the product's name to see its entries.
 
 - **Add:** press "Agregar lote", fill in the form above the list and press "Guardar".
 - **Edit:** press "Editar" in the row of the entry. The form opens with the values that are saved now. The last save wins, without a warning.
@@ -145,13 +162,14 @@ An entry, "lote" on the screen, is a batch, a variant or a unit of a product, wi
 
 Then the product stays open, a message next to "Agregar lote" confirms the change, and the total is loaded again. An entry that was added or changed is highlighted, on the page where it is now. If the product was closed meanwhile, the message is above the list. "Cancelar" closes the form without asking, and what you typed is lost.
 
-| Field            | Required | Rule                                                                                  |
-| ---------------- | -------- | ------------------------------------------------------------------------------------- |
-| Cantidad         | Yes      | Whole number from 0 to 2147483647. With a serial number, only 0 or 1                  |
-| Costo por unidad | Yes      | From 0 to 9999999999.99, with at most 2 decimals                                      |
-| Vencimiento      | No       | Day, month and year, from 1900 to 9999. It can be in the past                         |
-| Número de serie  | No       | 100 characters. It can't be repeated in the product, and `SN-1` is the same as `sn-1` |
-| Ubicación        | No       | 100 characters                                                                        |
+| Field                                   | Required | Rule                                                                                                                          |
+| --------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Cantidad, by unit                       | Yes      | Whole number from 0 to 2147483647. With a serial number, only 0 or 1                                                          |
+| Cantidad en kilos, by weight            | Yes      | From 0 to 999999.999, with at most 3 decimals, also with a serial number. See [how to write a weight](#how-to-write-a-weight) |
+| Costo por unidad, or por kilo by weight | Yes      | From 0 to 9999999999.99, with at most 2 decimals                                                                              |
+| Vencimiento                             | No       | Day, month and year, from 1900 to 9999. It can be in the past                                                                 |
+| Número de serie                         | No       | 100 characters. It can't be repeated in the product, and `SN-1` is the same as `sn-1`                                         |
+| Ubicación                               | No       | 100 characters                                                                                                                |
 
 The expiry date is a text field, and always day, month and year. `31/12/2026`, `5/1/2027`, `05-01-2027`, `05.01.2027` and `05012027` are accepted. A year with 2 digits, another order such as `2027-01-05`, and a date that doesn't exist are rejected.
 
@@ -170,6 +188,7 @@ An error in a field is shown below it. The other messages are:
 | No sabemos si el lote se agregó. Podés guardar de nuevo: con el mismo número de serie, no se va a agregar dos veces.                              | There was no clear answer from the API. Check the API and save again.                                                                                                                                                                                                 |
 | Este producto ya tiene un lote con este número de serie. Puede que se haya guardado en tu intento anterior.                                       | It follows the previous message. Press "Cancelar" and look for the entry.                                                                                                                                                                                             |
 | No sabemos si los cambios se guardaron. Podés guardarlos de nuevo. / No sabemos si el lote se borró. Podés probar de nuevo.                       | There was no clear answer from the API. Check the API and try again, or press "Cancelar" to load the entries and the total again.                                                                                                                                     |
+| El lote no se guardó porque cambió cómo se vende este producto. Cancelá y probá de nuevo.                                                         | Someone changed how the product is sold while the form was open. Nothing was saved. Press "Cancelar" to load the product again, and open a new form.                                                                                                                  |
 | El lote no se guardó. Revisá los datos y probá de nuevo. / Los cambios no se guardaron. Revisá los datos y probá de nuevo. / El lote no se borró. | The API rejected the request without naming a field. Look at its answer in the browser's developer tools.                                                                                                                                                             |
 
 ## Settings

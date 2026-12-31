@@ -20,7 +20,7 @@ test('forwards /api to the API, without /api and with the rest unchanged', async
   });
 
   await test.step('leave a large body to the API', async () => {
-    const data = { sku: 'A', name: 'B', description: 'x'.repeat(2_000_000) };
+    const data = { sku: 'A', name: 'B', description: 'x'.repeat(2_000_000), measure: 'unit' };
     const response = await request.post('/api/products', { data });
     expect(response.status()).toBe(400);
     expect(await response.json()).toMatchObject({ errors: { description: [expect.any(String)] } });

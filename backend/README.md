@@ -58,10 +58,10 @@ The commands use the same settings as the API, including `.env`. The first time,
 To add example data, with the migrations applied, run this command:
 
 ```
-docker compose exec database psql -U comvra -c "WITH p AS (INSERT INTO products (sku, name, description, price) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets', 2.50), ('DEMO-2', 'Digital thermometer', NULL, NULL) ON CONFLICT DO NOTHING RETURNING id, sku) INSERT INTO inventory_entries (product_id, quantity, cost, expiry_date, serial_number, location) SELECT p.id, e.* FROM p CROSS JOIN (VALUES (100, 1.25, CURRENT_DATE + 365, NULL, 'Shelf A'), (40, 1.10, CURRENT_DATE + 30, NULL, 'Shelf B'), (1, 1234.50, NULL, 'SN-0001', NULL)) AS e WHERE p.sku = 'DEMO-1'"
+docker compose exec database psql -U comvra -c "WITH p AS (INSERT INTO products (sku, name, description, price, measure) VALUES ('DEMO-1', 'Paracetamol 500 mg', 'Box of 20 tablets', 2.50, 'unit'), ('DEMO-2', 'Digital thermometer', NULL, NULL, 'unit'), ('DEMO-3', 'Cheese', NULL, 12500, 'weight') ON CONFLICT DO NOTHING RETURNING id, sku, measure) INSERT INTO inventory_entries (product_id, measure, quantity, cost, expiry_date, serial_number, location) SELECT p.id, p.measure, e.quantity, e.cost, e.expiry_date, e.serial_number, e.location FROM p JOIN (VALUES ('DEMO-1', 100, 1.25, CURRENT_DATE + 365, NULL, 'Shelf A'), ('DEMO-1', 40, 1.10, CURRENT_DATE + 30, NULL, 'Shelf B'), ('DEMO-1', 1, 1234.50, NULL, 'SN-0001', NULL), ('DEMO-3', 0.350, 9800, CURRENT_DATE + 20, NULL, 'Fridge')) AS e (sku, quantity, cost, expiry_date, serial_number, location) USING (sku)"
 ```
 
-It prints `INSERT 0 3` and adds a product with a price and 3 entries, and a product without a price or entries. Running it again prints `INSERT 0 0` and adds nothing.
+It prints `INSERT 0 4` and adds a product by unit with a price and 3 entries, a product by unit without a price or entries, and a product by weight with a price and one entry. Running it again prints `INSERT 0 0` and adds nothing.
 
 Don't change a migration that is already in develop; add another one. If you change the model without adding a migration, the tests fail with a message that says so.
 
@@ -97,7 +97,7 @@ The start command of the full app also runs it. So if you want to keep the old p
 
 Never write the copy with `>`: Windows PowerShell changes the bytes, and the copy can't be read.
 
-**To go back to the old code,** first stop the API and undo the migration, from a version that has it. To stop the API of the full app and leave the database running, use its command in [Run the full app](../README.md#run-the-full-app).
+**To go back to the old code,** first stop the API and undo the migration, from a version that has it. **From CVRA-36 on, this also undoes its migration,** so it stops if there are products by weight: first follow [Go back from products by weight](#go-back-from-products-by-weight). To stop the API of the full app and leave the database running, use its command in [Run the full app](../README.md#run-the-full-app).
 
 ```
 dotnet ef database update CreateProductsAndInventoryEntries --project backend/src/Comvra.Api
@@ -122,6 +122,40 @@ docker compose exec database pg_restore -U comvra -d comvra --clean --if-exists 
 The copy has the old tables, so then start the old code. This version would run the migration again.
 
 These commands are for the database of daily development and the full app. The [local cluster](../deploy/README.md) has another one, and they don't copy it.
+
+### Go back from products by weight
+
+The migration `AddMeasure`, of CVRA-36, makes every existing product be sold by unit and changes no other value. The old version can't keep products by weight. **Never start the old API while there are any, even if the lists load: it loses the decimals without a warning,** so 0.350 kg shows as 0, and editing that entry can save the wrong quantity.
+
+If you may want to go back, copy the database **before** you apply the migration or start the full app with this version: follow steps 2 to 4 of [Keep the prices of the entries](#keep-the-prices-of-the-entries), with the name `comvra-before-weight.dump` in step 3.
+
+**To go back to the old code and keep the data,** run these steps from the repository root, with the version that has the migration:
+
+1. See the products by weight, and delete them and their entries in the app. Without products by weight, nothing is lost:
+
+   ```
+   docker compose exec database psql -U comvra -c "SELECT sku, name FROM products WHERE measure = 'weight'"
+   ```
+
+2. Stop the API. For the full app, use the command that leaves the database running, in [Run the full app](../README.md#run-the-full-app).
+3. Undo the migration:
+
+   ```
+   dotnet ef database update MovePriceToProducts --project backend/src/Comvra.Api
+   ```
+
+   If you have only Docker, use these commands instead:
+
+   ```
+   docker compose --profile app build migrations
+   docker compose --profile app run --rm migrations MovePriceToProducts
+   ```
+
+4. Start the old code.
+
+If there is still a product by weight, even without entries, step 3 stops with "Nothing was changed", the number of those products and the first five SKUs.
+
+**To recover the copy instead,** stop the API and use the two commands of "To recover the old prices" in the section above, with the name `comvra-before-weight.dump`. **This replaces all the data with that of the copy.** Then start the old code.
 
 ## Commands
 
@@ -148,16 +182,16 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | `http://localhost:5080/health` | 200 `{"status":"Healthy","checks":{"database":"Healthy"}}` when the database answers a query |
 | | 503 `{"status":"Unhealthy","checks":{"database":"Unhealthy"}}` after any failure, or no answer in 2 seconds |
 | `http://localhost:5080/alive` | 200 `Healthy`, as plain text, when the API is running. It doesn't check the database |
-| `http://localhost:5080/products` | 200 with a page of products, with their price and total quantity, by name |
+| `http://localhost:5080/products` | 200 with a page of products, with how they are sold, their price and total quantity, by name |
 | `POST http://localhost:5080/products` | 201 with the saved product |
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 409 when a product has the same SKU, ignoring case |
-| `http://localhost:5080/products/{productId}` | 200 with the product, its price and its total quantity |
+| `http://localhost:5080/products/{productId}` | 200 with the product, how it is sold, its price and its total quantity |
 | | 404 when the product doesn't exist |
 | `PUT http://localhost:5080/products/{productId}` | 200 with the saved product |
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 404 when the product doesn't exist |
-| | 409 when another product has the same SKU, ignoring case |
+| | 409 when another product has the same SKU, ignoring case, or the measure changes and the product has inventory entries |
 | `DELETE http://localhost:5080/products/{productId}` | 204 without a body when the product was deleted |
 | | 404 when the product doesn't exist |
 | | 409 when the product has inventory entries |
@@ -166,13 +200,13 @@ You need a version that supports .NET 10 (Visual Studio 2026 or later) with the 
 | `POST http://localhost:5080/products/{productId}/entries` | 201 with the saved entry |
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 404 when the product doesn't exist |
-| | 409 when an entry of the product has the same serial number, ignoring case |
+| | 409 when an entry of the product has the same serial number, ignoring case, or the measure isn't the one of the product |
 | `http://localhost:5080/products/{productId}/entries/{entryId}` | 200 with the entry |
 | | 404 when the product doesn't exist or doesn't have the entry |
 | `PUT http://localhost:5080/products/{productId}/entries/{entryId}` | 200 with the saved entry |
 | | 400 when a value breaks a rule, or the request can't be read |
 | | 404 when the product doesn't exist or doesn't have the entry |
-| | 409 when another entry of the product has the same serial number, ignoring case |
+| | 409 when another entry of the product has the same serial number, ignoring case, or the measure isn't the one of the product |
 | `DELETE http://localhost:5080/products/{productId}/entries/{entryId}` | 204 without a body when the entry was deleted |
 | | 404 when the product doesn't exist or doesn't have the entry |
 | `http://localhost:5080/openapi/v1.json` | The OpenAPI document, in Development only |
@@ -192,18 +226,19 @@ Both lists answer with `items`, `totalCount`, which counts the items of all the 
 
 ### Add or change a product
 
-Send `POST /products` to add a product, or `PUT /products/{productId}` to change one, with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}`:
+Send `POST /products` to add a product, or `PUT /products/{productId}` to change one, with the content type `application/json`, for example `{"sku":"AB-1","name":"Drill","description":null,"measure":"unit","price":1250.5}`:
 
 | Field | Required | Limits |
 |---|---|---|
 | `sku` | Yes | At most 50 characters, without line breaks or other control characters |
 | `name` | Yes | At most 200 characters, without line breaks or other control characters |
 | `description` | No | At most 1,000 characters. Tabs and line breaks are the only control characters allowed |
-| `price` | Yes, but it can be null | What the customer pays per unit, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded. Null is a product without a price, which isn't the same as 0 |
+| `measure` | Yes | How the product is sold: `"unit"`, or `"weight"`, in kilos. It can't change while the product has entries, also with quantity 0 |
+| `price` | Yes, but it can be null | What the customer pays per unit or per kilo, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded. Null is a product without a price, which isn't the same as 0 |
 
 White space at both ends is removed before checking. Blank text is the same as a missing field. The price must be a JSON number: `"5"` is rejected. Most emoji count as 2 characters. Unknown fields are ignored.
 
-`PUT` replaces the four values, so a missing description is saved as null. A missing price is rejected, so that a program that doesn't know about it can't erase it. The entries don't change. The last change wins, without a warning. The values are checked first: wrong values for a product that doesn't exist give 400, not 404.
+`PUT` replaces the five values, so a missing description is saved as null. A missing measure or price is rejected, so that a program that doesn't know about it can't change or erase it. Changing the measure doesn't change the price: send the new one in the same request. The entries don't change. The last change wins, without a warning. The values are checked first: wrong values for a product that doesn't exist give 400, not 404.
 
 ### Delete a product
 
@@ -211,19 +246,20 @@ Send `DELETE /products/{productId}`, without a body. Only a product without inve
 
 ### Add, change or delete an entry
 
-Send `POST /products/{productId}/entries` to add an entry, or `PUT /products/{productId}/entries/{entryId}` to change one, with the content type `application/json`, for example `{"quantity":1,"cost":12.5,"expiryDate":"2026-12-31","serialNumber":"SN-1","location":null}`:
+Send `POST /products/{productId}/entries` to add an entry, or `PUT /products/{productId}/entries/{entryId}` to change one, with the content type `application/json`, for example `{"measure":"unit","quantity":1,"cost":12.5,"expiryDate":"2026-12-31","serialNumber":"SN-1","location":null}`:
 
 | Field | Required | Limits |
 |---|---|---|
-| `quantity` | Yes | A whole number from 0 to 2,147,483,647. With a serial number, only 0 or 1 |
-| `cost` | Yes | Per unit, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded |
+| `measure` | Yes | `"unit"` or `"weight"`, the one of the product. It says what the quantity means, so that 5 units are never saved as 5 kilos |
+| `quantity` | Yes | By unit, a whole number from 0 to 2,147,483,647, and only 0 or 1 with a serial number. By weight, kilos from 0 to 999,999.999, with at most 3 decimals. More decimals are rejected, not rounded |
+| `cost` | Yes | Per unit or per kilo, from 0 to 9,999,999,999.99, with at most 2 decimals. More decimals are rejected, not rounded |
 | `expiryDate` | No | `YYYY-MM-DD`, from the year 1900 on |
 | `serialNumber` | No | At most 100 characters, without line breaks or other control characters. Unique in the product, ignoring case |
 | `location` | No | At most 100 characters, without line breaks or other control characters |
 
-Numbers must be JSON numbers: `"5"` is rejected, and so is a quantity of `1.0`. An empty text isn't a date: send null. Texts and unknown fields follow the rules of products. An entry has no price: it is in the product, and a `price` sent here is ignored.
+Numbers must be JSON numbers: `"5"` is rejected. A quantity by unit of `1.0` is the same as 1. Answers have no extra zeros in the quantity: `0.35`, not `0.350`. An empty text isn't a date: send null. Texts and unknown fields follow the rules of products. An entry has no price: it is in the product, and a `price` sent here is ignored.
 
-`PUT` replaces the five values, so a missing optional field is saved as null. The last change wins, without a warning. The values are checked first: wrong values for a product or an entry that doesn't exist give 400, not 404.
+`PUT` replaces the five values other than the measure, which never changes in an entry. A missing optional field is saved as null. The last change wins, without a warning. The values are checked first: wrong values for a product or an entry that doesn't exist give 400, not 404.
 
 To delete an entry, whatever its quantity, send `DELETE /products/{productId}/entries/{entryId}`, without a body. **A deleted entry can't be recovered.**
 
@@ -233,9 +269,9 @@ A 404 has the title "Product not found" or "Entry not found". An entry of anothe
 
 Errors use the problem details format (`application/problem+json`). A 500 has no details in any environment: the reason is in the API log.
 
-When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. A request that can't be read, such as malformed JSON, a number as the SKU, a text as the price, a date that doesn't exist, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
+When a 400 or 409 is about specific values, `errors` has a key for each one: the JSON name that the client sent, such as `sku`, or the name of the parameter. When entries block a deletion, the key is `entries`. When they block a change of the measure, or an entry has another measure than its product, it is `measure`. A request that can't be read, such as malformed JSON, a number as the SKU or the measure, a text as the price, a date that doesn't exist, or a `pageOf` that is text or above its maximum, gives 400 without `errors`. Another content type gives 415.
 
-A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. A duplicate serial number does the same, and adding an entry to a product that doesn't exist also leaves two. A deletion blocked by entries leaves one. This is expected: the database is what detects all of them.
+A duplicate SKU leaves `fail:` entries in the log: two when adding a product, and one when changing it. A duplicate serial number does the same, and adding an entry to a product that doesn't exist, or with another measure, also leaves two. A deletion or a change of measure blocked by entries leaves one. This is expected: the database is what detects all of them. Changing an entry with another measure leaves none.
 
 ## Settings
 

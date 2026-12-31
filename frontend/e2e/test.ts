@@ -1,4 +1,5 @@
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
+import type { Measure } from '../src/api.ts';
 import { compose } from './globalSetup.ts';
 import { sendTexts } from './sendTexts.ts';
 
@@ -72,13 +73,16 @@ export const test = base.extend<{ api: typeof api; emptyTables: void }>({
 });
 
 /** Adds the product “Drill” without the screen, with one entry of quantity 1 if asked. */
-export async function addDrill(request: APIRequestContext, { withEntry = false } = {}) {
+export async function addDrill(
+  request: APIRequestContext,
+  { withEntry = false, measure = 'unit' }: { withEntry?: boolean; measure?: Measure } = {},
+) {
   const options = { failOnStatusCode: true };
-  const product = { sku: 'DR-1', name: 'Drill', description: null, price: null };
+  const product = { sku: 'DR-1', name: 'Drill', description: null, measure, price: null };
   const response = await request.post('/api/products', { ...options, data: product });
   const { id } = (await response.json()) as { id: number };
   if (withEntry) {
-    const entry = { quantity: 1, cost: 12.5 };
+    const entry = { measure, quantity: 1, cost: 12.5 };
     await request.post(`/api/products/${id}/entries`, { ...options, data: entry });
   }
   return id;

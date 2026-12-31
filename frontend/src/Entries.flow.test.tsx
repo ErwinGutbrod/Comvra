@@ -24,6 +24,7 @@ const product = (id: number, values: Partial<Product> = {}): Product => ({
   sku: `SKU-${id}`,
   name: `Product ${id}`,
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: 0,
   ...values,
@@ -33,6 +34,7 @@ const hammer = product(2, { name: 'Hammer', totalQuantity: 8 });
 
 const entry = (id: number, values: Partial<Entry> = {}): Entry => ({
   id,
+  measure: 'unit',
   quantity: 5,
   cost: 1,
   expiryDate: null,
@@ -347,6 +349,75 @@ describe('editing an entry', () => {
     screen.getByText('Shelf 2');
     expect(totalOf('Drill')).toBe('6');
     expect(document.activeElement).toBe(button(addToDrill));
+  });
+});
+
+describe('an entry when the measure of its product changed', () => {
+  const changed =
+    'El lote no se guardó porque cambió cómo se vende este producto. Cancelá y probá de nuevo.';
+
+  it('uses the new measure in the list and the next form after "Cancelar"', async () => {
+    const cheese = { ...drill, name: 'Cheese', measure: 'weight' as const, price: 12_500 };
+    const piece = entry(1, { measure: 'weight', quantity: 0.35 });
+    await start({
+      [entries()]: [list([]), list([])],
+      [create]: [
+        () => json({ errors: { measure: [changed] } }, 409),
+        () => json({ ...piece, id: 2 }, 201),
+      ],
+      [readProduct()]: [total(0, cheese), total(0.35, cheese)],
+      [`${entries()}&pageOf=2`]: [list([piece])],
+    });
+    await add();
+    screen.getByText(changed, { selector: 'form p' });
+    expect(announced()).toBe(changed);
+    expect(field(/^Cantidad/).value).toBe('3');
+
+    await click('Cancelar');
+    const cells = [...button('Cheese').closest('tr')!.children].map((cell) => cell.textContent);
+    expect(cells).toEqual(['SKU-1', 'Cheese', '$\u00A012.500,00 por\u00A0kilo', '0,000 kg']);
+    expect(isOpen('Cheese')).toBe(true);
+    expect(document.activeElement).toBe(button('Agregar lote a “Cheese”'));
+
+    await click('Agregar lote a “Cheese”');
+    await type(/^Cantidad en kilos/, '0,350');
+    await type(/^Costo por kilo/, '9800');
+    await click('Guardar');
+    expect(totalOf('Cheese')).toBe('0,350 kg');
+    expect(requests()).toEqual([
+      create,
+      readProduct(),
+      entries(),
+      create,
+      readProduct(),
+      `${entries()}&pageOf=2`,
+    ]);
+  });
+});
+
+describe('entries by weight', () => {
+  it('show their weight and the cost per kilo, also in the names of the buttons', async () => {
+    const values = { measure: 'weight', cost: 9800, location: null } as const;
+    await start({
+      [entries()]: [
+        list([
+          entry(1, { ...values, quantity: 0.35 }),
+          entry(2, { ...values, quantity: 1.25 }),
+          entry(3, { ...values, quantity: 1250 }),
+        ]),
+      ],
+    });
+    const lotes = region('Lotes de Drill');
+    lotes.getByRole('columnheader', { name: 'Costo por kilo' });
+    expect(lotes.queryByRole('columnheader', { name: 'Costo' })).toBeNull();
+    expect(lotes.getAllByRole('row').map((row) => row.firstElementChild!.textContent)).toEqual([
+      'Cantidad',
+      '0,350 kg',
+      '1,250 kg',
+      '1.250,000 kg',
+    ]);
+    button('Editar lote: cantidad 0,350 kg, costo por kilo $\u00A09.800,00');
+    button('Borrar lote: cantidad 1.250,000 kg, costo por kilo $\u00A09.800,00');
   });
 });
 

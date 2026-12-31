@@ -1,5 +1,5 @@
-import type { Entry } from './api.ts';
-import { formatDate, formatMoney, formatWholeNumber } from './format.ts';
+import type { Entry, Measure } from './api.ts';
+import { formatDate, formatMoney, formatQuantity } from './format.ts';
 
 type Column = {
   title: string;
@@ -9,15 +9,18 @@ type Column = {
   text: (entry: Entry) => string;
 };
 
-export const entryColumns: Column[] = [
+const costTitles = { unit: 'Costo', weight: 'Costo por kilo' };
+
+// All the entries of a product have the same measure.
+export const entryColumns = (measure: Measure): Column[] => [
   {
     title: 'Cantidad',
     headerClass: 'number',
     cellClass: 'number',
-    text: ({ quantity }) => formatWholeNumber(quantity),
+    text: ({ quantity }) => formatQuantity(quantity, measure),
   },
   {
-    title: 'Costo',
+    title: costTitles[measure],
     headerClass: 'number',
     cellClass: 'number',
     text: ({ cost }) => formatMoney(cost),
@@ -37,7 +40,7 @@ export const entryColumns: Column[] = [
 
 // Tells the buttons of one entry from those of another, for screen readers.
 export function describeEntry(entry: Entry) {
-  return entryColumns
+  return entryColumns(entry.measure)
     .map(({ title, text }) => ({ title: title.toLowerCase(), value: text(entry) }))
     .filter(({ value }) => value)
     .map(({ title, value }) => `${title} ${value}`)

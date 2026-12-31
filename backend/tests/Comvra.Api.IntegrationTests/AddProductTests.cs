@@ -26,17 +26,29 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     public async Task AValidProduct_IsSaved_AndReturned()
     {
         using var response = await PostAsync(
-            _api, """{"id":99,"sku":"AB-1","name":"Drill","description":"Big","price":1250.5,"totalQuantity":5}""");
+            _api, """{"id":99,"sku":"AB-1","name":"Drill","description":"Big","measure":"unit","price":1250.5,"totalQuantity":5}""");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Null(response.Headers.Location);
         Assert.Equal(
-            """{"id":1,"sku":"AB-1","name":"Drill","description":"Big","price":1250.5,"totalQuantity":0}""",
+            """{"id":1,"sku":"AB-1","name":"Drill","description":"Big","measure":"unit","price":1250.5,"totalQuantity":0}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         var product = Assert.Single(await GetProductsAsync(_api));
         Assert.Equal(
             (1, "AB-1", "Drill", "Big", 1250.5m),
             (product.Id, product.Sku, product.Name, product.Description, product.Price));
+    }
+
+    [Fact]
+    public async Task AProductByWeight_IsSaved_AndReturned()
+    {
+        using var response = await PostAsync(_api, """{"sku":"QU-1","name":"Cheese","measure":"weight","price":12500}""");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(
+            """{"id":1,"sku":"QU-1","name":"Cheese","description":null,"measure":"weight","price":12500,"totalQuantity":0}""",
+            await response.Content.ReadAsStringAsync(Cancellation));
+        Assert.Equal("weight", Assert.Single(await GetProductsAsync(_api)).Measure);
     }
 
     [Theory]
@@ -52,6 +64,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
             sku = $"{space}aB  1{space}",
             name = $"{space}Big  Drill{space}",
             description = $"{space}One\n\tTwo{space}",
+            measure = "unit",
             price = 1,
         });
 
@@ -62,9 +75,9 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("""{"sku":"1","name":"Drill","price":null}""")]
-    [InlineData("""{"sku":"1","name":"Drill","description":null,"price":null}""")]
-    [InlineData("""{"sku":"1","name":"Drill","description":" \n\t ","price":null}""")]
+    [InlineData("""{"sku":"1","name":"Drill","measure":"unit","price":null}""")]
+    [InlineData("""{"sku":"1","name":"Drill","description":null,"measure":"unit","price":null}""")]
+    [InlineData("""{"sku":"1","name":"Drill","description":" \n\t ","measure":"unit","price":null}""")]
     public async Task ABlankDescription_IsSavedAsNull(string json)
     {
         using var response = await PostAsync(_api, json);
@@ -81,11 +94,11 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData("9999999999.99", "9999999999.99")]
     public async Task APrice_IsSavedExactly_AndNullIsNoPrice(string price, string? expected)
     {
-        using var response = await PostAsync(_api, $$"""{"sku":"1","name":"Drill","price":{{price}}}""");
+        using var response = await PostAsync(_api, $$"""{"sku":"1","name":"Drill","measure":"unit","price":{{price}}}""");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(
-            $$"""{"id":1,"sku":"1","name":"Drill","description":null,"price":{{price}},"totalQuantity":0}""",
+            $$"""{"id":1,"sku":"1","name":"Drill","description":null,"measure":"unit","price":{{price}},"totalQuantity":0}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(expected, Assert.Single(await GetProductsAsync(_api)).Price?.ToString(CultureInfo.InvariantCulture));
     }
@@ -97,7 +110,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         var name = "<b>&amp;</b>".PadRight(200, 'a');
         var description = new string('a', 1000);
 
-        using var response = await PostAsync(_api, new { sku = $" {sku} ", name, description, price = 1 });
+        using var response = await PostAsync(_api, new { sku = $" {sku} ", name, description, measure = "unit", price = 1 });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var answer = await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
@@ -112,12 +125,12 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     public async Task ADuplicateSku_IsAConflict_IgnoringCaseAndSpaces(string environment)
     {
         using var api = database.CreateApi(environment: environment);
-        using var first = await PostAsync(api, new { sku = "ABC-1", name = "Drill", price = 1 });
+        using var first = await PostAsync(api, new { sku = "ABC-1", name = "Drill", measure = "unit", price = 1 });
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
 
         foreach (var sku in new[] { "ABC-1", "abc-1", " abc-1 " })
         {
-            using var response = await PostAsync(api, new { sku, name = "Saw", price = 1 });
+            using var response = await PostAsync(api, new { sku, name = "Saw", measure = "unit", price = 1 });
             var problem = await ReadProblemAsync(response, HttpStatusCode.Conflict);
             Assert.Equal(["type", "title", "status", "errors", "traceId"], GetNames(problem));
             Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.5.10", problem.GetProperty("type").GetString());
@@ -133,7 +146,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     {
         foreach (var sku in new[] { "1", "2" })
         {
-            using var response = await PostAsync(_api, new { sku, name = "Drill", price = 1 });
+            using var response = await PostAsync(_api, new { sku, name = "Drill", measure = "unit", price = 1 });
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
 
@@ -148,10 +161,10 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData("n", "ñ", HttpStatusCode.Created)]
     public async Task UnusualLetters_AreComparedByTheDatabase(string first, string second, HttpStatusCode expected)
     {
-        using var saved = await PostAsync(_api, new { sku = first, name = "Drill", price = 1 });
+        using var saved = await PostAsync(_api, new { sku = first, name = "Drill", measure = "unit", price = 1 });
         Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
 
-        using var response = await PostAsync(_api, new { sku = second, name = "Drill", price = 1 });
+        using var response = await PostAsync(_api, new { sku = second, name = "Drill", measure = "unit", price = 1 });
         Assert.Equal(expected, response.StatusCode);
     }
 
@@ -159,7 +172,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     public async Task TheSameSku_AtTheSameTime_IsSavedOnce()
     {
         var responses = await Task.WhenAll(
-            Enumerable.Range(1, 20).Select(n => PostAsync(_api, new { sku = "ab-1", name = $"Drill {n}", price = 1 })));
+            Enumerable.Range(1, 20).Select(n => PostAsync(_api, new { sku = "ab-1", name = $"Drill {n}", measure = "unit", price = 1 })));
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
         Assert.Equal(19, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
@@ -188,7 +201,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     [MemberData(nameof(UnreadablePrices), MemberType = typeof(TestHelpers))]
     public async Task AnUnreadablePrice_IsRejected_WithoutErrors(string price)
     {
-        using var response = await PostAsync(_api, $$"""{"sku":"1","name":"Drill","price":{{price}}}""");
+        using var response = await PostAsync(_api, $$"""{"sku":"1","name":"Drill","measure":"unit","price":{{price}}}""");
 
         await CheckProblemAsync(response, HttpStatusCode.BadRequest, "Bad Request");
         Assert.Empty(await GetProductsAsync(_api));
@@ -199,9 +212,10 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData("", HttpStatusCode.BadRequest)]
     [InlineData("null", HttpStatusCode.BadRequest)]
     [InlineData("[]", HttpStatusCode.BadRequest)]
-    [InlineData("""{"sku":1,"name":"Drill","price":null}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"sku":"\ud83d","name":"Drill","price":null}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"sku":"1","name":"Drill","price":null}""", HttpStatusCode.UnsupportedMediaType, "text/plain")]
+    [InlineData("""{"sku":1,"name":"Drill","measure":"unit","price":null}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"sku":"1","name":"Drill","measure":5,"price":null}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"sku":"\ud83d","name":"Drill","measure":"unit","price":null}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"sku":"1","name":"Drill","measure":"unit","price":null}""", HttpStatusCode.UnsupportedMediaType, "text/plain")]
     public async Task AnUnreadableRequest_IsRejected_WithoutErrors(
         string content, HttpStatusCode expected, string contentType = "application/json")
     {
@@ -223,7 +237,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
     {
         using var api = database.CreateApi(await database.CreateEmptyDatabaseAsync(), environment);
 
-        using var response = await PostAsync(api, new { sku = "1", name = "Drill", price = 1 });
+        using var response = await PostAsync(api, new { sku = "1", name = "Drill", measure = "unit", price = 1 });
 
         var problem = await ReadProblemAsync(response, HttpStatusCode.InternalServerError);
         Assert.Equal(["type", "title", "status", "traceId"], GetNames(problem));
@@ -248,7 +262,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
 
         using var client = api.CreateClient();
         using var browser = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        var request = client.PostAsJsonAsync("/products", new { sku = "1", name = "Drill", price = 1 }, browser.Token);
+        var request = client.PostAsJsonAsync("/products", new { sku = "1", name = "Drill", measure = "unit", price = 1 }, browser.Token);
         await WaitForLogAsync(_api, "Executing DbCommand");
         await browser.CancelAsync();
         // Time for the API to stop the query, if it did.
@@ -261,7 +275,7 @@ public sealed class AddProductTests(DatabaseFixture database) : IAsyncLifetime
         Assert.DoesNotContain("canceled", _api.Log);
         Assert.Equal("Drill", Assert.Single(await GetProductsAsync(_api)).Name);
 
-        using var again = await PostAsync(_api, new { sku = "1", name = "Drill", price = 1 });
+        using var again = await PostAsync(_api, new { sku = "1", name = "Drill", measure = "unit", price = 1 });
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
     }
 

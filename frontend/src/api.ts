@@ -1,8 +1,12 @@
+// The names of the API: by unit, or by weight in kilos.
+export type Measure = 'unit' | 'weight';
+
 export type Product = {
   id: number;
   sku: string;
   name: string;
   description: string | null;
+  measure: Measure;
   // Null when the product has no price. 0 is a real price.
   price: number | null;
   totalQuantity: number;
@@ -10,6 +14,8 @@ export type Product = {
 
 export type Entry = {
   id: number;
+  // That of its product.
+  measure: Measure;
   quantity: number;
   cost: number;
   expiryDate: string | null;
@@ -73,7 +79,8 @@ export type EntryDeleteResult =
 export type ItemCheck<T> = (item: unknown) => item is T;
 
 // In the order of each form.
-export const productFields = ['sku', 'name', 'description', 'price'] as const;
+export const productFields = ['sku', 'name', 'description', 'measure', 'price'] as const;
+// Without `measure`, which the form doesn't show.
 export const entryFields = ['quantity', 'cost', 'expiryDate', 'serialNumber', 'location'] as const;
 
 export const pageSize = 20;
@@ -221,7 +228,7 @@ async function saveEntry(
   if (reply && isRejected(reply)) {
     return {
       kind: 'rejected',
-      errors: readFieldErrors(reply.body, entryFields),
+      errors: readFieldErrors(reply.body, ['measure', ...entryFields]),
       isConflict: reply.status === 409,
     };
   }
@@ -258,8 +265,9 @@ export function isProduct(item: unknown): item is Product {
     typeof item.sku === 'string' &&
     typeof item.name === 'string' &&
     isStringOrNull(item.description) &&
+    isMeasure(item.measure) &&
     (item.price === null || typeof item.price === 'number') &&
-    Number.isInteger(item.totalQuantity)
+    isQuantity(item.totalQuantity, item.measure)
   );
 }
 
@@ -267,12 +275,21 @@ export function isEntry(item: unknown): item is Entry {
   return (
     isObject(item) &&
     Number.isInteger(item.id) &&
-    Number.isInteger(item.quantity) &&
+    isMeasure(item.measure) &&
+    isQuantity(item.quantity, item.measure) &&
     typeof item.cost === 'number' &&
     (item.expiryDate === null || isDate(item.expiryDate)) &&
     isStringOrNull(item.serialNumber) &&
     isStringOrNull(item.location)
   );
+}
+
+function isMeasure(value: unknown): value is Measure {
+  return value === 'unit' || value === 'weight';
+}
+
+function isQuantity(value: unknown, measure: Measure) {
+  return measure === 'unit' ? Number.isInteger(value) : typeof value === 'number';
 }
 
 function isPageBody<T>(

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Product } from './api.ts';
 import { EditEntry } from './EditEntry.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -18,16 +19,18 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = {
+const product: Product = {
   id: 1,
   sku: 'AB-1',
   name: 'Drill',
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: 0,
 };
 const saved = {
   id: 46,
+  measure: 'unit',
   quantity: 7,
   cost: 1,
   expiryDate: null,

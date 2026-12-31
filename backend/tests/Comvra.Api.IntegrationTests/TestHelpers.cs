@@ -16,46 +16,55 @@ internal static class TestHelpers
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
+    private const string NoMeasure =
+        """{"measure":["Falta cómo se vende el producto. Mandá \"unit\" o \"weight\"."]}""";
+
     public static TheoryData<string, string> InvalidProducts => new()
     {
         {
             "{}",
-            """{"sku":["Escribí un código."],"name":["Escribí un nombre."],"price":["Falta el precio. Para guardar el producto sin precio, mandá null."]}"""
+            """{"sku":["Escribí un código."],"name":["Escribí un nombre."],"measure":["Falta cómo se vende el producto. Mandá \"unit\" o \"weight\"."],"price":["Falta el precio. Para guardar el producto sin precio, mandá null."]}"""
         },
-        { """{"sku":null,"name":null,"price":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
-        { """{"sku":" \t\u00A0","name":"\n","price":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
-        { """{"sku":"1","price":0}""", """{"name":["Escribí un nombre."]}""" },
+        { """{"sku":null,"name":null,"measure":"unit","price":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":" \t\u00A0","name":"\n","measure":"unit","price":null}""", """{"sku":["Escribí un código."],"name":["Escribí un nombre."]}""" },
+        { """{"sku":"1","measure":"unit","price":0}""", """{"name":["Escribí un nombre."]}""" },
         {
-            $$"""{"sku":"{{new string('a', 51)}}","name":"{{new string('a', 201)}}","description":"{{new string('a', 1001)}}","price":-1}""",
+            $$"""{"sku":"{{new string('a', 51)}}","name":"{{new string('a', 201)}}","description":"{{new string('a', 1001)}}","measure":"unit","price":-1}""",
             """
             {"sku":["El código puede tener hasta 50 caracteres."],"name":["El nombre puede tener hasta 200 caracteres."],"description":["La descripción puede tener hasta 1.000 caracteres."],"price":["El precio no puede ser menor que 0."]}
             """
         },
         {
-            """{"sku":"a\u0000b","name":"a\nb","description":"a\u0000b","price":10000000000}""",
+            """{"sku":"a\u0000b","name":"a\nb","description":"a\u0000b","measure":"unit","price":10000000000}""",
             """
             {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."],"description":["La descripción tiene símbolos que no se pueden usar."],"price":["El precio no puede ser mayor que 9.999.999.999,99 pesos."]}
             """
         },
         {
-            """{"sku":"a\u2028b","name":"a\u001Fb","description":"a\t\r\n\u2028b","price":12.555}""",
+            """{"sku":"a\u2028b","name":"a\u001Fb","description":"a\t\r\n\u2028b","measure":"unit","price":12.555}""",
             """
             {"sku":["El código tiene más de un renglón o símbolos que no se pueden usar."],"name":["El nombre tiene más de un renglón o símbolos que no se pueden usar."],"price":["El precio puede tener 2 decimales como máximo."]}
             """
         },
+        // Only the measure is wrong.
+        { """{"sku":"1","name":"Drill","price":1}""", NoMeasure },
+        { """{"sku":"1","name":"Drill","measure":null,"price":1}""", NoMeasure },
+        { """{"sku":"1","name":"Drill","measure":"","price":1}""", NoMeasure },
+        { """{"sku":"1","name":"Drill","measure":"liter","price":1}""", NoMeasure },
+        { """{"sku":"1","name":"Drill","measure":"Weight","price":1}""", NoMeasure },
         // Only the price is wrong. It gives only the first error.
         {
-            """{"sku":"1","name":"Drill"}""",
+            """{"sku":"1","name":"Drill","measure":"unit"}""",
             """{"price":["Falta el precio. Para guardar el producto sin precio, mandá null."]}"""
         },
-        { """{"sku":"1","name":"Drill","price":-0.01}""", """{"price":["El precio no puede ser menor que 0."]}""" },
-        { """{"sku":"1","name":"Drill","price":-0.001}""", """{"price":["El precio no puede ser menor que 0."]}""" },
+        { """{"sku":"1","name":"Drill","measure":"unit","price":-0.01}""", """{"price":["El precio no puede ser menor que 0."]}""" },
+        { """{"sku":"1","name":"Drill","measure":"unit","price":-0.001}""", """{"price":["El precio no puede ser menor que 0."]}""" },
         {
-            """{"sku":"1","name":"Drill","price":9999999999.991}""",
+            """{"sku":"1","name":"Drill","measure":"unit","price":9999999999.991}""",
             """{"price":["El precio no puede ser mayor que 9.999.999.999,99 pesos."]}"""
         },
         {
-            """{"sku":"1","name":"Drill","price":0.001}""",
+            """{"sku":"1","name":"Drill","measure":"unit","price":0.001}""",
             """{"price":["El precio puede tener 2 decimales como máximo."]}"""
         },
     };
@@ -76,39 +85,61 @@ internal static class TestHelpers
     {
         {
             "{}",
+            """{"measure":["Falta cómo se vende el producto. Mandá \"unit\" o \"weight\"."],"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."]}"""
+        },
+        {
+            """{"measure":"unit","quantity":null,"cost":null,"expiryDate":null,"serialNumber":null,"location":null}""",
             """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."]}"""
         },
         {
-            """{"quantity":null,"cost":null,"expiryDate":null,"serialNumber":null,"location":null}""",
-            """{"quantity":["Escribí una cantidad."],"cost":["Escribí un costo."]}"""
-        },
-        {
-            """{"quantity":-1,"cost":-0.01}""",
+            """{"measure":"unit","quantity":-1,"cost":-0.01}""",
             """
             {"quantity":["La cantidad no puede ser menor que 0."],"cost":["El costo no puede ser menor que 0."]}
             """
         },
         {
-            """{"quantity":1,"cost":10000000000}""",
+            """{"measure":"unit","quantity":1,"cost":10000000000}""",
             """
             {"cost":["El costo no puede ser mayor que 9.999.999.999,99 pesos."]}
             """
         },
         {
-            $$"""{"quantity":2,"cost":12.505,"expiryDate":"1899-12-31","serialNumber":"{{new string('a', 101)}}","location":"{{new string('a', 101)}}"}""",
+            $$"""{"measure":"unit","quantity":2,"cost":12.505,"expiryDate":"1899-12-31","serialNumber":"{{new string('a', 101)}}","location":"{{new string('a', 101)}}"}""",
             """
             {"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."],"cost":["El costo puede tener 2 decimales como máximo."],"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie puede tener hasta 100 caracteres."],"location":["La ubicación puede tener hasta 100 caracteres."]}
             """
         },
         {
-            """{"quantity":1,"cost":1,"expiryDate":"0027-12-31","serialNumber":"a\nb","location":"a\u0000b"}""",
+            """{"measure":"unit","quantity":1,"cost":1,"expiryDate":"0027-12-31","serialNumber":"a\nb","location":"a\u0000b"}""",
             """
             {"expiryDate":["Escribí una fecha completa, desde el año 1900, o dejá el campo vacío. Por ejemplo: 31/12/2026."],"serialNumber":["El número de serie tiene más de un renglón o símbolos que no se pueden usar."],"location":["La ubicación tiene más de un renglón o símbolos que no se pueden usar."]}
             """
         },
         {
-            """{"quantity":2,"cost":1,"serialNumber":"S"}""",
+            """{"measure":"unit","quantity":2,"cost":1,"serialNumber":"S"}""",
             """{"quantity":["Si hay número de serie, la cantidad solo puede ser 0 o 1."]}"""
+        },
+        // The measure. The quantity then has an error only when it is missing or negative.
+        { """{"quantity":1,"cost":1}""", NoMeasure },
+        { """{"measure":null,"quantity":1,"cost":1}""", NoMeasure },
+        { """{"measure":"","quantity":1.5,"cost":1}""", NoMeasure },
+        { """{"measure":"liter","quantity":2,"cost":1,"serialNumber":"S"}""", NoMeasure },
+        { """{"measure":"Weight","quantity":1e10,"cost":1}""", NoMeasure },
+        {
+            """{"measure":"liter","quantity":-1,"cost":1}""",
+            """
+            {"measure":["Falta cómo se vende el producto. Mandá \"unit\" o \"weight\"."],"quantity":["La cantidad no puede ser menor que 0."]}
+            """
+        },
+        // By unit
+        { """{"measure":"unit","quantity":1.5,"cost":1}""", """{"quantity":["La cantidad por unidad tiene que ser un número entero."]}""" },
+        { """{"measure":"unit","quantity":3000000000,"cost":1}""", """{"quantity":["La cantidad no puede ser mayor que 2.147.483.647."]}""" },
+        // By weight
+        { """{"measure":"weight","quantity":-0.0001,"cost":1}""", """{"quantity":["La cantidad no puede ser menor que 0."]}""" },
+        { """{"measure":"weight","quantity":1000000,"cost":1}""", """{"quantity":["La cantidad no puede ser mayor que 999.999,999 kilos."]}""" },
+        {
+            """{"measure":"weight","quantity":1.2505,"cost":1}""",
+            """{"quantity":["La cantidad en kilos puede tener 3 decimales como máximo."]}"""
         },
     };
 
@@ -118,19 +149,18 @@ internal static class TestHelpers
         "",
         "null",
         "[]",
-        """{"quantity":"5","cost":1}""",
-        """{"quantity":"abc","cost":1}""",
-        """{"quantity":2.5,"cost":1}""",
-        """{"quantity":1.0,"cost":1}""",
-        """{"quantity":3000000000,"cost":1}""",
-        """{"quantity":1,"cost":"5"}""",
-        """{"quantity":1,"cost":1e30}""",
-        """{"quantity":1,"cost":1,"expiryDate":""}""",
-        """{"quantity":1,"cost":1,"expiryDate":"2026-02-30"}""",
-        """{"quantity":1,"cost":1,"expiryDate":"31/12/2026"}""",
-        """{"quantity":1,"cost":1,"expiryDate":"2026-1-5"}""",
-        """{"quantity":1,"cost":1,"expiryDate":"2026-12-31T00:00:00"}""",
-        """{"quantity":1,"cost":1,"serialNumber":5}""",
+        """{"measure":"unit","quantity":"5","cost":1}""",
+        """{"measure":"unit","quantity":"abc","cost":1}""",
+        """{"measure":"unit","quantity":1e30,"cost":1}""",
+        """{"measure":5,"quantity":1,"cost":1}""",
+        """{"measure":"unit","quantity":1,"cost":"5"}""",
+        """{"measure":"unit","quantity":1,"cost":1e30}""",
+        """{"measure":"unit","quantity":1,"cost":1,"expiryDate":""}""",
+        """{"measure":"unit","quantity":1,"cost":1,"expiryDate":"2026-02-30"}""",
+        """{"measure":"unit","quantity":1,"cost":1,"expiryDate":"31/12/2026"}""",
+        """{"measure":"unit","quantity":1,"cost":1,"expiryDate":"2026-1-5"}""",
+        """{"measure":"unit","quantity":1,"cost":1,"expiryDate":"2026-12-31T00:00:00"}""",
+        """{"measure":"unit","quantity":1,"cost":1,"serialNumber":5}""",
     ];
 
     /// <summary>The ids of the requests to an entry that isn't found, and the title of the answer.</summary>
@@ -168,7 +198,7 @@ internal static class TestHelpers
         return await GetContext(scope).Products.AsNoTracking().ToListAsync(Cancellation);
     }
 
-    public static InventoryEntry CreateEntry(int quantity, DateOnly? expiryDate = null) =>
+    public static InventoryEntry CreateEntry(decimal quantity, DateOnly? expiryDate = null) =>
         new() { Quantity = quantity, Cost = 1, ExpiryDate = expiryDate };
 
     public static async Task<(List<JsonElement> Items, int TotalCount, int Page)> GetPageAsync(ApiFactory api, string path)
@@ -186,11 +216,11 @@ internal static class TestHelpers
     public static async Task<string[]> GetEntriesAsync(ApiFactory api, int productId) =>
         [.. (await GetPageAsync(api, $"/products/{productId}/entries")).Items.Select(e => e.GetRawText())];
 
-    public static async Task<long> GetTotalAsync(ApiFactory api, int productId)
+    public static async Task<decimal> GetTotalAsync(ApiFactory api, int productId)
     {
         using var client = api.CreateClient();
         var product = await client.GetFromJsonAsync<JsonElement>($"/products/{productId}", Cancellation);
-        return product.GetProperty("totalQuantity").GetInt64();
+        return product.GetProperty("totalQuantity").GetDecimal();
     }
 
     public static async Task<JsonElement> GetProblemAsync(ApiFactory api, string path, HttpStatusCode status)
@@ -241,14 +271,21 @@ internal static class TestHelpers
         Assert.Equal(title, problem.GetProperty("title").GetString());
     }
 
-    public static async Task CheckDuplicateSerialNumberAsync(HttpResponseMessage response)
+    public static Task CheckDuplicateSerialNumberAsync(HttpResponseMessage response) =>
+        CheckConflictAsync(response, "serialNumber", "Este producto ya tiene un lote con este número de serie.");
+
+    /// <summary>The product was sold in another way when the entry was written.</summary>
+    public static Task CheckEntryMeasureAsync(HttpResponseMessage response) => CheckConflictAsync(
+        response,
+        "measure",
+        "El lote no se guardó porque cambió cómo se vende este producto. Cancelá y probá de nuevo.");
+
+    public static async Task CheckConflictAsync(HttpResponseMessage response, string key, string text)
     {
         var problem = await ReadProblemAsync(response, HttpStatusCode.Conflict);
         Assert.Equal(["type", "title", "status", "errors", "traceId"], GetNames(problem));
         Assert.Equal("Conflict", problem.GetProperty("title").GetString());
-        Assert.Equal(
-            """{"serialNumber":["Este producto ya tiene un lote con este número de serie."]}""",
-            problem.GetProperty("errors").GetRawText());
+        Assert.Equal($$"""{"{{key}}":["{{text}}"]}""", problem.GetProperty("errors").GetRawText());
     }
 
     /// <summary>
@@ -311,5 +348,59 @@ internal static class TestHelpers
         {
             await Task.Delay(20, timeLimit.Token);
         }
+    }
+
+    /// <summary>Runs or undoes migrations until the given one, by default the last.</summary>
+    public static async Task MigrateAsync(ApiFactory api, string? migration = null)
+    {
+        using var scope = api.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ComvraDbContext>().Database
+            .MigrateAsync(migration, Cancellation);
+    }
+
+    /// <summary>
+    /// Every column, with its type and default, and every constraint, index, trigger and function. The order of
+    /// the columns doesn't count.
+    /// </summary>
+    public static Task<List<string>> ReadTablesAsync(ApiFactory api) =>
+        ReadAsync(
+            api,
+            """
+            SELECT line COLLATE "C" FROM (
+                SELECT concat(
+                    a.attrelid::regclass, '.', a.attname, ' ', format_type(a.atttypid, a.atttypmod),
+                    CASE WHEN a.attnotnull THEN ' NOT NULL' END,
+                    ' DEFAULT ' || pg_get_expr(d.adbin, d.adrelid)) AS line
+                FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+                WHERE a.attrelid IN ('products'::regclass, 'inventory_entries'::regclass)
+                    AND a.attnum > 0 AND NOT a.attisdropped
+                UNION ALL
+                SELECT concat(conrelid::regclass, ' ', conname, ' ', pg_get_constraintdef(oid)) FROM pg_constraint
+                WHERE conrelid IN ('products'::regclass, 'inventory_entries'::regclass)
+                    -- NOT NULL is already in the columns.
+                    AND contype <> 'n'
+                UNION ALL
+                SELECT indexdef FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename IN ('products', 'inventory_entries')
+                    -- The others are already in the constraints.
+                    AND indexname NOT IN (SELECT conname FROM pg_constraint)
+                UNION ALL
+                SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
+                UNION ALL
+                SELECT 'function ' || proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace)
+            ORDER BY 1
+            """);
+
+    public static async Task<List<string>> ReadAsync(ApiFactory api, string sql)
+    {
+        await using var command = api.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(sql);
+        await using var reader = await command.ExecuteReaderAsync(Cancellation);
+        var lines = new List<string>();
+        while (await reader.ReadAsync(Cancellation))
+        {
+            lines.Add(reader.GetString(0));
+        }
+
+        return lines;
     }
 }

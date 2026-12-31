@@ -1,14 +1,15 @@
-import { useRef, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
   createProduct,
   productFields,
   updateProduct,
+  type Measure,
   type Product,
   type SaveResult,
 } from './api.ts';
 import { formatAmountToEdit } from './format.ts';
 import type { Announce } from './PagedList.tsx';
-import { checkProduct } from './productRules.ts';
+import { checkProduct, trimText } from './productRules.ts';
 import { useForm } from './useForm.tsx';
 
 const goneText = 'Este producto ya no existe, así que no se pueden guardar los cambios.';
@@ -23,6 +24,23 @@ const editTexts = {
 };
 const earlierAttemptText = 'Puede que se haya guardado en tu intento anterior.';
 
+const options: { measure: Measure; text: string }[] = [
+  { measure: 'unit', text: 'Por unidad' },
+  { measure: 'weight', text: 'Por peso, en kilos' },
+];
+const priceTexts = {
+  unit: {
+    label: 'Precio de venta (opcional)',
+    hint: 'Lo que le cobrás al cliente por cada unidad. Si todavía no lo sabés, dejá el campo vacío.',
+    erased: 'Borramos el precio de este campo porque era por kilo. Escribí el precio por unidad.',
+  },
+  weight: {
+    label: 'Precio de venta por kilo (opcional)',
+    hint: 'Lo que le cobrás al cliente por cada kilo. Si todavía no lo sabés, dejá el campo vacío.',
+    erased: 'Borramos el precio de este campo porque era por unidad. Escribí el precio por kilo.',
+  },
+};
+
 type Props = {
   // The product to change. Without it, the form adds one.
   product?: Product;
@@ -34,6 +52,8 @@ type Props = {
 
 export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
   const texts = product ? editTexts : addTexts;
+  // 0 is a real price.
+  const savedPrice = product && product.price !== null ? formatAmountToEdit(product.price) : '';
   const form = useForm(
     'product',
     productFields,
@@ -41,13 +61,32 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
       sku: product?.sku ?? '',
       name: product?.name ?? '',
       description: product?.description ?? '',
-      // 0 is a real price.
-      price: product && product.price !== null ? formatAmountToEdit(product.price) : '',
+      measure: product?.measure ?? 'unit',
+      price: savedPrice,
     },
     announce,
   );
   const { generalError, setGeneralError, showFieldErrors, fieldProps, fieldError } = form;
   const unknownSkus = useRef(new Set<string>());
+  // The price was erased because the measure changed.
+  const [isPriceErased, setIsPriceErased] = useState(false);
+  const measure = form.typed.measure as Measure;
+  const priceText = priceTexts[measure];
+  const erasedText = isPriceErased ? priceText.erased : '';
+
+  useEffect(() => (erasedText ? announce(erasedText) : undefined), [announce, erasedText]);
+
+  // A price per unit isn't a price per kilo, so a saved one is never kept with another measure.
+  function changeMeasure(newMeasure: Measure) {
+    if (!product) {
+      form.setFields({ measure: newMeasure });
+      return;
+    }
+    const isSaved = newMeasure === product.measure;
+    if (form.setFields({ measure: newMeasure, price: isSaved ? savedPrice : '' })) {
+      setIsPriceErased(!isSaved && trimText(form.typed.price) !== '');
+    }
+  }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -60,7 +99,9 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
       onSaved(result.product);
       return;
     }
-    form.stop(result.kind !== 'rejected');
+    // The list can still say that the product has no entries.
+    const hasEntries = result.kind === 'rejected' && result.errors.measure !== undefined;
+    form.stop(result.kind !== 'rejected' || hasEntries);
     showFailure(result, values.sku.toLowerCase());
   }
 
@@ -102,14 +143,39 @@ export function ProductForm({ product, announce, onSaved, onCancel }: Props) {
         <textarea rows={3} {...fieldProps('description')} />
         {fieldError('description')}
       </div>
+      <fieldset role="radiogroup" className="field options" {...form.groupProps('measure')}>
+        <legend>¿Cómo se vende?</legend>
+        {product && (
+          <p id="product-measure-hint" className="hint">
+            Solo se puede cambiar si el producto no tiene lotes.
+          </p>
+        )}
+        {options.map((option) => (
+          <label key={option.measure}>
+            <input
+              {...form.optionProps('measure', option.measure, product && 'product-measure-hint')}
+              onChange={() => changeMeasure(option.measure)}
+            />
+            {option.text}
+          </label>
+        ))}
+        {fieldError('measure')}
+      </fieldset>
       <div className="field">
-        <label htmlFor="product-price">Precio de venta (opcional)</label>
+        <label htmlFor="product-price">{priceText.label}</label>
         <p id="product-price-hint" className="hint">
-          Lo que le cobrás al cliente por cada unidad. Si todavía no lo sabés, dejá el campo vacío.
+          {priceText.hint}
         </p>
         {/* Not `type="number"`, which hides what was typed when it is wrong. */}
-        <input inputMode="decimal" {...fieldProps('price', 'product-price-hint')} />
+        <input
+          inputMode="decimal"
+          {...fieldProps(
+            'price',
+            erasedText ? 'product-price-hint product-price-erased' : 'product-price-hint',
+          )}
+        />
         {fieldError('price')}
+        {erasedText && <p id="product-price-erased">{erasedText}</p>}
       </div>
       {generalError && <p className="error">{generalError}</p>}
       {form.buttons(onCancel)}

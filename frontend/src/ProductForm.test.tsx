@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Measure, Product, ProductValues } from './api.ts';
 import { ProductForm } from './ProductForm.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -19,11 +20,12 @@ afterEach(() => {
   announce.mockImplementation(() => clearStatus);
 });
 
-const product = {
+const product: Product = {
   id: 46,
   sku: 'AB-1',
   name: 'Drill',
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: 0,
 };
@@ -133,7 +135,7 @@ describe('ProductForm', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][1]!.body).toBe(
-      '{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}',
+      '{"sku":"AB-1","name":"Drill","description":null,"measure":"unit","price":1250.5}',
     );
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(product);
   });
@@ -464,7 +466,7 @@ describe('ProductForm with a product', () => {
     expect(url).toBe('/api/products/46');
     expect(init).toMatchObject({
       method: 'PUT',
-      body: '{"sku":"AB-1","name":"Big drill","description":null,"price":1250}',
+      body: '{"sku":"AB-1","name":"Big drill","description":null,"measure":"unit","price":1250}',
     });
     expect(announce.mock.calls).toEqual([['Guardando…']]);
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(saved);
@@ -475,7 +477,7 @@ describe('ProductForm with a product', () => {
     edit({ description: 'One\r\nTwo' });
     await click('Guardar');
     expect(fetchMock.mock.calls[0][1]!.body).toBe(
-      '{"sku":"AB-1","name":"Drill","description":"One\\r\\nTwo","price":1250}',
+      '{"sku":"AB-1","name":"Drill","description":"One\\r\\nTwo","measure":"unit","price":1250}',
     );
   });
 
@@ -583,5 +585,197 @@ describe('ProductForm with a product', () => {
     button('Guardando…');
     await act(() => vi.advanceTimersByTimeAsync(1));
     screen.getByText(unknownChanges);
+  });
+});
+
+describe('how a product of ProductForm is sold', () => {
+  const saved: Product = { ...product, price: 3000 };
+  const hasEntries =
+    'No se puede cambiar cómo se vende porque este producto tiene lotes. Los lotes con cantidad 0 también cuentan. Borrá los lotes o agregá otro producto.';
+  const hint = 'Solo se puede cambiar si el producto no tiene lotes.';
+  const erased = {
+    weight: 'Borramos el precio de este campo porque era por unidad. Escribí el precio por kilo.',
+    unit: 'Borramos el precio de este campo porque era por kilo. Escribí el precio por unidad.',
+  };
+  const priceHints = {
+    unit: 'Lo que le cobrás al cliente por cada unidad. Si todavía no lo sabés, dejá el campo vacío.',
+    weight:
+      'Lo que le cobrás al cliente por cada kilo. Si todavía no lo sabés, dejá el campo vacío.',
+  };
+  const optionNames = { unit: 'Por unidad', weight: 'Por peso, en kilos' };
+
+  const group = () => screen.getByRole('radiogroup', { name: '¿Cómo se vende?' });
+  const option = (measure: Measure) =>
+    screen.getByRole<HTMLInputElement>('radio', { name: optionNames[measure] });
+  const choose = (measure: Measure) => act(async () => fireEvent.click(option(measure)));
+  const anyPrice = () => screen.getByLabelText<HTMLInputElement>(/^Precio de venta/);
+  const descriptionsOf = (element: HTMLElement) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)!.textContent);
+  const body = () => JSON.parse(fetchMock.mock.calls[0][1]!.body as string) as ProductValues;
+
+  const edit = (values: Partial<Product> = {}) =>
+    render(
+      <ProductForm
+        product={{ ...saved, ...values }}
+        announce={announce}
+        onSaved={onSaved}
+        onCancel={onCancel}
+      />,
+    );
+
+  it('is above the price, with "Por unidad" chosen and no hint in a new product', () => {
+    open();
+    expect(screen.getAllByRole('radio')).toEqual([option('unit'), option('weight')]);
+    expect(option('unit').checked).toBe(true);
+    expect(group().getAttribute('aria-invalid')).toBe('false');
+    expect(descriptionsOf(option('unit'))).toEqual([]);
+    expect(description().compareDocumentPosition(group())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(group().compareDocumentPosition(price())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each<Measure>(['unit', 'weight'])('adds a product by %s', async (measure) => {
+    fetchMock.mockResolvedValue(json({ ...product, measure }, 201));
+    open();
+    if (measure === 'weight') {
+      await choose(measure);
+    }
+    await click('Guardar');
+    expect(body().measure).toBe(measure);
+    expect(onSaved).toHaveBeenCalledOnce();
+  });
+
+  it('changes the label and the hint of the price, and keeps what was typed in a new product', async () => {
+    open({ sku: 'AB-1', name: 'Cheese', description: '', price: '12500' });
+    expect(descriptionsOf(price())).toEqual([priceHints.unit]);
+    await choose('weight');
+    expect(screen.queryByLabelText('Precio de venta (opcional)')).toBeNull();
+    const perKilo = screen.getByLabelText<HTMLInputElement>('Precio de venta por kilo (opcional)');
+    expect(perKilo.value).toBe('12500');
+    expect(descriptionsOf(perKilo)).toEqual([priceHints.weight]);
+    await choose('unit');
+    expect(price().value).toBe('12500');
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('shows the saved option with its hint in both options', () => {
+    edit({ measure: 'weight' });
+    expect(option('weight').checked).toBe(true);
+    expect(descriptionsOf(option('unit'))).toEqual([hint]);
+    expect(descriptionsOf(option('weight'))).toEqual([hint]);
+    screen.getByLabelText('Precio de venta por kilo (opcional)');
+  });
+
+  it.each<[Measure, Measure]>([
+    ['unit', 'weight'],
+    ['weight', 'unit'],
+  ])('erases the price when it changes from %s to %s, and says it', async (before, after) => {
+    fetchMock.mockResolvedValue(json({ ...saved, measure: after, price: null }, 200));
+    edit({ measure: before });
+    await choose(after);
+    expect(anyPrice().value).toBe('');
+    expect(descriptionsOf(anyPrice())).toEqual([priceHints[after], erased[after]]);
+    expect(anyPrice().nextElementSibling!.textContent).toBe(erased[after]);
+    expect(announce.mock.calls).toEqual([[erased[after]]]);
+    await click('Guardar');
+    expect(body()).toMatchObject({ measure: after, price: null });
+  });
+
+  it('says nothing when the price was already empty', async () => {
+    edit({ price: null });
+    await choose('weight');
+    expect(anyPrice().value).toBe('');
+    expect(descriptionsOf(anyPrice())).toEqual([priceHints.weight]);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('also erases a price that was typed and not saved', async () => {
+    edit({ price: null });
+    type(price(), '20');
+    await choose('weight');
+    expect(anyPrice().value).toBe('');
+    expect(announce.mock.calls).toEqual([[erased.weight]]);
+  });
+
+  it('brings the saved price back with the saved option, also after typing another', async () => {
+    edit();
+    await choose('weight');
+    clearStatus.mockClear();
+    type(anyPrice(), '12500');
+    await choose('unit');
+    expect(price().value).toBe('3000,00');
+    expect(descriptionsOf(price())).toEqual([priceHints.unit]);
+    expect(clearStatus).toHaveBeenCalledOnce();
+    expect(announce).toHaveBeenCalledOnce();
+  });
+
+  it('saves the new price with the new option', async () => {
+    fetchMock.mockResolvedValue(json({ ...saved, measure: 'weight', price: 12500 }, 200));
+    edit();
+    await choose('weight');
+    type(anyPrice(), '12500');
+    await click('Guardar');
+    expect(body()).toMatchObject({ measure: 'weight', price: 12500 });
+  });
+
+  it('removes the error of an erased price', async () => {
+    edit();
+    type(price(), '1.250');
+    await click('Guardar');
+    expect(errorOf(price())).not.toBeNull();
+    await choose('weight');
+    expect(errorOf(anyPrice())).toBeNull();
+  });
+
+  it('shows that it has entries, and moves the focus to the chosen option', async () => {
+    fetchMock.mockImplementation(async () => json({ errors: { measure: [hasEntries] } }, 409));
+    edit();
+    await choose('weight');
+    announce.mockClear();
+    button('Guardar').focus();
+    await click('Guardar');
+
+    expect(group().getAttribute('aria-invalid')).toBe('true');
+    expect(descriptionsOf(option('unit'))).toEqual([hasEntries, hint]);
+    expect(descriptionsOf(option('weight'))).toEqual([hasEntries, hint]);
+    expect(document.activeElement).toBe(option('weight'));
+    expect(option('weight').checked).toBe(true);
+    expect(announce.mock.calls).toEqual([['Guardando…']]);
+
+    // Now the option already has the focus, so the status says it.
+    await click('Guardar');
+    expect(announce).toHaveBeenLastCalledWith(hasEntries);
+
+    await choose('unit');
+    expect(group().getAttribute('aria-invalid')).toBe('false');
+    expect(descriptionsOf(option('unit'))).toEqual([hint]);
+    expect(price().value).toBe('3000,00');
+  });
+
+  it('loads the list again on "Cancelar" when it has entries, also after another attempt', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ errors: { measure: [hasEntries] } }, 409))
+      .mockResolvedValueOnce(conflict());
+    edit();
+    await choose('weight');
+    await click('Guardar');
+    await choose('unit');
+    await click('Guardar');
+    expect(errorOf(sku())).toBe(duplicate);
+    await click('Cancelar');
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('ignores a change while it saves', async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    edit();
+    await click('Guardar');
+    await choose('weight');
+    expect(option('unit').checked).toBe(true);
+    expect(option('weight').getAttribute('aria-disabled')).toBe('true');
+    expect(price().value).toBe('3000,00');
+    expect(announce.mock.calls).toEqual([['Guardando…']]);
   });
 });

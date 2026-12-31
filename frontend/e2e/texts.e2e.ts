@@ -10,7 +10,7 @@ import { addDrill, button, confirmDelete, expect, message, test } from './test.t
 
 type Case<Values> = { [Field in keyof Values]: [Field, Values[Field] | null] }[keyof Values];
 
-const product = { sku: 'YE-1', name: 'Yerba', description: null, price: null };
+const product = { sku: 'YE-1', name: 'Yerba', description: null, measure: 'unit', price: null };
 const wrongProducts: Case<ProductValues>[] = [
   ['sku', ''],
   ['sku', 'a'.repeat(51)],
@@ -25,6 +25,7 @@ const wrongProducts: Case<ProductValues>[] = [
 ];
 
 const entry = {
+  measure: 'unit',
   quantity: 5,
   cost: 1,
   expiryDate: null,
@@ -36,6 +37,7 @@ const wrongEntries: Case<EntryValues>[] = [
   ['quantity', -1],
   // Too many for a serial number.
   ['quantity', 2],
+  ['quantity', 2_147_483_648],
   ['cost', null],
   ['cost', -1],
   ['cost', 10_000_000_000],
@@ -45,6 +47,8 @@ const wrongEntries: Case<EntryValues>[] = [
   ['location', 'a'.repeat(101)],
   ['location', 'a\nb'],
 ];
+
+const wrongWeights: Case<EntryValues>[] = [['quantity', 1_000_000]];
 
 async function errorsOf(request: APIRequestContext, address: string, data: object) {
   const response = await request.post(address, { data });
@@ -67,6 +71,7 @@ test('the API and the web app say the same about each wrong value', async ({ req
       sku: typed(values.sku),
       name: typed(values.name),
       description: typed(values.description),
+      measure: typed(values.measure),
       price: typed(values.price),
     });
     const text = errors[field]!;
@@ -75,24 +80,36 @@ test('the API and the web app say the same about each wrong value', async ({ req
     texts.add(text);
   }
 
-  const id = await addDrill(request);
-  for (const [field, value] of wrongEntries) {
+  const cheese = { ...product, sku: 'QU-1', measure: 'weight' };
+  const response = await request.post('/api/products', { failOnStatusCode: true, data: cheese });
+  const { id: cheeseId } = (await response.json()) as { id: number };
+  const drillId = await addDrill(request);
+  const allWrongEntries = [
+    ...wrongEntries.map((wrong) => ({ wrong, measure: 'unit' as const, id: drillId })),
+    ...wrongWeights.map((wrong) => ({ wrong, measure: 'weight' as const, id: cheeseId })),
+  ];
+  for (const { wrong, measure, id } of allWrongEntries) {
+    const [field, value] = wrong;
     const serialNumber = field === 'quantity' && value === 2 ? 'SN-1' : null;
     // With a serial number, more than 1 would be another error.
     const quantity = field === 'serialNumber' ? 1 : entry.quantity;
     const values: Record<keyof EntryValues, string | number | null> = {
       ...entry,
+      measure,
       quantity,
       serialNumber,
       [field]: value,
     };
-    const { errors } = checkEntry({
-      quantity: typed(values.quantity),
-      cost: typed(values.cost),
-      expiryDate: values.expiryDate ? formatDate(String(values.expiryDate)) : '',
-      serialNumber: typed(values.serialNumber),
-      location: typed(values.location),
-    });
+    const { errors } = checkEntry(
+      {
+        quantity: typed(values.quantity),
+        cost: typed(values.cost),
+        expiryDate: values.expiryDate ? formatDate(String(values.expiryDate)) : '',
+        serialNumber: typed(values.serialNumber),
+        location: typed(values.location),
+      },
+      measure,
+    );
     const text = errors[field]!;
     expect(errors).toEqual({ [field]: expect.any(String) });
     expect(await errorsOf(request, `/api/products/${id}/entries`, values)).toEqual({
@@ -102,8 +119,8 @@ test('the API and the web app say the same about each wrong value', async ({ req
   }
 
   // The texts marked "Both" in the specification of CVRA-34, 78 apart, without the empty price,
-  // which CVRA-35 removed.
-  expect(texts.size).toBe(21);
+  // which CVRA-35 removed, and with the two maximum quantities of CVRA-36.
+  expect(texts.size).toBe(23);
 });
 
 test("the API and the web app say the same when a product can't be deleted", async ({
@@ -120,4 +137,34 @@ test("the API and the web app say the same when a product can't be deleted", asy
   await button(page, 'Borrar “Drill”').click();
   await confirmDelete(page, '¿Querés borrar “Drill”?');
   await expect(message(page, errors.entries[0])).toBeVisible();
+});
+
+test('the API and the web app say the same when a product with entries changes how it is sold', async ({
+  page,
+  request,
+}) => {
+  const id = await addDrill(request, { withEntry: true });
+  const data = { ...product, sku: 'DR-1', name: 'Drill', measure: 'weight' };
+  const response = await request.put(`/api/products/${id}`, { data });
+  expect(response.status()).toBe(409);
+  const { errors } = (await response.json()) as { errors: { measure: [string] } };
+  expect(errors).toEqual({
+    measure: [
+      'No se puede cambiar cómo se vende porque este producto tiene lotes. Los lotes con cantidad 0 también cuentan. Borrá los lotes o agregá otro producto.',
+    ],
+  });
+
+  await page.goto('/');
+  await button(page, 'Drill').click();
+  await button(page, 'Editar “Drill”').click();
+  const byWeight = page.getByRole('radio', { name: 'Por peso, en kilos', exact: true });
+  await byWeight.check();
+  await button(page, 'Guardar').click();
+  await expect(message(page, errors.measure[0])).toBeVisible();
+  await expect(byWeight).toBeFocused();
+  await expect(byWeight).toHaveAccessibleDescription(
+    `${errors.measure[0]} Solo se puede cambiar si el producto no tiene lotes.`,
+  );
+  const saved = await request.get(`/api/products/${id}`);
+  expect(await saved.json()).toMatchObject({ measure: 'unit', totalQuantity: 1 });
 });

@@ -11,6 +11,9 @@ import {
   isProduct,
   updateEntry,
   updateProduct,
+  type Entry,
+  type Product,
+  type ProductValues,
 } from './api.ts';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -25,16 +28,18 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-const product = {
+const product: Product = {
   id: 1,
   sku: 'AB-1',
   name: 'Drill',
   description: null,
+  measure: 'unit',
   price: 1250.5,
   totalQuantity: 0,
 };
-const entry = {
+const entry: Entry = {
   id: 7,
+  measure: 'unit',
   quantity: 5,
   cost: 1234.5,
   expiryDate: '2026-12-31',
@@ -108,7 +113,13 @@ describe('getPage', () => {
 });
 
 describe('createProduct', () => {
-  const values = { sku: 'AB-1', name: 'Drill', description: null, price: 1250.5 };
+  const values: ProductValues = {
+    sku: 'AB-1',
+    name: 'Drill',
+    description: null,
+    measure: 'unit',
+    price: 1250.5,
+  };
   const unknown = { kind: 'unknown' };
   const rejected = (errors = {}, isConflict = false) => ({ kind: 'rejected', errors, isConflict });
 
@@ -127,7 +138,7 @@ describe('createProduct', () => {
     expect(init).toMatchObject({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}',
+      body: '{"sku":"AB-1","name":"Drill","description":null,"measure":"unit","price":1250.5}',
     });
   });
 
@@ -223,7 +234,13 @@ describe('updateProduct', () => {
   const update = (body: string | object, status: number) => {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
     fetchMock.mockResolvedValue(new Response(text, { status }));
-    return updateProduct(1, { sku: 'AB-1', name: 'Drill', description: null, price: 1250.5 });
+    return updateProduct(1, {
+      sku: 'AB-1',
+      name: 'Drill',
+      description: null,
+      measure: 'unit',
+      price: 1250.5,
+    });
   };
 
   it('sends the values to the address of the product', async () => {
@@ -235,7 +252,7 @@ describe('updateProduct', () => {
     expect(init).toMatchObject({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"sku":"AB-1","name":"Drill","description":null,"price":1250.5}',
+      body: '{"sku":"AB-1","name":"Drill","description":null,"measure":"unit","price":1250.5}',
     });
   });
 
@@ -400,6 +417,13 @@ describe('entries', () => {
     expect(await update()).toEqual(rejected({ serialNumber: 'One' }, true));
   });
 
+  it('return the error of the measure, which has no field in the form', async () => {
+    answer({ errors: { measure: ['One'] } }, 409);
+    expect(await create()).toEqual(rejected({ measure: 'One' }, true));
+    answer({ errors: { measure: ['One'] } }, 409);
+    expect(await update()).toEqual(rejected({ measure: 'One' }, true));
+  });
+
   it.each<[string, string | object, number]>([
     ['500 with the title', { title: 'Entry not found' }, 500],
     ['202', entry, 202],
@@ -437,6 +461,23 @@ describe('item checks', () => {
 
   it.each(Object.keys(product))('reject a product with a wrong %s', (field) => {
     expect(isProduct({ ...product, [field]: undefined })).toBe(false);
+  });
+
+  it('accept decimals only by weight', () => {
+    expect(isProduct({ ...product, measure: 'weight', totalQuantity: 0.35 })).toBe(true);
+    expect(isEntry({ ...entry, measure: 'weight', quantity: 0.35 })).toBe(true);
+    expect(isProduct({ ...product, totalQuantity: 0.35 })).toBe(false);
+    expect(isEntry({ ...entry, quantity: 0.35 })).toBe(false);
+  });
+
+  it.each([null, '', 'liter', 'Weight', 5])('reject the measure %j', (measure) => {
+    expect(isProduct({ ...product, measure })).toBe(false);
+    expect(isEntry({ ...entry, measure })).toBe(false);
+  });
+
+  it('reject a weight that is not a number', () => {
+    expect(isProduct({ ...product, measure: 'weight', totalQuantity: '0.35' })).toBe(false);
+    expect(isEntry({ ...entry, measure: 'weight', quantity: null })).toBe(false);
   });
 
   it('reject a price that is not a number', () => {

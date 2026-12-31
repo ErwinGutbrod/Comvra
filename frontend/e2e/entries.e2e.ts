@@ -134,7 +134,10 @@ test('change the price of a product with 3 entries once', async ({ page, request
     [2, 20.5],
     [0, 0],
   ]) {
-    await request.post(address, { failOnStatusCode: true, data: { quantity, cost } });
+    await request.post(address, {
+      failOnStatusCode: true,
+      data: { measure: 'unit', quantity, cost },
+    });
   }
   const before: unknown = await (await request.get(address)).json();
   expect(before).toMatchObject({ totalCount: 3 });
@@ -150,4 +153,135 @@ test('change the price of a product with 3 entries once', async ({ page, request
   const after: unknown = await (await request.get(address)).json();
   expect(after).toEqual(before);
   expect(JSON.stringify(after)).not.toContain('price');
+});
+
+test('add entries by weight, and keep each weight after saving without changes', async ({
+  page,
+  request,
+}) => {
+  const id = await addDrill(request, { measure: 'weight' });
+  const cells = entriesOfDrill(page).getByRole('cell');
+  const add = async (weight: string, serialNumber = '') => {
+    await button(page, 'Agregar lote a “Drill”').click();
+    await page.getByLabel('Cantidad en kilos (obligatoria)').fill(weight);
+    await page.getByLabel('Costo por kilo (obligatorio)').fill('9800');
+    await page.getByLabel('Número de serie (opcional)').fill(serialNumber);
+    await button(page, 'Guardar').click();
+  };
+  await page.goto('/');
+  await button(page, 'Drill').click();
+
+  await test.step('add 3 weights, and see their exact total', async () => {
+    for (const weight of ['0,350', '1,250', '1250']) {
+      await add(weight);
+      await expect(message(page, 'Se agregó el lote a “Drill”.')).toBeVisible();
+    }
+    await expect(productRow(page, 'DR-1 Drill Sin precio 1.251,600 kg')).toBeVisible();
+    for (const weight of ['0,350 kg', '1,250 kg', '1.250,000 kg']) {
+      await expect(cells.getByText(weight, { exact: true })).toBeVisible();
+    }
+    await expect(
+      button(page, 'Editar lote: cantidad 0,350 kg, costo por kilo $ 9.800,00'),
+    ).toBeVisible();
+  });
+
+  await test.step('reject 1.250, which could be a thousand', async () => {
+    await add('1.250');
+    const wrong =
+      'Escribí los kilos con coma, sin puntos de miles y con 3 decimales como máximo. Por ejemplo: 1,250 es un kilo y 250 gramos.';
+    await expect(message(page, wrong)).toBeVisible();
+    await button(page, 'Cancelar').click();
+  });
+
+  await test.step('add a weight with a serial number', async () => {
+    await add('7,350', 'SN-1');
+    await expect(message(page, 'Se agregó el lote a “Drill”.')).toBeVisible();
+    await expect(productRow(page, 'DR-1 Drill Sin precio 1.258,950 kg')).toBeVisible();
+  });
+
+  await test.step('save each weight without changes', async () => {
+    const address = `/api/products/${id}/entries`;
+    for (const [quantity, text, shown] of [
+      [0.001, '0,001', '0,001 kg'],
+      [0.35, '0,350', '0,350 kg'],
+      [999_999.999, '999999,999', '999.999,999 kg'],
+    ] as const) {
+      const location = `Shelf ${text}`;
+      const data = { measure: 'weight', quantity, cost: 1, location };
+      const response = await request.post(address, { failOnStatusCode: true, data });
+      const { id: entryId } = (await response.json()) as { id: number };
+      await page.reload();
+      await button(page, 'Drill').click();
+      await button(
+        page,
+        `Editar lote: cantidad ${shown}, costo por kilo $ 1,00, ubicación ${location}`,
+      ).click();
+      await expect(page.getByLabel('Cantidad en kilos (obligatoria)')).toHaveValue(text);
+      await button(page, 'Guardar').click();
+      await expect(message(page, 'Se guardaron los cambios del lote de “Drill”.')).toBeVisible();
+      const saved = await request.get(`${address}/${entryId}`);
+      expect(await saved.json()).toMatchObject(data);
+    }
+  });
+});
+
+test('by unit, reject decimals and 2 with a serial number', async ({ page, request }) => {
+  const id = await addDrill(request);
+  await page.goto('/');
+  await button(page, 'Drill').click();
+  await button(page, 'Agregar lote a “Drill”').click();
+  await page.getByLabel('Costo por unidad (obligatorio)').fill('1');
+  await page.getByLabel('Cantidad (obligatoria)').fill('1,5');
+  await button(page, 'Guardar').click();
+  const whole = 'Escribí la cantidad con un número entero, sin puntos ni comas. Por ejemplo: 1250.';
+  await expect(message(page, whole)).toBeVisible();
+
+  await page.getByLabel('Cantidad (obligatoria)').fill('2');
+  await page.getByLabel('Número de serie (opcional)').fill('SN-1');
+  await button(page, 'Guardar').click();
+  const oneUnit = 'Si hay número de serie, la cantidad solo puede ser 0 o 1.';
+  await expect(message(page, oneUnit)).toBeVisible();
+  const response = await request.get(`/api/products/${id}/entries`);
+  expect(await response.json()).toMatchObject({ totalCount: 0 });
+});
+
+test('never save units as kilos when the product changed meanwhile', async ({ page, request }) => {
+  const id = await addDrill(request);
+  const address = `/api/products/${id}`;
+
+  await test.step('open the form, and change how the product is sold', async () => {
+    await page.goto('/');
+    await button(page, 'Drill').click();
+    await button(page, 'Agregar lote a “Drill”').click();
+    await page.getByLabel('Cantidad (obligatoria)').fill('5');
+    await page.getByLabel('Costo por unidad (obligatorio)').fill('1');
+    const data = {
+      sku: 'DR-1',
+      name: 'Drill',
+      description: null,
+      measure: 'weight',
+      price: 12_500,
+    };
+    await request.put(address, { failOnStatusCode: true, data });
+  });
+
+  await test.step('save nothing, and say why', async () => {
+    await button(page, 'Guardar').click();
+    const changed =
+      'El lote no se guardó porque cambió cómo se vende este producto. Cancelá y probá de nuevo.';
+    await expect(message(page, changed)).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(changed);
+    const response = await request.get(`${address}/entries`);
+    expect(await response.json()).toMatchObject({ totalCount: 0 });
+  });
+
+  await test.step('use kilos in the list and in the next form after "Cancelar"', async () => {
+    await button(page, 'Cancelar').click();
+    await expect(productRow(page, 'DR-1 Drill $ 12.500,00 por kilo 0,000 kg')).toBeVisible();
+    await button(page, 'Agregar lote a “Drill”').click();
+    await page.getByLabel('Cantidad en kilos (obligatoria)').fill('5');
+    await page.getByLabel('Costo por kilo (obligatorio)').fill('1');
+    await button(page, 'Guardar').click();
+    await expect(productRow(page, 'DR-1 Drill $ 12.500,00 por kilo 5,000 kg')).toBeVisible();
+  });
 });

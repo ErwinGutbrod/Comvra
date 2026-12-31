@@ -19,6 +19,7 @@ public class ProductRequestTests
             Sku = $"{WhiteSpace}Ab  1{WhiteSpace}",
             Name = $"{WhiteSpace}Big  Drill{WhiteSpace}",
             Description = $"{WhiteSpace}One\n\tTwo{WhiteSpace}",
+            Measure = "unit",
             Price = null,
         };
 
@@ -32,7 +33,7 @@ public class ProductRequestTests
     [InlineData(WhiteSpace)]
     public void BlankValues_AreEmpty(string? blank)
     {
-        var request = new ProductRequest { Sku = blank, Name = blank, Description = blank, Price = null };
+        var request = new ProductRequest { Sku = blank, Name = blank, Description = blank, Measure = "unit", Price = null };
 
         Assert.Equal((null, null, null), (request.Sku, request.Name, request.Description));
         Assert.Equal(["Escribí un código.", "Escribí un nombre."], Validate(request));
@@ -55,6 +56,7 @@ public class ProductRequestTests
             Sku = $" {new string('a', sku)} ",
             Name = $" {new string('a', name)} ",
             Description = $" {new string('a', description)} ",
+            Measure = "unit",
             Price = null,
         };
     }
@@ -63,10 +65,10 @@ public class ProductRequestTests
     public void AnEmoji_CountsAsTwoCharacters()
     {
         var emoji = string.Concat(Enumerable.Repeat("\U0001F600", 25));
-        Assert.Empty(Validate(new ProductRequest { Sku = emoji, Name = "Drill", Price = null }));
+        Assert.Empty(Validate(new ProductRequest { Sku = emoji, Name = "Drill", Measure = "unit", Price = null }));
         Assert.Equal(
             ["El código puede tener hasta 50 caracteres."],
-            Validate(new ProductRequest { Sku = emoji + "\U0001F600", Name = "Drill", Price = null }));
+            Validate(new ProductRequest { Sku = emoji + "\U0001F600", Name = "Drill", Measure = "unit", Price = null }));
     }
 
     [Theory]
@@ -96,16 +98,31 @@ public class ProductRequestTests
 
         Assert.Equal(
             expected,
-            Validate(new ProductRequest { Sku = text, Name = text, Description = text, Price = null }));
+            Validate(new ProductRequest { Sku = text, Name = text, Description = text, Measure = "unit", Price = null }));
+    }
+
+    [Theory]
+    [InlineData("unit", true)]
+    [InlineData("weight", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData(" ", false)]
+    [InlineData("liter", false)]
+    [InlineData("Weight", false)]
+    [InlineData(" unit", false)]
+    public void AMeasure_IsUnitOrWeight(string? measure, bool isValid)
+    {
+        string[] expected = isValid ? [] : ["Falta cómo se vende el producto. Mandá \"unit\" o \"weight\"."];
+        Assert.Equal(expected, Validate(new ProductRequest { Sku = "1", Name = "Cheese", Measure = measure, Price = null }));
     }
 
     [Fact]
     public void APrice_CanBeNull_ButNotMissing()
     {
-        Assert.Empty(Validate(new ProductRequest { Sku = "1", Name = "Drill", Price = null }));
+        Assert.Empty(Validate(new ProductRequest { Sku = "1", Name = "Drill", Measure = "unit", Price = null }));
         Assert.Equal(
             ["Falta el precio. Para guardar el producto sin precio, mandá null."],
-            Validate(new ProductRequest { Sku = "1", Name = "Drill" }));
+            Validate(new ProductRequest { Sku = "1", Name = "Drill", Measure = "unit" }));
     }
 
     // It gives only the first error.
@@ -122,7 +139,7 @@ public class ProductRequestTests
     public void APrice_HasLimits_AndTwoDecimals(string text, params string[] expected)
     {
         var price = decimal.Parse(text, CultureInfo.InvariantCulture);
-        Assert.Equal(expected, Validate(new ProductRequest { Sku = "1", Name = "Drill", Price = price }));
+        Assert.Equal(expected, Validate(new ProductRequest { Sku = "1", Name = "Drill", Measure = "unit", Price = price }));
     }
 
     private static IEnumerable<string?> Validate(ProductRequest request)

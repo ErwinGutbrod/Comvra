@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Comvra.Api.Data;
 
 namespace Comvra.Api;
 
@@ -8,6 +9,8 @@ namespace Comvra.Api;
 /// </summary>
 public sealed record ProductRequest
 {
+    internal const string MeasureError = "Falta cómo se vende el producto. Mandá \"unit\" o \"weight\".";
+
     [Required(ErrorMessage = "Escribí un código.")]
     [StringLength(50, ErrorMessage = "El código puede tener hasta 50 caracteres.")]
     [NoControlCharacters(ErrorMessage = "El código tiene más de un renglón o símbolos que no se pueden usar.")]
@@ -22,6 +25,10 @@ public sealed record ProductRequest
     [NoControlCharacters(
         AllowTabsAndLineBreaks = true, ErrorMessage = "La descripción tiene símbolos que no se pueden usar.")]
     public string? Description { get; init => field = TextInput.Clean(value); }
+
+    [Required(ErrorMessage = MeasureError)]
+    [AllowedValues(Measures.Unit, Measures.Weight, ErrorMessage = MeasureError)]
+    public string? Measure { get; init; }
 
     // Null and a missing field both give null. JSON calls init only when the field is there, also with null.
     [SentPrice(ErrorMessage = "Falta el precio. Para guardar el producto sin precio, mandá null.")]

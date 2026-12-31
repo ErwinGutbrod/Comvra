@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Measure } from './api.ts';
 import { checkEntry } from './entryRules.ts';
-import { formatAmountToEdit } from './format.ts';
+import { formatAmountToEdit, formatQuantityToEdit } from './format.ts';
 
 const valid = {
   quantity: '5',
@@ -9,11 +10,15 @@ const valid = {
   serialNumber: '',
   location: '',
 };
-const check = (values: Partial<typeof valid>) => checkEntry({ ...valid, ...values });
-const errorsOf = (values: Partial<typeof valid>) => check(values).errors;
+const check = (values: Partial<typeof valid>, measure: Measure = 'unit') =>
+  checkEntry({ ...valid, ...values }, measure);
+const errorsOf = (values: Partial<typeof valid>, measure?: Measure) =>
+  check(values, measure).errors;
 
 const wrongQuantity =
   'Escribí la cantidad con un número entero, sin puntos ni comas. Por ejemplo: 1250.';
+const wrongWeight =
+  'Escribí los kilos con coma, sin puntos de miles y con 3 decimales como máximo. Por ejemplo: 1,250 es un kilo y 250 gramos.';
 const wrongCost =
   'Escribí el costo sin $ ni puntos de miles, y con 2 decimales como máximo. Por ejemplo: 1250 o 1250,50.';
 const wrongDate =
@@ -25,6 +30,7 @@ describe('checkEntry', () => {
     const typed = { quantity: ' 1 ', cost: '\t12,50', expiryDate: ' 31/12/2026 ' };
     expect(check({ ...typed, serialNumber: ' SN-1 ', location: ' Shelf  A\n' })).toEqual({
       values: {
+        measure: 'unit',
         quantity: 1,
         cost: 12.5,
         expiryDate: '2026-12-31',
@@ -48,7 +54,7 @@ describe('checkEntry', () => {
       serialNumber: 'a'.repeat(101),
       location: 'a\nb',
     };
-    expect(checkEntry(typed).errors).toEqual({
+    expect(checkEntry(typed, 'unit').errors).toEqual({
       quantity: 'La cantidad no puede ser menor que 0.',
       cost: 'Escribí un costo.',
       expiryDate: wrongDate,
@@ -82,6 +88,70 @@ describe('checkEntry', () => {
     ['9'.repeat(400), 'La cantidad no puede ser mayor que 2.147.483.647.'],
   ])('rejects the quantity "%s"', (quantity, error) => {
     expect(errorsOf({ quantity })).toEqual({ quantity: error });
+  });
+
+  it.each([
+    ['0,350', 0.35],
+    ['0,35', 0.35],
+    ['0.350', 0.35],
+    ['0.35', 0.35],
+    ['12', 12],
+    ['12,5', 12.5],
+    ['12.5', 12.5],
+    ['1,250', 1.25],
+    ['1.25', 1.25],
+    ['1250', 1250],
+    [' 0,001 ', 0.001],
+    ['0', 0],
+    ['999999,999', 999999.999],
+  ])('accepts the weight "%s"', (quantity, expected) => {
+    expect(check({ quantity }, 'weight')).toMatchObject({
+      values: { measure: 'weight', quantity: expected },
+      errors: {},
+    });
+  });
+
+  it.each([
+    ['', 'Escribí una cantidad.'],
+    ['-1', 'La cantidad no puede ser menor que 0.'],
+    ['-0,350', 'La cantidad no puede ser menor que 0.'],
+    ['1000000', 'La cantidad no puede ser mayor que 999.999,999 kilos.'],
+    ['9'.repeat(400), 'La cantidad no puede ser mayor que 999.999,999 kilos.'],
+    ...[
+      '1.250',
+      '12.500',
+      '1.250,5',
+      '1,2505',
+      '0.3505',
+      '00.350',
+      '0,350 kg',
+      '350 g',
+      ',350',
+      '.350',
+      '12,',
+      '1 250',
+      '1e3',
+      '-',
+      'abc',
+    ].map((text) => [text, wrongWeight]),
+  ])('rejects the weight "%s"', (quantity, error) => {
+    expect(errorsOf({ quantity }, 'weight')).toEqual({ quantity: error });
+  });
+
+  it('reads back every weight to edit', () => {
+    const grams = [0, 1, 350, 1250, 1_250_000, 999_999_999];
+    for (let i = 1; i < 2000; i++) {
+      grams.push(i * 499_979, 999_999_999 - i);
+    }
+    for (const value of grams) {
+      const text = `${Math.floor(value / 1000)},${String(value % 1000).padStart(3, '0')}`;
+      const quantity = Number(text.replace(',', '.'));
+      expect(formatQuantityToEdit(quantity, 'weight')).toBe(text);
+      expect(check({ quantity: text }, 'weight')).toMatchObject({
+        values: { quantity },
+        errors: {},
+      });
+    }
   });
 
   it.each([
@@ -146,6 +216,12 @@ describe('checkEntry', () => {
     expect(errorsOf({ quantity: '1', serialNumber: 'SN-1' })).toEqual({});
     expect(errorsOf({ quantity: '0', serialNumber: 'SN-1' })).toEqual({});
     expect(errorsOf({ quantity: '2', serialNumber: ' ' })).toEqual({});
+  });
+
+  it('allows any weight with a serial number', () => {
+    for (const quantity of ['0', '1', '7,350', '999999,999']) {
+      expect(errorsOf({ quantity, serialNumber: 'SN-1' }, 'weight')).toEqual({});
+    }
   });
 
   it('accepts dates from 1900 to 9999, also in the past', () => {

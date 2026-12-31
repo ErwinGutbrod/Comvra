@@ -3,6 +3,9 @@ import {
   formatAmountToEdit,
   formatDate,
   formatMoney,
+  formatPrice,
+  formatQuantity,
+  formatQuantityToEdit,
   formatWholeNumber,
   parseDate,
 } from './format.ts';
@@ -33,6 +36,21 @@ describe('format', () => {
         '4.000.000.000',
       ]);
       expect(['2026-12-31', '2027-01-05'].map(formatDate)).toEqual(['31/12/2026', '05/01/2027']);
+      expect(
+        [0, 0.001, 0.35, 1.25, 1250, 999_999.999].map((value) => formatQuantity(value, 'weight')),
+      ).toEqual(['0,000 kg', '0,001 kg', '0,350 kg', '1,250 kg', '1.250,000 kg', '999.999,999 kg']);
+      expect([0, 1250].map((value) => formatQuantity(value, 'unit'))).toEqual(['0', '1.250']);
+      expect([0, 12_500].map((value) => formatPrice(value, 'weight'))).toEqual([
+        '$\u00A00,00 por\u00A0kilo',
+        '$\u00A012.500,00 por\u00A0kilo',
+      ]);
+      expect(formatPrice(1250, 'unit')).toBe('$\u00A01.250,00');
+      expect([0, 0.35, 1250].map((value) => formatQuantityToEdit(value, 'weight'))).toEqual([
+        '0,000',
+        '0,350',
+        '1250,000',
+      ]);
+      expect(formatQuantityToEdit(1250, 'unit')).toBe('1250');
       expect([12.5, 1250, 0].map(formatAmountToEdit)).toEqual(['12,50', '1250,00', '0,00']);
     },
   );
