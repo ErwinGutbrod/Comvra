@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Entry } from './api.ts';
+import type { Entry, Product } from './api.ts';
 import { DeleteEntry } from './DeleteEntry.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -19,16 +19,18 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = {
+const product: Product = {
   id: 1,
   sku: 'AB-1',
   name: 'Drill',
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: 0,
 };
 const entry: Entry = {
   id: 46,
+  measure: 'unit',
   quantity: 5000,
   cost: 1234.5,
   expiryDate: '2026-12-31',
@@ -47,11 +49,11 @@ const title = () => screen.getByRole('heading', { level: 2 });
 const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => act(async () => fireEvent.click(button(name)));
 
-const show = () =>
+const show = (toDelete = entry) =>
   render(
     <DeleteEntry
       product={product}
-      entry={entry}
+      entry={toDelete}
       announce={announce}
       onDone={onDone}
       onCancel={onCancel}
@@ -85,6 +87,18 @@ describe('DeleteEntry', () => {
     await click('Cancelar');
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows a weight in kilos and the cost per kilo, by the measure of the entry', () => {
+    // The product of the list is still by unit.
+    show({ ...entry, measure: 'weight', quantity: 0.35 });
+    const values = screen
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling!.textContent]);
+    expect(values.slice(0, 2)).toEqual([
+      ['Cantidad', '0,350 kg'],
+      ['Costo por kilo', '$\u00A01.234,50'],
+    ]);
   });
 
   it.each([

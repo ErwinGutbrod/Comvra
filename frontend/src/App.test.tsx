@@ -29,6 +29,7 @@ const product = (id: number, values: Partial<Product> = {}): Product => ({
   sku: `SKU-${id}`,
   name: `Product ${id}`,
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: id,
   ...values,
@@ -36,6 +37,7 @@ const product = (id: number, values: Partial<Product> = {}): Product => ({
 
 const entry = (id: number, values: Partial<Entry> = {}): Entry => ({
   id,
+  measure: 'unit',
   quantity: 5,
   cost: 1,
   expiryDate: null,
@@ -113,6 +115,33 @@ describe('products', () => {
     expect(announced()).toBe('');
     expect(screen.queryByText(/API status/)).toBeNull();
     expect(requests()).toEqual([productsUrl()]);
+  });
+
+  it('shows the price and the stock of products by weight in kilos', async () => {
+    const values = { measure: 'weight', totalQuantity: 0 } as const;
+    answerWith({
+      [productsUrl()]: [
+        () =>
+          list([
+            product(1, { ...values, price: 12_500, totalQuantity: 1251.6 }),
+            product(2, { ...values, price: 0 }),
+            product(3, values),
+            product(4, { price: 1250 }),
+          ]),
+      ],
+    });
+    render(<App />);
+    await findButton('Product 1');
+    expect(
+      cellsOf(screen.getByRole('table'))
+        .slice(1)
+        .map((cells) => cells.slice(2)),
+    ).toEqual([
+      ['$\u00A012.500,00 por\u00A0kilo', '1.251,600 kg'],
+      ['$\u00A00,00 por\u00A0kilo', '0,000 kg'],
+      ['Sin precio', '0,000 kg'],
+      ['$\u00A01.250,00', '4'],
+    ]);
   });
 
   it('shows a message instead of a table when there are none', async () => {

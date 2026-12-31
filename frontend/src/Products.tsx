@@ -1,4 +1,12 @@
-import { Fragment, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { isProduct, type Entry, type Product } from './api.ts';
 import { DeleteEntry } from './DeleteEntry.tsx';
@@ -7,7 +15,7 @@ import { EditEntry } from './EditEntry.tsx';
 import { EditProduct } from './EditProduct.tsx';
 import { Entries } from './Entries.tsx';
 import { EntryForm } from './EntryForm.tsx';
-import { formatMoney, formatWholeNumber } from './format.ts';
+import { formatPrice, formatQuantity } from './format.ts';
 import { PagedList, type Announce, type PagedListHandle } from './PagedList.tsx';
 import { ProductForm } from './ProductForm.tsx';
 import { Total } from './Total.tsx';
@@ -238,6 +246,13 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
   const entries = useRef<PagedListHandle>(null);
   // How many times the entries of each product changed since the list was loaded, by product id.
   const [changes, setChanges] = useState<Record<number, number>>({});
+  // Those loaded again after a change in their entries, by id. They replace the ones of the list,
+  // whose measure can be old.
+  const [loaded, setLoaded] = useState<Record<number, Product>>({});
+  const keepLoaded = useCallback(
+    (product: Product) => setLoaded((current) => ({ ...current, [product.id]: product })),
+    [],
+  );
   // The row of the product that was added or changed.
   const newRow = useRef<HTMLTableRowElement>(null);
 
@@ -277,7 +292,8 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
         </tr>
       </thead>
       <tbody role="rowgroup">
-        {products.map((product) => {
+        {products.map((listed) => {
+          const product = loaded[listed.id] ?? listed;
           const isOpen = product.id === openId;
           const isNew = product.id === newId;
           return (
@@ -302,7 +318,9 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
                   </button>
                 </td>
                 <td role="cell" className="number">
-                  {product.price === null ? 'Sin precio' : formatMoney(product.price)}
+                  {product.price === null
+                    ? 'Sin precio'
+                    : formatPrice(product.price, product.measure)}
                 </td>
                 <td role="cell" className="number">
                   {changes[product.id] ? (
@@ -310,10 +328,11 @@ function ProductTable({ ref, products, newId, confirmation, announce, onOpen }: 
                       key={changes[product.id]}
                       productId={product.id}
                       announce={announce}
+                      onLoaded={keepLoaded}
                       onTryAgain={() => document.getElementById(`name-${product.id}`)?.focus()}
                     />
                   ) : (
-                    formatWholeNumber(product.totalQuantity)
+                    formatQuantity(product.totalQuantity, product.measure)
                   )}
                 </td>
               </tr>

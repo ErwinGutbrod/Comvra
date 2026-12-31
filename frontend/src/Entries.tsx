@@ -35,7 +35,7 @@ export function Entries({ ref, product, announce, onOpen }: Props) {
         <table className="entries">
           <thead>
             <tr>
-              {entryColumns.map(({ title, headerClass }) => (
+              {entryColumns(entries[0].measure).map(({ title, headerClass }) => (
                 <th key={title} scope="col" className={headerClass}>
                   {title}
                 </th>
@@ -51,7 +51,7 @@ export function Entries({ ref, product, announce, onOpen }: Props) {
             {entries.map((entry) => (
               // Not scrolled into view, which could hide the message next to "Agregar lote".
               <tr key={entry.id} className={entry.id === newId ? 'new' : undefined}>
-                {entryColumns.map(({ title, cellClass, text }) => (
+                {entryColumns(entry.measure).map(({ title, cellClass, text }) => (
                   <td key={title} className={cellClass}>
                     {text(entry) || '-'}
                   </td>

@@ -6,31 +6,46 @@ import {
   updateEntry,
   type Entry,
   type EntrySaveResult,
+  type Measure,
   type Product,
 } from './api.ts';
 import { checkEntry, quantityWithSerialText } from './entryRules.ts';
-import { formatAmountToEdit, formatDate } from './format.ts';
+import { formatAmountToEdit, formatDate, formatQuantityToEdit } from './format.ts';
 import type { Announce } from './PagedList.tsx';
 import { useForm } from './useForm.tsx';
 
-const labels = {
-  quantity: 'Cantidad (obligatoria)',
-  cost: 'Costo por unidad (obligatorio)',
+type Field = (typeof entryFields)[number];
+
+const commonLabels = {
   expiryDate: 'Vencimiento (opcional)',
   serialNumber: 'Número de serie (opcional)',
   location: 'Ubicación (opcional)',
 };
+const labels: Record<Measure, Record<Field, string>> = {
+  unit: {
+    quantity: 'Cantidad (obligatoria)',
+    cost: 'Costo por unidad (obligatorio)',
+    ...commonLabels,
+  },
+  weight: {
+    quantity: 'Cantidad en kilos (obligatoria)',
+    cost: 'Costo por kilo (obligatorio)',
+    ...commonLabels,
+  },
+};
 
 // Not `type="number"`, which hides what was typed when it is wrong.
-const inputProps: Partial<Record<keyof typeof labels, ComponentProps<'input'>>> = {
-  quantity: { inputMode: 'numeric', autoFocus: true },
+const inputProps: Partial<Record<Field, ComponentProps<'input'>>> = {
+  quantity: { autoFocus: true },
   cost: { inputMode: 'decimal' },
   // Not `type="date"`, which the browser shows in its own language, also as month/day/year.
   expiryDate: { inputMode: 'numeric' },
 };
 
-const hints: Partial<Record<keyof typeof labels, string>> = {
-  expiryDate: 'Día, mes y año. Por ejemplo: 31/12/2026',
+const dateHint = 'Día, mes y año. Por ejemplo: 31/12/2026';
+const hints: Record<Measure, Partial<Record<Field, string>>> = {
+  unit: { expiryDate: dateHint },
+  weight: { quantity: 'Por ejemplo: 0,350 son 350 gramos.', expiryDate: dateHint },
 };
 
 const goneTexts = {
@@ -57,11 +72,13 @@ type Props = {
 };
 
 export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onCancel }: Props) {
+  // The product in the list can be out of date.
+  const measure = entry?.measure ?? product.measure;
   const form = useForm(
     'entry',
     entryFields,
     {
-      quantity: entry ? String(entry.quantity) : '',
+      quantity: entry ? formatQuantityToEdit(entry.quantity, measure) : '',
       cost: entry ? formatAmountToEdit(entry.cost) : '',
       expiryDate: entry?.expiryDate ? formatDate(entry.expiryDate) : '',
       serialNumber: entry?.serialNumber ?? '',
@@ -75,7 +92,7 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    const { values, errors } = checkEntry(form.typed);
+    const { values, errors } = checkEntry(form.typed, measure);
     if (!form.start(errors)) {
       return;
     }
@@ -106,6 +123,9 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
           ? 'Los cambios no se guardaron. Revisá los datos y probá de nuevo.'
           : 'El lote no se guardó. Revisá los datos y probá de nuevo.',
       );
+    } else if (result.errors.measure) {
+      // The form has no field for it.
+      setGeneralError(result.errors.measure);
     } else if (
       result.isConflict &&
       result.errors.serialNumber &&
@@ -145,12 +165,12 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
       onSubmit={save}
     >
       {entryFields.map((field) => {
-        const hint = hints[field];
+        const hint = hints[measure][field];
         const hintId = hint && `entry-${field}-hint`;
         const { onChange, ...props } = fieldProps(field, hintId);
         return (
           <div key={field} className="field">
-            <label htmlFor={props.id}>{labels[field]}</label>
+            <label htmlFor={props.id}>{labels[measure][field]}</label>
             {hint && (
               <p id={hintId} className="hint">
                 {hint}
@@ -158,6 +178,9 @@ export function EntryForm({ product, entry, announce, onSaved, onMayBeAdded, onC
             )}
             <input
               {...inputProps[field]}
+              {...(field === 'quantity' && {
+                inputMode: measure === 'weight' ? 'decimal' : 'numeric',
+              })}
               {...props}
               onChange={(event) => {
                 onChange(event);

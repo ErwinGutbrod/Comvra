@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Entry } from './api.ts';
+import type { Entry, Product } from './api.ts';
 import { EntryForm } from './EntryForm.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -20,16 +20,18 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = {
+const product: Product = {
   id: 1,
   sku: 'AB-1',
   name: 'Drill',
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: 0,
 };
 const entry: Entry = {
   id: 46,
+  measure: 'unit',
   quantity: 1,
   cost: 1234.5,
   expiryDate: '2026-12-31',
@@ -132,10 +134,10 @@ const errorOf = (field: HTMLElement) => {
   return id && document.getElementById(id)!.textContent;
 };
 
-const show = (toEdit?: Entry) =>
+const show = (toEdit?: Entry, of = product) =>
   render(
     <EntryForm
-      product={product}
+      product={of}
       entry={toEdit}
       announce={announce}
       onSaved={onSaved}
@@ -198,7 +200,7 @@ describe('EntryForm', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/products/1/entries');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
       method: 'POST',
-      body: '{"quantity":0,"cost":0,"expiryDate":null,"serialNumber":null,"location":null}',
+      body: '{"measure":"unit","quantity":0,"cost":0,"expiryDate":null,"serialNumber":null,"location":null}',
     });
     expect(onSaved).toHaveBeenCalledExactlyOnceWith(entry);
   });
@@ -562,5 +564,131 @@ describe('EntryForm with an entry', () => {
     show(entry);
     await click('Guardar');
     screen.getByText('Los cambios no se guardaron. Revisá los datos y probá de nuevo.');
+  });
+});
+
+describe('EntryForm by weight', () => {
+  const cheese: Product = { ...product, name: 'Cheese', measure: 'weight' };
+  const piece: Entry = { ...entry, measure: 'weight', quantity: 0.35, serialNumber: null };
+  const example = 'Por ejemplo: 0,350 son 350 gramos.';
+  const wrongWeight =
+    'Escribí los kilos con coma, sin puntos de miles y con 3 decimales como máximo. Por ejemplo: 1,250 es un kilo y 250 gramos.';
+  const measureChanged =
+    'El lote no se guardó porque cambió cómo se vende este producto. Cancelá y probá de nuevo.';
+  const kilos = () => screen.getByLabelText<HTMLInputElement>('Cantidad en kilos (obligatoria)');
+  const costPerKilo = () => screen.getByLabelText<HTMLInputElement>('Costo por kilo (obligatorio)');
+  const descriptions = () =>
+    kilos()
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)!.textContent);
+
+  function openCheese(text: string, serial = '') {
+    show(undefined, cheese);
+    type(kilos(), text);
+    type(costPerKilo(), '9800');
+    type(serialNumber(), serial);
+  }
+
+  it('asks for kilos and the cost per kilo, with an example and a decimal keyboard', async () => {
+    openCheese('1.250');
+    expect(descriptions()).toEqual([example]);
+    expect(screen.getByText(example).nextElementSibling).toBe(kilos());
+    expect([kilos().type, kilos().inputMode]).toEqual(['text', 'decimal']);
+    expect(screen.queryByLabelText('Cantidad (obligatoria)')).toBeNull();
+    expect(screen.queryByLabelText('Costo por unidad (obligatorio)')).toBeNull();
+
+    await click('Guardar');
+    expect(descriptions()).toEqual([wrongWeight, example]);
+    expect(document.activeElement).toBe(kilos());
+  });
+
+  it.each([
+    ['0,350', 0.35],
+    ['0,35', 0.35],
+    ['0.350', 0.35],
+    ['0.35', 0.35],
+    ['12', 12],
+    ['12,5', 12.5],
+    ['12.5', 12.5],
+    ['1,250', 1.25],
+    ['1.25', 1.25],
+    ['1250', 1250],
+    ['0', 0],
+    ['999999,999', 999999.999],
+    ['1.250', wrongWeight],
+    ['12.500', wrongWeight],
+    ['1.250,5', wrongWeight],
+    ['1,2505', wrongWeight],
+    ['0,350 kg', wrongWeight],
+    ['350 g', wrongWeight],
+    [',350', wrongWeight],
+    ['abc', wrongWeight],
+    ['-1', 'La cantidad no puede ser menor que 0.'],
+    ['1000000', 'La cantidad no puede ser mayor que 999.999,999 kilos.'],
+  ])('sends or rejects the weight "%s"', async (text, expected) => {
+    fetchMock.mockResolvedValue(json(piece, 201));
+    openCheese(text);
+    await click('Guardar');
+    if (typeof expected === 'string') {
+      expect(errorOf(kilos())).toBe(expected);
+      expect(kilos().value).toBe(text);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } else {
+      expect(bodyOf(0)).toMatchObject({ measure: 'weight', quantity: expected, cost: 9800 });
+      expect(onSaved).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('accepts any weight with a serial number', async () => {
+    fetchMock.mockResolvedValue(json(piece, 201));
+    openCheese('7,350', 'SN-1');
+    await click('Guardar');
+    expect(bodyOf(0)).toMatchObject({ quantity: 7.35, serialNumber: 'SN-1' });
+  });
+
+  it.each([
+    [0, '0,000'],
+    [0.001, '0,001'],
+    [0.35, '0,350'],
+    [1250, '1250,000'],
+    [999999.999, '999999,999'],
+  ])('shows %f to edit, and saves the same without changes', async (value, text) => {
+    const saved = { ...piece, quantity: value };
+    fetchMock.mockResolvedValue(json(saved, 200));
+    show(saved, cheese);
+    expect(kilos().value).toBe(text);
+    await click('Guardar');
+    const { id: _, ...values } = saved;
+    expect(bodyOf(0)).toEqual(values);
+  });
+
+  it('uses the measure of the entry when the product of the list is old', async () => {
+    fetchMock.mockResolvedValue(json(piece, 200));
+    show(piece, product);
+    expect(costPerKilo().value).toBe('1234,50');
+    await click('Guardar');
+    expect(bodyOf(0).measure).toBe('weight');
+  });
+
+  it.each<[string, Entry | undefined]>([
+    ['adding', undefined],
+    ['editing', entry],
+  ])('says that the measure changed when %s, and then the lists are old', async (_, toEdit) => {
+    fetchMock.mockResolvedValue(json({ errors: { measure: [measureChanged] } }, 409));
+    show(toEdit);
+    type(quantity(), '1');
+    type(cost(), '12,50');
+    button('Guardar').focus();
+    await click('Guardar');
+
+    screen.getByText(measureChanged);
+    expect(announce).toHaveBeenLastCalledWith(measureChanged);
+    expect(fields().map(errorOf)).toEqual([null, null, null, null, null]);
+    expect(document.activeElement).toBe(button('Guardar'));
+    expect(cost().value).toBe('12,50');
+    expect(onSaved).not.toHaveBeenCalled();
+    await click('Cancelar');
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
   });
 });

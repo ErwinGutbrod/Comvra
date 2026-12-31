@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Product } from './api.ts';
 import { DeleteProduct } from './DeleteProduct.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -19,11 +20,12 @@ afterEach(() => {
   announce.mockImplementation(() => () => {});
 });
 
-const product = {
+const product: Product = {
   id: 46,
   sku: 'AB-1',
   name: 'Drill',
   description: null,
+  measure: 'unit',
   price: null,
   totalQuantity: 0,
 };

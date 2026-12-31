@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatAmountToEdit } from './format.ts';
 import { checkProduct, trimText } from './productRules.ts';
 
-const valid = { sku: 'AB-1', name: 'Drill', description: '', price: '' };
+const valid = { sku: 'AB-1', name: 'Drill', description: '', measure: 'unit', price: '' };
 const check = (values: Partial<typeof valid>) => checkProduct({ ...valid, ...values });
 const errorsOf = (values: Partial<typeof valid>) => check(values).errors;
 
@@ -42,17 +42,26 @@ describe('trimText', () => {
 describe('checkProduct', () => {
   it('returns the trimmed values, and null for a blank description or price', () => {
     expect(
-      checkProduct({ sku: ' aB-1 ', name: '\tBig  drill\n', description: ' \n ', price: ' ' }),
+      check({ sku: ' aB-1 ', name: '\tBig  drill\n', description: ' \n ', price: ' ' }),
     ).toEqual({
-      values: { sku: 'aB-1', name: 'Big  drill', description: null, price: null },
+      values: { sku: 'aB-1', name: 'Big  drill', description: null, measure: 'unit', price: null },
       errors: {},
     });
   });
 
+  it.each(['unit', 'weight'])(
+    'returns the measure "%s", with the same rules for the price',
+    (measure) => {
+      expect(check({ measure, price: '12,5' })).toMatchObject({
+        values: { measure, price: 12.5 },
+        errors: {},
+      });
+      expect(errorsOf({ measure, price: '1.250' })).toEqual({ price: wrongPrice });
+    },
+  );
+
   it('returns every error at once', () => {
-    expect(
-      checkProduct({ sku: '', name: ' ', description: 'a'.repeat(1001), price: 'abc' }).errors,
-    ).toEqual({
+    expect(errorsOf({ sku: '', name: ' ', description: 'a'.repeat(1001), price: 'abc' })).toEqual({
       sku: 'Escribí un código.',
       name: 'Escribí un nombre.',
       description: tooLong.description,

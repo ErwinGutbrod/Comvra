@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Product } from './api.ts';
 import { EditProduct } from './EditProduct.tsx';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -20,11 +21,12 @@ afterEach(() => {
 });
 
 // The list has old values.
-const inList = {
+const inList: Product = {
   id: 46,
   sku: 'OLD',
   name: 'Drill',
   description: 'Old',
+  measure: 'unit',
   price: 10,
   totalQuantity: 1,
 };
@@ -33,6 +35,7 @@ const saved = {
   sku: 'AB-1',
   name: 'Big drill',
   description: null,
+  measure: 'unit',
   price: 1250,
   totalQuantity: 12,
 };
@@ -100,11 +103,27 @@ describe('EditProduct', () => {
         sku: 'AB-1',
         name: 'Big drill',
         description: null,
+        measure: 'unit',
         price,
       });
       expect(onSaved).toHaveBeenCalledExactlyOnceWith({ ...saved, price });
     },
   );
+
+  it('starts from the measure that is saved now, not from the one of the list', async () => {
+    fetchMock.mockImplementation(async () => json({ ...saved, measure: 'weight', price: 12_500 }));
+    await open();
+    const option = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+    expect(option('Por peso, en kilos').checked).toBe(true);
+    const price = () => screen.getByLabelText<HTMLInputElement>(/^Precio de venta/);
+    expect(price().value).toBe('12500,00');
+
+    // By unit is what the list has, but here it is a change.
+    await act(async () => fireEvent.click(option('Por unidad')));
+    expect(price().value).toBe('');
+    await act(async () => fireEvent.click(option('Por peso, en kilos')));
+    expect(price().value).toBe('12500,00');
+  });
 
   it('cancels the request when it is closed while waiting', async () => {
     fetchMock.mockImplementation(neverAnswer);

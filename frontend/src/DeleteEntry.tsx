@@ -29,7 +29,7 @@ export function DeleteEntry({ product, entry, announce, onDone, onCancel }: Prop
     >
       <div id="delete-rule">
         <dl>
-          {entryColumns.map(({ title, text }) => (
+          {entryColumns(entry.measure).map(({ title, text }) => (
             <div key={title}>
               <dt>{title}</dt>
               <dd>{text(entry) || '-'}</dd>

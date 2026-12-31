@@ -10,7 +10,7 @@ import { addDrill, button, confirmDelete, expect, message, test } from './test.t
 
 type Case<Values> = { [Field in keyof Values]: [Field, Values[Field] | null] }[keyof Values];
 
-const product = { sku: 'YE-1', name: 'Yerba', description: null, price: null };
+const product = { sku: 'YE-1', name: 'Yerba', description: null, measure: 'unit', price: null };
 const wrongProducts: Case<ProductValues>[] = [
   ['sku', ''],
   ['sku', 'a'.repeat(51)],
@@ -25,6 +25,7 @@ const wrongProducts: Case<ProductValues>[] = [
 ];
 
 const entry = {
+  measure: 'unit',
   quantity: 5,
   cost: 1,
   expiryDate: null,
@@ -67,6 +68,7 @@ test('the API and the web app say the same about each wrong value', async ({ req
       sku: typed(values.sku),
       name: typed(values.name),
       description: typed(values.description),
+      measure: typed(values.measure),
       price: typed(values.price),
     });
     const text = errors[field]!;
@@ -86,13 +88,16 @@ test('the API and the web app say the same about each wrong value', async ({ req
       serialNumber,
       [field]: value,
     };
-    const { errors } = checkEntry({
-      quantity: typed(values.quantity),
-      cost: typed(values.cost),
-      expiryDate: values.expiryDate ? formatDate(String(values.expiryDate)) : '',
-      serialNumber: typed(values.serialNumber),
-      location: typed(values.location),
-    });
+    const { errors } = checkEntry(
+      {
+        quantity: typed(values.quantity),
+        cost: typed(values.cost),
+        expiryDate: values.expiryDate ? formatDate(String(values.expiryDate)) : '',
+        serialNumber: typed(values.serialNumber),
+        location: typed(values.location),
+      },
+      'unit',
+    );
     const text = errors[field]!;
     expect(errors).toEqual({ [field]: expect.any(String) });
     expect(await errorsOf(request, `/api/products/${id}/entries`, values)).toEqual({

@@ -1,4 +1,4 @@
-import type { FieldErrors, ProductValues } from './api.ts';
+import type { FieldErrors, Measure, ProductValues } from './api.ts';
 
 // What the user typed.
 export type ProductTexts = Record<keyof ProductValues, string>;
@@ -89,6 +89,8 @@ export function checkProduct(typed: ProductTexts): { values: ProductValues; erro
       sku,
       name,
       description: description || null,
+      // Only the options of the form.
+      measure: typed.measure as Measure,
       // Without a price, never 0.
       price: price === '' ? null : readAmount(price),
     },
