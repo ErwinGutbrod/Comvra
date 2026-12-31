@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { Measure } from '../src/api.ts';
 import { button, confirmDelete, expect, message, productRow, test } from './test.ts';
 
 const options = { failOnStatusCode: true };
@@ -8,13 +9,15 @@ const highestAmount = 9_999_999_999.99;
 
 async function addProduct(
   request: APIRequestContext,
-  data: { sku: string; name: string; price: number | null },
+  product: { sku: string; name: string; measure?: Measure; price: number | null },
   entries: object[] = [],
 ) {
+  const { measure = 'unit' } = product;
+  const data = { ...product, measure };
   const response = await request.post('/api/products', { ...options, data });
   const { id } = (await response.json()) as { id: number };
   for (const entry of entries) {
-    await request.post(`/api/products/${id}/entries`, { ...options, data: entry });
+    await request.post(`/api/products/${id}/entries`, { ...options, data: { measure, ...entry } });
   }
   return id;
 }
@@ -28,8 +31,10 @@ const addYerba = (
 /** The rows of the list, without its titles, the details of the open product and the lotes. */
 const listRows = (page: Page) => page.locator('.products > tbody > tr:not(.details)');
 
-const cellsOfYerba = (page: Page) =>
-  page.getByRole('region', { name: 'Lotes de Yerba', exact: true }).getByRole('cell');
+const cellsOf = (page: Page, name: string) =>
+  page.getByRole('region', { name: `Lotes de ${name}`, exact: true }).getByRole('cell');
+
+const cellsOfYerba = (page: Page) => cellsOf(page, 'Yerba');
 
 /** The error below a field. */
 const errorOf = (field: Locator) => field.locator('xpath=following-sibling::p');
@@ -43,9 +48,42 @@ const linesOf = (element: Locator) =>
     return new Set([...range.getClientRects()].map(({ top }) => top)).size;
   });
 
+/**
+ * The numbers of the list that use two lines, and also "por kilo" and "kg". It reads the position of
+ * each character: with "por kilo" on the second line, a cell has two lines and no number is split.
+ */
+const splitNumbers = (page: Page) =>
+  listRows(page)
+    .locator('> td.number')
+    .evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const nodes = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const characters: { text: string; top: number }[] = [];
+        while (nodes.nextNode()) {
+          const node = nodes.currentNode as Text;
+          for (let i = 0; i < node.length; i++) {
+            const range = document.createRange();
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            characters.push({ text: node.data[i]!, top: range.getBoundingClientRect().top });
+          }
+        }
+        const text = characters.map((character) => character.text).join('');
+        return [...text.matchAll(/(\$\u00A0)?[\d.,]+|por\u00A0kilo|kg/g)]
+          .filter(({ 0: part, index }) => {
+            const tops = characters.slice(index, index + part.length).map(({ top }) => top);
+            return new Set(tops).size > 1;
+          })
+          .map(([part]) => part);
+      }),
+    );
+
 /** Nothing is cut off, overlaps or scrolls, and the texts that must fit in one line do. */
 async function expectListFits(page: Page, width: number) {
   expect(await widthOf(page)).toBe(width);
+  // Those of Aceite are above the limits.
+  const allowed = ['$\u00A09.999.999.999,99', '4.294.967.294'];
+  expect((await splitNumbers(page)).filter((part) => !allowed.includes(part))).toEqual([]);
   const problems = await page.locator('.products > * > tr').evaluateAll((rows) =>
     rows.flatMap((row) => {
       const cells = [...row.children] as HTMLElement[];
@@ -75,14 +113,15 @@ async function expectListFits(page: Page, width: number) {
   );
   expect(problems).toEqual([]);
 
-  const cell = (text: string) =>
-    page.locator('.products > tbody > tr > td').getByText(text, { exact: true });
+  const cell = (text: string) => listRows(page).locator('> td').getByText(text, { exact: true });
   const inOneLine = [
     ...(await page.locator('.products > thead th').all()),
     ...['Yerba', 'Galletitas'].map((name) => button(page, name)),
-    ...['Sin precio', '$ 99.999.999,99', '99.999.999'].map(cell),
+    ...['Sin precio', '$ 99.999.999,99', '99.999.999', '999,999 kg'].map(cell),
+    // In a narrow window, "por kilo" and "kg" can go on the line below.
+    ...(width > 640 ? ['$ 99.999.999,99 por kilo', '999.999,999 kg'].map(cell) : []),
   ];
-  expect(inOneLine).toHaveLength(9);
+  expect(inOneLine).toHaveLength(width > 640 ? 12 : 10);
   for (const element of inOneLine) {
     expect(await linesOf(element), await element.textContent().then(String)).toBe(1);
   }
@@ -167,6 +206,12 @@ for (const [language, locale] of [
       for (const [i, price] of prices.entries()) {
         await addProduct(request, { sku: `MA-${i}`, name: `Mate ${i}`, price });
       }
+      const weights = [0, 0.35, 1.25, 1250, 999_999.999];
+      await addProduct(
+        request,
+        { sku: 'QU-1', name: 'Queso', measure: 'weight', price: 12_500 },
+        weights.map((quantity) => ({ ...other, quantity, cost: 9800, expiryDate: null })),
+      );
       await page.goto('/');
       expect(await page.evaluate(() => navigator.language)).toBe(locale);
       await button(page, 'Yerba').click();
@@ -190,8 +235,20 @@ for (const [language, locale] of [
         '$\u00A012,50',
         '$\u00A01.250,00',
         '$\u00A09.999.999.999,99',
+        '$\u00A012.500,00 por\u00A0kilo',
         'Sin precio',
       ]);
+
+      await expect(
+        productRow(page, 'QU-1 Queso $ 12.500,00 por kilo 1.001.251,599 kg'),
+      ).toBeVisible();
+      await button(page, 'Queso').click();
+      await expect(cellsOf(page, 'Queso')).toHaveCount(5 * 6);
+      const lotes = page.getByRole('region', { name: 'Lotes de Queso', exact: true });
+      expect((await lotes.locator('td:first-child').allTextContents()).sort()).toEqual(
+        ['0,000 kg', '0,350 kg', '1,250 kg', '1.250,000 kg', '999.999,999 kg'].sort(),
+      );
+      await expect(lotes.getByRole('columnheader', { name: 'Costo por kilo' })).toBeVisible();
     });
   });
 }
@@ -237,7 +294,7 @@ test('keeps the price after saving without changes', async ({ page, request }) =
     [0, '0,00', '$ 0,00'],
     [highestAmount, '9999999999,99', '$ 9.999.999.999,99'],
   ] as const) {
-    const data = { sku: 'YE-1', name: 'Yerba', description: null, price };
+    const data = { sku: 'YE-1', name: 'Yerba', description: null, measure: 'unit', price };
     await request.put(`/api/products/${id}`, { ...options, data });
     await page.goto('/');
     await button(page, 'Yerba').click();
@@ -401,7 +458,15 @@ test('says that a product or a lote no longer exists', async ({ page, request })
       route.fulfill({
         json: {
           items: [
-            { id, sku: 'YE-1', name: 'Yerba', description: null, price: null, totalQuantity: 0 },
+            {
+              id,
+              sku: 'YE-1',
+              name: 'Yerba',
+              description: null,
+              measure: 'unit',
+              price: null,
+              totalQuantity: 0,
+            },
           ],
           totalCount: 1,
           page: 1,
@@ -428,7 +493,13 @@ test('says that a product or a lote no longer exists', async ({ page, request })
 test('shows 21 products in 2 pages', async ({ page, request }) => {
   for (let i = 1; i <= 21; i++) {
     const code = `YE-${String(i).padStart(2, '0')}`;
-    const data = { sku: code, name: `Yerba ${code}`, description: null, price: null };
+    const data = {
+      sku: code,
+      name: `Yerba ${code}`,
+      description: null,
+      measure: 'unit',
+      price: null,
+    };
     await request.post('/api/products', { ...options, data });
   }
   await page.goto('/');
@@ -441,7 +512,7 @@ test('shows 21 products in 2 pages', async ({ page, request }) => {
   await expect(page.getByText('Página 1 de 2', { exact: true })).toBeVisible();
 });
 
-for (const viewportWidth of [320, 641, 768, 1280]) {
+for (const viewportWidth of [320, 641, 768, 769, 1280]) {
   test.describe(`in a window of ${viewportWidth} pixels`, () => {
     test.use({ viewport: { width: viewportWidth, height: 640 } });
 
@@ -455,10 +526,18 @@ for (const viewportWidth of [320, 641, 768, 1280]) {
       await addProduct(request, { sku: 'GA-1', name: 'Galletitas', price: null });
       await addProduct(request, { sku: long, name: long.repeat(4), price: 0 });
       await addYerba(request, [{ quantity: 99_999_999, cost: 1 }], 99_999_999.99);
+      await addProduct(
+        request,
+        { sku: 'QU-1', name: 'Queso', measure: 'weight', price: 99_999_999.99 },
+        [{ quantity: 999_999.999, cost: highestAmount }],
+      );
+      await addProduct(request, { sku: 'HA-1', name: 'Harina', measure: 'weight', price: 12_500 }, [
+        { quantity: 999.999, cost: 1 },
+      ]);
 
       await test.step('the list', async () => {
         await page.goto('/');
-        await expect(listRows(page)).toHaveCount(4);
+        await expect(listRows(page)).toHaveCount(6);
         await expectListFits(page, viewportWidth);
       });
 
@@ -470,6 +549,26 @@ for (const viewportWidth of [320, 641, 768, 1280]) {
         const lotes = page.getByRole('region', { name: 'Lotes de Aceite', exact: true });
         await expect(lotes.getByRole('cell')).toHaveCount(2 * 6);
         await expectListFits(page, viewportWidth);
+        await button(page, 'Queso').click();
+        await expect(cellsOf(page, 'Queso')).toHaveCount(6);
+        await expectListFits(page, viewportWidth);
+      });
+
+      await test.step('the form and the panel of a lote by weight', async () => {
+        await button(page, 'Agregar lote a “Queso”').click();
+        await page.getByLabel('Cantidad en kilos (obligatoria)').fill('1.250');
+        await button(page, 'Guardar').click();
+        await expect(errorOf(page.getByLabel('Cantidad en kilos (obligatoria)'))).toBeVisible();
+        expect(await widthOf(page)).toBe(viewportWidth);
+        await button(page, 'Cancelar').click();
+        await button(page, /^Borrar lote:/).click();
+        for (const [i, text] of ['999.999,999 kg', '$ 9.999.999.999,99'].entries()) {
+          await expect(page.getByRole('definition').nth(i)).toHaveText(text);
+          expect(await linesOf(page.getByRole('definition').nth(i))).toBe(1);
+        }
+        expect(await widthOf(page)).toBe(viewportWidth);
+        await button(page, 'Cancelar').click();
+        await button(page, 'Aceite').click();
       });
 
       await test.step('the form of a lote with errors', async () => {
@@ -503,14 +602,18 @@ for (const viewportWidth of [320, 641, 768, 1280]) {
     test(`is a table for screen readers in ${viewportWidth} pixels`, async ({ page, request }) => {
       await addProduct(request, { sku: 'GA-1', name: 'Galletitas', price: null });
       await addProduct(request, { sku: 'MA-1', name: 'Mate', price: 0 });
+      await addProduct(request, { sku: 'QU-1', name: 'Queso', measure: 'weight', price: 12_500 }, [
+        { quantity: 0.35, cost: 1 },
+      ]);
       await addYerba(request, [{ quantity: 5, cost: 1 }], 1250);
       await page.goto('/');
-      await expect(listRows(page)).toHaveCount(3);
+      await expect(listRows(page)).toHaveCount(4);
       const row = (...texts: string[]) => texts.map((text) => ['cell', text]);
       expect(await readTable(page)).toEqual([
         ['Código', 'Nombre', 'Precio', 'Stock'].map((title) => ['columnheader', title]),
         row('GA-1', 'Galletitas', 'Sin precio', '0'),
         row('MA-1', 'Mate', '$\u00A00,00', '0'),
+        row('QU-1', 'Queso', '$\u00A012.500,00 por\u00A0kilo', '0,350 kg'),
         row('YE-1', 'Yerba', '$\u00A01.250,00', '5'),
       ]);
     });
