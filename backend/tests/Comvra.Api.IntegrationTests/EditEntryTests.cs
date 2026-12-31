@@ -9,7 +9,7 @@ namespace Comvra.Api.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
 {
-    private const string Valid = """{"quantity":1,"cost":1}""";
+    private const string Valid = """{"measure":"unit","quantity":1,"cost":1}""";
 
     private readonly ApiFactory _api = database.CreateApi();
 
@@ -22,6 +22,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
         {
             Sku = "1",
             Name = "Drill",
+            Measure = "unit",
             Entries =
             {
                 new InventoryEntry
@@ -34,7 +35,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
                 },
             },
         });
-        await SaveAsync(_api, new Product { Sku = "2", Name = "Saw" });
+        await SaveAsync(_api, new Product { Sku = "2", Name = "Saw", Measure = "unit" });
     }
 
     public async ValueTask DisposeAsync() => await _api.DisposeAsync();
@@ -43,7 +44,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     public async Task AnEntry_IsRead_AsInTheList()
     {
         Assert.Equal(
-            """{"id":1,"quantity":1,"cost":12.50,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}""",
+            """{"id":1,"measure":"unit","quantity":1,"cost":12.50,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}""",
             await GetAsync(1));
         Assert.Equal([await GetAsync(1)], await GetEntriesAsync(_api, 1));
     }
@@ -51,8 +52,8 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     [Fact]
     public async Task AValidChange_ReplacesTheFiveValues_AndNothingElse()
     {
-        await AddAsync(1, """{"quantity":7,"cost":1,"location":"Other"}""");
-        await AddAsync(2, """{"quantity":8,"cost":1}""");
+        await AddAsync(1, """{"measure":"unit","quantity":7,"cost":1,"location":"Other"}""");
+        await AddAsync(2, """{"measure":"unit","quantity":8,"cost":1}""");
         var other = await GetAsync(2);
         var otherProduct = await GetEntriesAsync(_api, 2);
 
@@ -60,15 +61,15 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
             _api,
             1,
             """
-            {"id":2,"productId":2,"quantity":0,"cost":3.10,"price":4,"expiryDate":"2027-01-02","serialNumber":" Sn-2 ","location":" Shelf B "}
+            {"id":2,"productId":2,"measure":"unit","quantity":0,"cost":3.10,"price":4,"expiryDate":"2027-01-02","serialNumber":" Sn-2 ","location":" Shelf B "}
             """);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
-            """{"id":1,"quantity":0,"cost":3.10,"expiryDate":"2027-01-02","serialNumber":"Sn-2","location":"Shelf B"}""",
+            """{"id":1,"measure":"unit","quantity":0,"cost":3.10,"expiryDate":"2027-01-02","serialNumber":"Sn-2","location":"Shelf B"}""",
             await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(
-            """{"id":1,"quantity":0,"cost":3.10,"expiryDate":"2027-01-02","serialNumber":"Sn-2","location":"Shelf B"}""",
+            """{"id":1,"measure":"unit","quantity":0,"cost":3.10,"expiryDate":"2027-01-02","serialNumber":"Sn-2","location":"Shelf B"}""",
             await GetAsync(1));
         Assert.Equal(other, await GetAsync(2));
         Assert.Equal(otherProduct, await GetEntriesAsync(_api, 2));
@@ -76,18 +77,62 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("""{"quantity":5,"cost":1}""")]
-    [InlineData("""{"quantity":5,"cost":1,"expiryDate":null,"serialNumber":null,"location":null}""")]
-    [InlineData("""{"quantity":5,"cost":1,"serialNumber":" ","location":""}""")]
+    [InlineData("""{"measure":"unit","quantity":5,"cost":1}""")]
+    [InlineData("""{"measure":"unit","quantity":5,"cost":1,"expiryDate":null,"serialNumber":null,"location":null}""")]
+    [InlineData("""{"measure":"unit","quantity":5,"cost":1,"serialNumber":" ","location":""}""")]
     public async Task EmptyOptionalFields_ReplaceTheOldValues_WithNull(string json)
     {
         using var response = await PutAsync(_api, 1, json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
-            """{"id":1,"quantity":5,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}""",
+            """{"id":1,"measure":"unit","quantity":5,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}""",
             await GetAsync(1));
         Assert.Equal(5, await GetTotalAsync(_api, 1));
+    }
+
+    [Fact]
+    public async Task AWeight_IsReplaced_WithoutExtraZeros()
+    {
+        await SaveAsync(
+            _api, new Product { Sku = "3", Name = "Cheese", Measure = "weight", Entries = { CreateEntry(0.35m) } });
+        const string Path = "/products/3/entries/2";
+
+        foreach (var (sent, expected) in new[] { ("1.250", "1.25"), ("999999.999", "999999.999"), ("5.000", "5") })
+        {
+            using var response = await SendAsync(
+                _api, HttpMethod.Put, Path, $$"""{"measure":"weight","quantity":{{sent}},"cost":1.00,"serialNumber":"S"}""");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var json = $$"""{"id":2,"measure":"weight","quantity":{{expected}},"cost":1.00,"expiryDate":null,"serialNumber":"S","location":null}""";
+            Assert.Equal(json, await response.Content.ReadAsStringAsync(Cancellation));
+            Assert.Equal([json], await GetEntriesAsync(_api, 3));
+        }
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task AnotherMeasure_IsAConflict_AndChangesNothing(string environment)
+    {
+        var before = await GetAsync(1);
+        using var api = database.CreateApi(environment: environment);
+        const string Json = """{"measure":"weight","quantity":5,"cost":1}""";
+
+        using var response = await PutAsync(api, 1, Json);
+
+        await CheckEntryMeasureAsync(response);
+        Assert.Equal(before, await GetAsync(1));
+        foreach (var (path, title) in new[]
+        {
+            ("/products/1/entries/99", "Entry not found"),
+            ("/products/2/entries/1", "Entry not found"),
+            ("/products/99/entries/1", "Product not found"),
+        })
+        {
+            using var missing = await SendAsync(api, HttpMethod.Put, path, Json);
+            await CheckProblemAsync(missing, HttpStatusCode.NotFound, title);
+        }
     }
 
     // The price is of the product. An unknown field is ignored, whatever its type.
@@ -99,10 +144,10 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData("{}")]
     public async Task APrice_IsIgnored(string price)
     {
-        using var response = await PutAsync(_api, 1, $$"""{"quantity":5,"cost":1.25,"price":{{price}}}""");
+        using var response = await PutAsync(_api, 1, $$"""{"measure":"unit","quantity":5,"cost":1.25,"price":{{price}}}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var expected = """{"id":1,"quantity":5,"cost":1.25,"expiryDate":null,"serialNumber":null,"location":null}""";
+        var expected = """{"id":1,"measure":"unit","quantity":5,"cost":1.25,"expiryDate":null,"serialNumber":null,"location":null}""";
         Assert.Equal(expected, await response.Content.ReadAsStringAsync(Cancellation));
         Assert.Equal(expected, await GetAsync(1));
         Assert.All(await GetProductsAsync(_api), product => Assert.Null(product.Price));
@@ -125,7 +170,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData("Production")]
     public async Task TheSerialNumberOfAnotherEntry_IsAConflict_InTheSameProductOnly(string environment)
     {
-        await AddAsync(1, """{"quantity":0,"cost":1,"serialNumber":"XYZ"}""");
+        await AddAsync(1, """{"measure":"unit","quantity":0,"cost":1,"serialNumber":"XYZ"}""");
         await AddAsync(2, WithSerialNumber("Other"));
         var before = await GetAsync(1);
         using var api = database.CreateApi(environment: environment);
@@ -236,7 +281,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
         // Each change has its own five values, except the quantity: only 0 and 1 are possible.
         static string GetValues(int n) =>
             $$"""
-            "quantity":{{n % 2}},"cost":{{n}}.25,"expiryDate":"2026-01-{{n:00}}","serialNumber":"S{{n}}","location":"L{{n}}"
+            "measure":"unit","quantity":{{n % 2}},"cost":{{n}}.25,"expiryDate":"2026-01-{{n:00}}","serialNumber":"S{{n}}","location":"L{{n}}"
             """;
     }
 
@@ -261,7 +306,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     {
         await SendAndCancelAsync(_api, database.ConnectionString, HttpMethod.Put, "/products/1/entries/1", Valid);
         Assert.Equal(
-            """{"id":1,"quantity":1,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}""",
+            """{"id":1,"measure":"unit","quantity":1,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}""",
             await GetAsync(1));
 
         using var again = await PutAsync(_api, 1, Valid);
@@ -269,7 +314,7 @@ public sealed class EditEntryTests(DatabaseFixture database) : IAsyncLifetime
     }
 
     private static string WithSerialNumber(string serialNumber) =>
-        JsonSerializer.Serialize(new { quantity = 1, cost = 1, serialNumber });
+        JsonSerializer.Serialize(new { measure = "unit", quantity = 1, cost = 1, serialNumber });
 
     private static Task<HttpResponseMessage> PutAsync(ApiFactory api, int id, string content) =>
         SendAsync(api, HttpMethod.Put, $"/products/1/entries/{id}", content);

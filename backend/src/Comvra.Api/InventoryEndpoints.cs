@@ -8,14 +8,14 @@ using Npgsql;
 namespace Comvra.Api;
 
 internal sealed record ProductResponse(
-    int Id, string Sku, string Name, string? Description, decimal? Price, long TotalQuantity);
+    int Id, string Sku, string Name, string? Description, string Measure, decimal? Price, decimal TotalQuantity);
 
 internal static class InventoryEndpoints
 {
     public const string ProductForeignKey = "fk_inventory_entries_product";
 
     private static readonly Expression<Func<Product, ProductResponse>> ToResponse = p => new ProductResponse(
-        p.Id, p.Sku, p.Name, p.Description, p.Price, p.Entries.Sum(e => (long)e.Quantity));
+        p.Id, p.Sku, p.Name, p.Description, p.Measure, p.Price, WithoutZeros(p.Entries.Sum(e => e.Quantity)));
 
     public static void MapInventory(this WebApplication app)
     {
@@ -59,12 +59,14 @@ internal static class InventoryEndpoints
     private static async Task<Results<Created<ProductResponse>, ProblemHttpResult>> AddProductAsync(
         ProductRequest request, ComvraDbContext context)
     {
-        // Validation has already rejected a request without a SKU, a name or the field of the price.
+        // Validation has already rejected a request without a SKU, a name, a measure or the field of the
+        // price.
         var product = new Product
         {
             Sku = request.Sku!,
             Name = request.Name!,
             Description = request.Description,
+            Measure = request.Measure!,
             Price = request.Price,
         };
         context.Products.Add(product);
@@ -83,7 +85,8 @@ internal static class InventoryEndpoints
         // The answer has no Location header, because no client needs it.
         return TypedResults.Created(
             (string?)null,
-            new ProductResponse(product.Id, product.Sku, product.Name, product.Description, product.Price, 0));
+            new ProductResponse(
+                product.Id, product.Sku, product.Name, product.Description, product.Measure, product.Price, 0));
     }
 
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> GetProductAsync(
@@ -99,17 +102,20 @@ internal static class InventoryEndpoints
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> UpdateProductAsync(
         int productId, ProductRequest request, ComvraDbContext context)
     {
-        // Validation has already rejected a request without a SKU, a name or the field of the price.
-        var (sku, name, description, price) = (request.Sku!, request.Name!, request.Description, request.Price);
+        // Validation has already rejected a request without a SKU, a name, a measure or the field of the
+        // price.
+        var (sku, name, description) = (request.Sku!, request.Name!, request.Description);
+        var (measure, price) = (request.Measure!, request.Price);
         var product = context.Products.Where(p => p.Id == productId);
         try
         {
-            // One UPDATE of the four values, so that two changes at once are never mixed. Without a
+            // One UPDATE of the five values, so that two changes at once are never mixed. Without a
             // cancellation token: a browser that stops waiting must not undo the save.
             var count = await product.ExecuteUpdateAsync(set => set
                 .SetProperty(p => p.Sku, sku)
                 .SetProperty(p => p.Name, name)
                 .SetProperty(p => p.Description, description)
+                .SetProperty(p => p.Measure, measure)
                 .SetProperty(p => p.Price, price));
             if (count == 0)
             {
@@ -121,14 +127,23 @@ internal static class InventoryEndpoints
         {
             return DuplicateSku();
         }
+        // Only the database can decide about entries, because someone can add one at the same time.
+        catch (PostgresException exception) when (exception.ConstraintName == ProductForeignKey)
+        {
+            return Conflict(
+                nameof(ProductRequest.Measure),
+                "No se puede cambiar cómo se vende porque este producto tiene lotes. Los lotes con cantidad 0 " +
+                "también cuentan. Borrá los lotes o agregá otro producto.");
+        }
 
         // Only the total is read: the other values could already be from someone else's later change.
         // It is null when the product was deleted just after saving.
         var total = await product
-            .Select(p => (long?)p.Entries.Sum(e => (long)e.Quantity))
+            .Select(p => (decimal?)p.Entries.Sum(e => e.Quantity))
             .SingleOrDefaultAsync();
-        return total is long quantity
-            ? TypedResults.Ok(new ProductResponse(productId, sku, name, description, price, quantity))
+        return total is decimal quantity
+            ? TypedResults.Ok(
+                new ProductResponse(productId, sku, name, description, measure, price, WithoutZeros(quantity)))
             : ProductNotFound();
     }
 
@@ -149,6 +164,9 @@ internal static class InventoryEndpoints
                 "Este producto no se puede borrar porque tiene lotes. Los lotes con cantidad 0 también cuentan.");
         }
     }
+
+    /// <summary>0.350 becomes 0.35, because a division removes the zeros at the end.</summary>
+    public static decimal WithoutZeros(decimal quantity) => quantity / 1.000m;
 
     // The web app recognizes a product that no longer exists by this title.
     public static ProblemHttpResult ProductNotFound() =>

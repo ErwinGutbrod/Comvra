@@ -10,7 +10,7 @@ namespace Comvra.Api.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class DeleteEntryTests(DatabaseFixture database) : IAsyncLifetime
 {
-    private const string Valid = """{"quantity":1,"cost":1}""";
+    private const string Valid = """{"measure":"unit","quantity":1,"cost":1}""";
 
     private readonly ApiFactory _api = database.CreateApi();
 
@@ -19,8 +19,8 @@ public sealed class DeleteEntryTests(DatabaseFixture database) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await database.ResetAsync();
-        await SaveAsync(_api, new Product { Sku = "1", Name = "Drill", Entries = { CreateEntry(5) } });
-        await SaveAsync(_api, new Product { Sku = "2", Name = "Saw" });
+        await SaveAsync(_api, new Product { Sku = "1", Name = "Drill", Measure = "unit", Entries = { CreateEntry(5) } });
+        await SaveAsync(_api, new Product { Sku = "2", Name = "Saw", Measure = "unit" });
     }
 
     public async ValueTask DisposeAsync() => await _api.DisposeAsync();
@@ -30,7 +30,7 @@ public sealed class DeleteEntryTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData(0)]
     public async Task AnEntry_IsDeleted_AndNothingElse(int quantity)
     {
-        var product = new Product { Sku = "3", Name = "Hammer", Entries = { CreateEntry(quantity), CreateEntry(7) } };
+        var product = new Product { Sku = "3", Name = "Hammer", Measure = "unit", Entries = { CreateEntry(quantity), CreateEntry(7) } };
         await SaveAsync(_api, product);
         var entries = await GetEntriesAsync(_api, product.Id);
         var otherProduct = await GetEntriesAsync(_api, 1);

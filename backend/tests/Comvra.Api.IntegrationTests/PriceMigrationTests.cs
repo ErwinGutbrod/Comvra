@@ -1,8 +1,5 @@
-using Comvra.Api.Data;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using Xunit;
+using static Comvra.Api.IntegrationTests.TestHelpers;
 
 namespace Comvra.Api.IntegrationTests;
 
@@ -14,6 +11,7 @@ namespace Comvra.Api.IntegrationTests;
 public class PriceMigrationTests(DatabaseFixture database)
 {
     private const string Before = "CreateProductsAndInventoryEntries";
+    private const string After = "MovePriceToProducts";
 
     // The products and entries of the rule's table. The ids of the entries give their order.
     private const string Data =
@@ -41,8 +39,6 @@ public class PriceMigrationTests(DatabaseFixture database)
             (7, 1, 9999999999.99, 9999999999.99, NULL, NULL, NULL);
         """;
 
-    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
-
     [Fact]
     public async Task ThePrice_MovesToTheProduct_AndBack()
     {
@@ -57,7 +53,7 @@ public class PriceMigrationTests(DatabaseFixture database)
         // The second time, it does nothing.
         for (var run = 1; run <= 2; run++)
         {
-            await MigrateAsync(api);
+            await MigrateAsync(api, After);
             Assert.Equal(
                 [
                     "NONE: no price",
@@ -106,53 +102,10 @@ public class PriceMigrationTests(DatabaseFixture database)
         Assert.Equal(oldTables, await ReadTablesAsync(api));
     }
 
-    private static async Task MigrateAsync(ApiFactory api, string? migration = null)
-    {
-        using var scope = api.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ComvraDbContext>().Database
-            .MigrateAsync(migration, Cancellation);
-    }
-
     // Every value except the price.
     private static Task<List<string>> ReadProductsAsync(ApiFactory api) =>
         ReadAsync(api, "SELECT (to_jsonb(p) - 'price')::text FROM products p ORDER BY id");
 
     private static Task<List<string>> ReadEntriesAsync(ApiFactory api) =>
         ReadAsync(api, "SELECT (to_jsonb(e) - 'price')::text FROM inventory_entries e ORDER BY id");
-
-    /// <summary>
-    /// Every column, with its type and default, and every constraint. The order of the columns doesn't count.
-    /// </summary>
-    private static Task<List<string>> ReadTablesAsync(ApiFactory api) =>
-        ReadAsync(
-            api,
-            """
-            SELECT line COLLATE "C" FROM (
-                SELECT concat(
-                    a.attrelid::regclass, '.', a.attname, ' ', format_type(a.atttypid, a.atttypmod),
-                    CASE WHEN a.attnotnull THEN ' NOT NULL' END,
-                    ' DEFAULT ' || pg_get_expr(d.adbin, d.adrelid)) AS line
-                FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-                WHERE a.attrelid IN ('products'::regclass, 'inventory_entries'::regclass)
-                    AND a.attnum > 0 AND NOT a.attisdropped
-                UNION ALL
-                SELECT concat(conrelid::regclass, ' ', conname, ' ', pg_get_constraintdef(oid)) FROM pg_constraint
-                WHERE conrelid IN ('products'::regclass, 'inventory_entries'::regclass)
-                    -- NOT NULL is already in the columns.
-                    AND contype <> 'n')
-            ORDER BY 1
-            """);
-
-    private static async Task<List<string>> ReadAsync(ApiFactory api, string sql)
-    {
-        await using var command = api.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(sql);
-        await using var reader = await command.ExecuteReaderAsync(Cancellation);
-        var lines = new List<string>();
-        while (await reader.ReadAsync(Cancellation))
-        {
-            lines.Add(reader.GetString(0));
-        }
-
-        return lines;
-    }
 }

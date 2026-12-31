@@ -9,14 +9,20 @@ using static Comvra.Api.InventoryEndpoints;
 namespace Comvra.Api;
 
 internal sealed record EntryResponse(
-    int Id, int Quantity, decimal Cost, DateOnly? ExpiryDate, string? SerialNumber, string? Location);
+    int Id,
+    string Measure,
+    decimal Quantity,
+    decimal Cost,
+    DateOnly? ExpiryDate,
+    string? SerialNumber,
+    string? Location);
 
 internal static class EntryEndpoints
 {
     private const string SerialNumberIndex = "ux_inventory_entries_product_serial_number";
 
     private static readonly Expression<Func<InventoryEntry, EntryResponse>> ToResponse = e => new EntryResponse(
-        e.Id, e.Quantity, e.Cost, e.ExpiryDate, e.SerialNumber, e.Location);
+        e.Id, e.Measure, WithoutZeros(e.Quantity), e.Cost, e.ExpiryDate, e.SerialNumber, e.Location);
 
     public static void MapEntries(this WebApplication app)
     {
@@ -66,10 +72,11 @@ internal static class EntryEndpoints
     private static async Task<Results<Created<EntryResponse>, ProblemHttpResult>> AddEntryAsync(
         int productId, EntryRequest request, ComvraDbContext context)
     {
-        // Validation has already rejected a request without a quantity or a cost.
+        // Validation has already rejected a request without a measure, a quantity or a cost.
         var entry = new InventoryEntry
         {
             ProductId = productId,
+            Measure = request.Measure!,
             Quantity = request.Quantity!.Value,
             Cost = request.Cost!.Value,
             ExpiryDate = request.ExpiryDate,
@@ -92,7 +99,7 @@ internal static class EntryEndpoints
         catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException { ConstraintName: ProductForeignKey })
         {
-            return ProductNotFound();
+            return await context.Products.AnyAsync(p => p.Id == productId) ? MeasureChanged() : ProductNotFound();
         }
 
         // The answer has no Location header, because no client needs it.
@@ -113,15 +120,19 @@ internal static class EntryEndpoints
         {
             // One UPDATE of the five values, so that two changes at once are never mixed. Without a
             // cancellation token: a browser that stops waiting must not undo the save.
-            var count = await FindEntry(context, productId, entryId).ExecuteUpdateAsync(set => set
+            var entry = FindEntry(context, productId, entryId);
+            var count = await entry.Where(e => e.Measure == request.Measure).ExecuteUpdateAsync(set => set
                 .SetProperty(e => e.Quantity, request.Quantity!.Value)
                 .SetProperty(e => e.Cost, request.Cost!.Value)
                 .SetProperty(e => e.ExpiryDate, request.ExpiryDate)
                 .SetProperty(e => e.SerialNumber, request.SerialNumber)
                 .SetProperty(e => e.Location, request.Location));
-            return count == 0
-                ? await EntryNotFoundAsync(context, productId)
-                : TypedResults.Ok(CreateResponse(entryId, request));
+            if (count == 0)
+            {
+                return await entry.AnyAsync() ? MeasureChanged() : await EntryNotFoundAsync(context, productId);
+            }
+
+            return TypedResults.Ok(CreateResponse(entryId, request));
         }
         // Unlike SaveChangesAsync, ExecuteUpdateAsync doesn't wrap it in a DbUpdateException.
         catch (PostgresException exception) when (exception.ConstraintName == SerialNumberIndex)
@@ -145,7 +156,8 @@ internal static class EntryEndpoints
     // The values of the request: those in the database could already be from someone else's later change.
     private static EntryResponse CreateResponse(int id, EntryRequest request) => new(
         id,
-        request.Quantity!.Value,
+        request.Measure!,
+        WithoutZeros(request.Quantity!.Value),
         request.Cost!.Value,
         request.ExpiryDate,
         request.SerialNumber,
@@ -156,6 +168,10 @@ internal static class EntryEndpoints
         await context.Products.AnyAsync(p => p.Id == productId)
             ? TypedResults.Problem(title: "Entry not found", statusCode: StatusCodes.Status404NotFound)
             : ProductNotFound();
+
+    private static ProblemHttpResult MeasureChanged() => Conflict(
+        nameof(EntryRequest.Measure),
+        "El lote no se guardó porque cambió cómo se vende este producto. Cancelá y probá de nuevo.");
 
     private static ProblemHttpResult DuplicateSerialNumber() =>
         Conflict(nameof(EntryRequest.SerialNumber), "Este producto ya tiene un lote con este número de serie.");

@@ -21,9 +21,9 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [Fact]
     public async Task AProductWithoutEntries_IsDeleted_AndNothingElse()
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
-        await SaveAsync(_api, new Product { Sku = "AB-2", Name = "Hammer", Description = "Big" });
-        await SaveAsync(_api, new Product { Sku = "AB-3", Name = "Saw", Entries = { CreateEntry(5), CreateEntry(0) } });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
+        await SaveAsync(_api, new Product { Sku = "AB-2", Name = "Hammer", Description = "Big", Measure = "unit" });
+        await SaveAsync(_api, new Product { Sku = "AB-3", Name = "Saw", Measure = "unit", Entries = { CreateEntry(5), CreateEntry(0) } });
         var products = await GetItemsAsync("/products");
         var entries = await GetItemsAsync("/products/3/entries");
 
@@ -39,7 +39,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [Fact]
     public async Task ASecondDeletion_IsNotFound()
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
 
         using var first = await DeleteAsync(_api, 1);
         using var second = await DeleteAsync(_api, 1);
@@ -52,12 +52,12 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [Fact]
     public async Task TheSku_CanBeUsedAgain_WithAnotherId()
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
         using var response = await DeleteAsync(_api, 1);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         using var added = await SendAsync(
-            _api, HttpMethod.Post, "/products", """{"sku":"AB-1","name":"Saw","price":null}""");
+            _api, HttpMethod.Post, "/products", """{"sku":"AB-1","name":"Saw","measure":"unit","price":null}""");
 
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
         var product = Assert.Single(await GetProductsAsync(_api));
@@ -71,7 +71,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [InlineData(0, "Production")]
     public async Task AProductWithEntries_IsAConflict_AndStays(int quantity, string environment)
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Entries = { CreateEntry(quantity) } });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit", Entries = { CreateEntry(quantity) } });
         var products = await GetItemsAsync("/products");
         var entries = await GetItemsAsync("/products/1/entries");
         using var api = database.CreateApi(environment: environment);
@@ -104,7 +104,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [InlineData("1.5", "Not Found")]
     public async Task AMissingProduct_IsNotFound(string id, string title)
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
 
         foreach (var environment in new[] { "Development", "Production" })
         {
@@ -138,7 +138,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     {
         for (var id = 1; id <= 20; id++)
         {
-            await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+            await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
 
             var responses = await Task.WhenAll(DeleteAsync(_api, id), DeleteAsync(_api, id));
 
@@ -153,10 +153,10 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     {
         for (var id = 1; id <= 20; id++)
         {
-            await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+            await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
 
             var change = SendAsync(
-                _api, HttpMethod.Put, $"/products/{id}", """{"sku":"AB-1","name":"Saw","price":null}""");
+                _api, HttpMethod.Put, $"/products/{id}", """{"sku":"AB-1","name":"Saw","measure":"unit","price":null}""");
             using var deleted = await DeleteAsync(_api, id);
             using var changed = await change;
 
@@ -171,12 +171,12 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [InlineData(false, HttpStatusCode.NoContent)]
     public async Task ADeletion_WaitsForANewEntry(bool isAdded, HttpStatusCode expected)
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
         await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync(Cancellation);
         await using var transaction = await connection.BeginTransactionAsync(Cancellation);
         await using (var insert = new NpgsqlCommand(
-            "INSERT INTO inventory_entries (product_id, quantity, cost) VALUES (1, 1, 1)",
+            "INSERT INTO inventory_entries (product_id, measure, quantity, cost) VALUES (1, 'unit', 1, 1)",
             connection,
             transaction))
         {
@@ -198,7 +198,7 @@ public sealed class DeleteProductTests(DatabaseFixture database) : IAsyncLifetim
     [Fact]
     public async Task ACancelledRequest_StillDeletes_AndThrowsNoException()
     {
-        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill" });
+        await SaveAsync(_api, new Product { Sku = "AB-1", Name = "Drill", Measure = "unit" });
         using var api = _api.WithWebHostBuilder(builder => builder
             .UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Debug")
             .UseSetting("Logging:LogLevel:Microsoft.AspNetCore.Hosting", "Information"));

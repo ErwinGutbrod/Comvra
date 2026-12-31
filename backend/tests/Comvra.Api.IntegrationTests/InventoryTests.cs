@@ -32,24 +32,36 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
                 Sku = "Ab-1",
                 Name = "A",
                 Description = "Big",
+                Measure = "unit",
                 Price = 1250.5m,
                 Entries = { CreateEntry(2_000_000_000), CreateEntry(2_000_000_000) },
             },
-            new() { Sku = "Ab-2", Name = "B", Price = 0, Entries = { CreateEntry(0), CreateEntry(0) } },
-            new() { Sku = "Ab-3", Name = "C", Entries = { CreateEntry(5), CreateEntry(7) } },
-            new() { Sku = "Ab-4", Name = "D" },
+            new() { Sku = "Ab-2", Name = "B", Measure = "unit", Price = 0, Entries = { CreateEntry(0), CreateEntry(0) } },
+            new() { Sku = "Ab-3", Name = "C", Measure = "unit", Entries = { CreateEntry(5), CreateEntry(7) } },
+            new() { Sku = "Ab-4", Name = "D", Measure = "unit" },
+            new()
+            {
+                Sku = "Ab-5",
+                Name = "E",
+                Measure = "weight",
+                Price = 12500,
+                Entries = { CreateEntry(0.35m), CreateEntry(1.25m), CreateEntry(1250) },
+            },
+            new() { Sku = "Ab-6", Name = "F", Measure = "weight", Entries = { CreateEntry(0.35m), CreateEntry(0.65m) } },
         ];
         await SaveAsync(_api, products);
 
         var page = await GetPageAsync(_api, "/products");
 
-        Assert.Equal(4, page.TotalCount);
+        Assert.Equal(6, page.TotalCount);
         Assert.Equal(
             [
-                $$"""{"id":{{products[0].Id}},"sku":"Ab-1","name":"A","description":"Big","price":1250.50,"totalQuantity":4000000000}""",
-                $$"""{"id":{{products[1].Id}},"sku":"Ab-2","name":"B","description":null,"price":0.00,"totalQuantity":0}""",
-                $$"""{"id":{{products[2].Id}},"sku":"Ab-3","name":"C","description":null,"price":null,"totalQuantity":12}""",
-                $$"""{"id":{{products[3].Id}},"sku":"Ab-4","name":"D","description":null,"price":null,"totalQuantity":0}""",
+                $$"""{"id":{{products[0].Id}},"sku":"Ab-1","name":"A","description":"Big","measure":"unit","price":1250.50,"totalQuantity":4000000000}""",
+                $$"""{"id":{{products[1].Id}},"sku":"Ab-2","name":"B","description":null,"measure":"unit","price":0.00,"totalQuantity":0}""",
+                $$"""{"id":{{products[2].Id}},"sku":"Ab-3","name":"C","description":null,"measure":"unit","price":null,"totalQuantity":12}""",
+                $$"""{"id":{{products[3].Id}},"sku":"Ab-4","name":"D","description":null,"measure":"unit","price":null,"totalQuantity":0}""",
+                $$"""{"id":{{products[4].Id}},"sku":"Ab-5","name":"E","description":null,"measure":"weight","price":12500.00,"totalQuantity":1251.6}""",
+                $$"""{"id":{{products[5].Id}},"sku":"Ab-6","name":"F","description":null,"measure":"weight","price":null,"totalQuantity":1}""",
             ],
             page.Items.Select(p => p.GetRawText()));
     }
@@ -65,13 +77,13 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
 
         await SaveAsync(
             api,
-            new Product { Sku = "1", Name = "zinc" },
-            new Product { Sku = "2", Name = "cherry" },
-            new Product { Sku = "c", Name = "Apple" },
-            new Product { Sku = "B", Name = "apple" },
-            new Product { Sku = "a", Name = "Apple" },
-            new Product { Sku = "3", Name = "banana" },
-            new Product { Sku = "4", Name = "Ácido" });
+            new Product { Sku = "1", Name = "zinc", Measure = "unit" },
+            new Product { Sku = "2", Name = "cherry", Measure = "unit" },
+            new Product { Sku = "c", Name = "Apple", Measure = "unit" },
+            new Product { Sku = "B", Name = "apple", Measure = "unit" },
+            new Product { Sku = "a", Name = "Apple", Measure = "unit" },
+            new Product { Sku = "3", Name = "banana", Measure = "unit" },
+            new Product { Sku = "4", Name = "Ácido", Measure = "unit" });
 
         var products = await GetPageAsync(api, "/products");
 
@@ -91,7 +103,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     {
         // The same name, so only the SKU keeps the order between pages.
         var skus = Enumerable.Range(1, 45).Select(n => $"ab-{n:00}").ToArray();
-        await SaveAsync(_api, [.. skus.Reverse().Select(sku => new Product { Sku = sku, Name = "Drill" })]);
+        await SaveAsync(_api, [.. skus.Reverse().Select(sku => new Product { Sku = sku, Name = "Drill", Measure = "unit" })]);
 
         var pages = new[]
         {
@@ -113,8 +125,8 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         await SaveAsync(
             _api,
             [.. Enumerable.Range(1, 45).Reverse().Select(n =>
-                new Product { Sku = $"ab-{n:00}", Name = n % 2 == 0 ? "drill" : "Saw" })]);
-        var added = new Product { Sku = "AB-23a", Name = "Drill" };
+                new Product { Sku = $"ab-{n:00}", Name = n % 2 == 0 ? "drill" : "Saw", Measure = "unit" })]);
+        var added = new Product { Sku = "AB-23a", Name = "Drill", Measure = "unit" };
         await SaveAsync(_api, added);
 
         // 22 products called "drill" and the new one: it is number 12 of the list.
@@ -142,7 +154,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     public async Task PageOf_AMissingProduct_UsesThePage()
     {
         await SaveAsync(
-            _api, new Product { Sku = "1", Name = "Drill" }, new Product { Sku = "2", Name = "Saw" });
+            _api, new Product { Sku = "1", Name = "Drill", Measure = "unit" }, new Product { Sku = "2", Name = "Saw", Measure = "unit" });
 
         var page = await GetPageAsync(_api, "/products?page=2&pageSize=1&pageOf=2147483647");
 
@@ -154,7 +166,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     public async Task PageOf_FindsThePageOfAnEntry()
     {
         // 45 entries: 15 without a date, 15 with the later date and 15 with the sooner one.
-        var product = new Product { Sku = "1", Name = "Drill" };
+        var product = new Product { Sku = "1", Name = "Drill", Measure = "unit" };
         DateOnly?[] dates = [null, new DateOnly(2027, 1, 1), new DateOnly(2026, 12, 31)];
         product.Entries.AddRange(Enumerable.Range(0, 45).Select(n => CreateEntry(1, dates[n % 3])));
         await SaveAsync(_api, product);
@@ -179,8 +191,8 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     [Fact]
     public async Task PageOf_AnEntryThatIsMissingOrOfAnotherProduct_UsesThePage()
     {
-        var product = new Product { Sku = "1", Name = "Drill", Entries = { CreateEntry(1), CreateEntry(1) } };
-        var other = new Product { Sku = "2", Name = "Saw", Entries = { CreateEntry(1) } };
+        var product = new Product { Sku = "1", Name = "Drill", Measure = "unit", Entries = { CreateEntry(1), CreateEntry(1) } };
+        var other = new Product { Sku = "2", Name = "Saw", Measure = "unit", Entries = { CreateEntry(1) } };
         await SaveAsync(_api, product, other);
 
         foreach (var id in new[] { int.MaxValue, other.Entries[0].Id })
@@ -247,6 +259,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         {
             Sku = "ab-1",
             Name = "Drill",
+            Measure = "unit",
             Entries =
             {
                 new InventoryEntry
@@ -259,18 +272,18 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
                 },
             },
         };
-        var other = new Product { Sku = "ab-2", Name = "Saw", Entries = { CreateEntry(3) } };
+        var other = new Product { Sku = "ab-2", Name = "Saw", Measure = "unit", Entries = { CreateEntry(3) } };
         await SaveAsync(_api, product, other);
 
         using var client = _api.CreateClient();
         Assert.Equal(
             $$"""
-            {"items":[{"id":{{product.Entries[0].Id}},"quantity":1,"cost":1234.50,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}],"totalCount":1,"page":1}
+            {"items":[{"id":{{product.Entries[0].Id}},"measure":"unit","quantity":1,"cost":1234.50,"expiryDate":"2026-12-31","serialNumber":"Sn-1","location":"Shelf A"}],"totalCount":1,"page":1}
             """,
             await client.GetStringAsync($"/products/{product.Id}/entries", Cancellation));
         Assert.Equal(
             $$"""
-            {"items":[{"id":{{other.Entries[0].Id}},"quantity":3,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}],"totalCount":1,"page":1}
+            {"items":[{"id":{{other.Entries[0].Id}},"measure":"unit","quantity":3,"cost":1.00,"expiryDate":null,"serialNumber":null,"location":null}],"totalCount":1,"page":1}
             """,
             await client.GetStringAsync($"/products/{other.Id}/entries", Cancellation));
     }
@@ -278,7 +291,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     [Fact]
     public async Task Entries_AreEmpty_ForAProductWithoutEntries()
     {
-        var product = new Product { Sku = "ab-1", Name = "Drill" };
+        var product = new Product { Sku = "ab-1", Name = "Drill", Measure = "unit" };
         await SaveAsync(_api, product);
 
         var entries = await GetPageAsync(_api, $"/products/{product.Id}/entries");
@@ -291,7 +304,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     public async Task Entries_AreSortedByDateThenId_AndPaged()
     {
         // 21 entries: 7 without a date, 7 with the later date and 7 with the sooner one.
-        var product = new Product { Sku = "ab-1", Name = "Drill" };
+        var product = new Product { Sku = "ab-1", Name = "Drill", Measure = "unit" };
         DateOnly?[] dates = [null, new DateOnly(2027, 1, 1), new DateOnly(2026, 12, 31)];
         product.Entries.AddRange(Enumerable.Range(0, 21).Select(n => CreateEntry(1, dates[n % 3])));
         await SaveAsync(_api, product);
@@ -311,7 +324,7 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
     [InlineData("Production")]
     public async Task APagePastTheEnd_IsEmpty_WithTheTotal(string environment)
     {
-        var product = new Product { Sku = "ab-1", Name = "Drill", Entries = { CreateEntry(1) } };
+        var product = new Product { Sku = "ab-1", Name = "Drill", Measure = "unit", Entries = { CreateEntry(1) } };
         await SaveAsync(_api, product);
 
         using var api = database.CreateApi(environment: environment);
@@ -461,13 +474,13 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         using var client = _api.CreateClient();
         var schemas = (await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Cancellation))
             .GetProperty("components").GetProperty("schemas");
-        Assert.Equal("null or integer", GetType("EntryRequest", "quantity"));
+        Assert.Equal("null or number", GetType("EntryRequest", "quantity"));
         Assert.Equal("null or number", GetType("EntryRequest", "cost"));
         Assert.Equal("null or number", GetType("ProductRequest", "price"));
-        Assert.Equal("integer", GetType("EntryResponse", "quantity"));
+        Assert.Equal("number", GetType("EntryResponse", "quantity"));
         Assert.Equal("number", GetType("EntryResponse", "cost"));
         Assert.Equal("null or number", GetType("ProductResponse", "price"));
-        Assert.Equal("integer", GetType("ProductResponse", "totalQuantity"));
+        Assert.Equal("number", GetType("ProductResponse", "totalQuantity"));
 
         string GetType(string schema, string property)
         {
@@ -476,19 +489,23 @@ public sealed class InventoryTests(DatabaseFixture database) : IAsyncLifetime
         }
     }
 
-    // A program must send the price, also when it is null. The entries don't have one.
+    // A program must send the measure, and the price also when it is null. The entries don't have a price.
     [Fact]
-    public async Task OpenApi_DescribesThePrice_OnlyInTheProduct()
+    public async Task OpenApi_DescribesTheRequiredFields()
     {
         using var client = _api.CreateClient();
         var schemas = (await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Cancellation))
             .GetProperty("components").GetProperty("schemas");
-        Assert.Equal(["sku", "name", "description", "price"], GetProperties("ProductRequest"));
+        Assert.Equal(["sku", "name", "description", "measure", "price"], GetProperties("ProductRequest"));
         Assert.Equal(
-            ["sku", "name", "price"],
-            schemas.GetProperty("ProductRequest").GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+            ["measure", "quantity", "cost", "expiryDate", "serialNumber", "location"], GetProperties("EntryRequest"));
+        Assert.Equal(["sku", "name", "measure", "price"], GetRequired("ProductRequest"));
+        Assert.Equal(["measure", "quantity", "cost"], GetRequired("EntryRequest"));
         Assert.DoesNotContain("price", GetProperties("EntryRequest"));
         Assert.DoesNotContain("price", GetProperties("EntryResponse"));
+
+        IEnumerable<string?> GetRequired(string schema) =>
+            schemas.GetProperty(schema).GetProperty("required").EnumerateArray().Select(name => name.GetString());
 
         IEnumerable<string> GetProperties(string schema) => GetNames(schemas.GetProperty(schema).GetProperty("properties"));
     }

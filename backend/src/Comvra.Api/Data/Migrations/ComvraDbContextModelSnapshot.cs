@@ -44,12 +44,18 @@ namespace Comvra.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("location");
 
+                    b.Property<string>("Measure")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("measure");
+
                     b.Property<int>("ProductId")
                         .HasColumnType("integer")
                         .HasColumnName("product_id");
 
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer")
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(13, 3)
+                        .HasColumnType("numeric(13,3)")
                         .HasColumnName("quantity");
 
                     b.Property<string>("SerialNumber")
@@ -66,6 +72,9 @@ namespace Comvra.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_inventory_entries");
 
+                    b.HasIndex("ProductId", "Measure")
+                        .HasDatabaseName("ix_inventory_entries_product_measure");
+
                     b.HasIndex("ProductId", "SerialNumberKey")
                         .IsUnique()
                         .HasDatabaseName("ux_inventory_entries_product_serial_number");
@@ -74,11 +83,13 @@ namespace Comvra.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_inventory_entries_cost", "cost >= 0");
 
-                            t.HasCheckConstraint("ck_inventory_entries_quantity", "quantity >= 0");
+                            t.HasCheckConstraint("ck_inventory_entries_quantity", "quantity >= 0 AND quantity <= CASE measure WHEN 'unit' THEN 2147483647 ELSE 999999.999 END");
+
+                            t.HasCheckConstraint("ck_inventory_entries_quantity_whole", "measure = 'weight' OR quantity = trunc(quantity)");
 
                             t.HasCheckConstraint("ck_inventory_entries_serial_number", "serial_number COLLATE \"pg_c_utf8\" ~ '^\\S(.*\\S)?$'");
 
-                            t.HasCheckConstraint("ck_inventory_entries_serial_number_quantity", "serial_number IS NULL OR quantity <= 1");
+                            t.HasCheckConstraint("ck_inventory_entries_serial_number_quantity", "serial_number IS NULL OR quantity <= 1 OR measure = 'weight'");
                         });
                 });
 
@@ -94,6 +105,11 @@ namespace Comvra.Api.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<string>("Measure")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("measure");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -120,12 +136,17 @@ namespace Comvra.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_products");
 
+                    b.HasAlternateKey("Id", "Measure")
+                        .HasName("ak_products_id_measure");
+
                     b.HasIndex("SkuKey")
                         .IsUnique()
                         .HasDatabaseName("ux_products_sku");
 
                     b.ToTable("products", null, t =>
                         {
+                            t.HasCheckConstraint("ck_products_measure", "measure IN ('unit', 'weight')");
+
                             t.HasCheckConstraint("ck_products_name", "name COLLATE \"pg_c_utf8\" ~ '\\S'");
 
                             t.HasCheckConstraint("ck_products_price", "price >= 0");
@@ -138,7 +159,8 @@ namespace Comvra.Api.Data.Migrations
                 {
                     b.HasOne("Comvra.Api.Data.Product", null)
                         .WithMany("Entries")
-                        .HasForeignKey("ProductId")
+                        .HasForeignKey("ProductId", "Measure")
+                        .HasPrincipalKey("Id", "Measure")
                         .OnDelete(DeleteBehavior.ClientNoAction)
                         .IsRequired()
                         .HasConstraintName("fk_inventory_entries_product");
