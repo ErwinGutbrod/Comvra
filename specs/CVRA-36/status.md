@@ -1,6 +1,6 @@
 # CVRA-36 status
 
-Phase: implementation, from the approved [plan.md](plan.md).
+Phase: verification, by the tester.
 
 Approvals:
 - Spec: approved by the human on 2026-12-31, with the recommended answers to the six open questions, and pushes from the cloud session to this branch.
